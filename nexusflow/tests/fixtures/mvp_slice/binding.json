@@ -1,0 +1,8 @@
+{
+  "configuration_revision": "local-v1",
+  "environment_id": "dev",
+  "organization_id": "local-demo",
+  "release_digest": "sha256:8843aae49b5c917f34f6edfa7db271e200bc4418b3e69352c999d513c9bafb1c",
+  "release_id": "rel-mvp-1",
+  "runtime_version": "graph.v1"
+}

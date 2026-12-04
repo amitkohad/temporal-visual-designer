@@ -1,0 +1,282 @@
+{
+  "binding": {
+    "configuration_revision": "local-v1",
+    "environment_id": "dev",
+    "organization_id": "local-demo",
+    "release_digest": "sha256:8843aae49b5c917f34f6edfa7db271e200bc4418b3e69352c999d513c9bafb1c",
+    "release_id": "rel-mvp-1",
+    "runtime_version": "graph.v1"
+  },
+  "breakpoints": [],
+  "debug": false,
+  "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+  "input_json": "{\"amount\":2500}",
+  "runtime_version": "graph.v1",
+  "start_node_id": "start",
+  "steps": [
+    {
+      "activity_ref": null,
+      "approval": {
+        "on_reject": "fail",
+        "task_approval_json": "{\"group_ids\":[],\"rule\":\"any_one\",\"stages\":[],\"user_ids\":[\"22222222-2222-4222-8222-222222222222\"]}"
+      },
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "decision": null,
+      "fork": null,
+      "http": null,
+      "join": null,
+      "kind": "approval",
+      "maximum_attempts": 1,
+      "node_id": "approve",
+      "routes": [
+        {
+          "port": "out",
+          "target_node_id": "join",
+          "target_port": "branch_1"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": {
+        "activity_id": "nexus.http.json",
+        "artifact_digest": "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
+        "version": "1.0.0"
+      },
+      "approval": null,
+      "branch_path": [
+        "fork.branch_2"
+      ],
+      "decision": null,
+      "fork": null,
+      "http": {
+        "connection_id": "hr-api",
+        "connection_revision": "v1",
+        "execution_mode": "mock",
+        "fixture_digest": "sha256:6c079223da1b9007fe95ea213ae9c5ec0c65f14fbf05ac11be4f6eec71294cca",
+        "json_body": {
+          "event": "slice-review"
+        },
+        "method": "POST",
+        "path": "/audits"
+      },
+      "join": null,
+      "kind": "activity",
+      "maximum_attempts": 1,
+      "node_id": "audit",
+      "routes": [
+        {
+          "port": "out",
+          "target_node_id": "join",
+          "target_port": "branch_2"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": null,
+      "approval": null,
+      "branch_path": [],
+      "decision": null,
+      "fork": null,
+      "http": null,
+      "join": null,
+      "kind": "end",
+      "maximum_attempts": 1,
+      "node_id": "done",
+      "routes": [],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": {
+        "activity_id": "nexus.http.json",
+        "artifact_digest": "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
+        "version": "1.0.0"
+      },
+      "approval": null,
+      "branch_path": [],
+      "decision": null,
+      "fork": null,
+      "http": {
+        "connection_id": "hr-api",
+        "connection_revision": "v1",
+        "execution_mode": "mock",
+        "fixture_digest": "sha256:6325b4c36a0b3ce13166457fd551632673e742d8fff5be8770e264188b077701",
+        "json_body": null,
+        "method": "GET",
+        "path": "/employees/status"
+      },
+      "join": null,
+      "kind": "activity",
+      "maximum_attempts": 1,
+      "node_id": "fetch",
+      "routes": [
+        {
+          "port": "out",
+          "target_node_id": "route",
+          "target_port": "in"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": null,
+      "approval": null,
+      "branch_path": [],
+      "decision": null,
+      "fork": {
+        "branches": [
+          {
+            "branch_id": "fork.branch_1",
+            "entry_node_id": "approve",
+            "port": "branch_1"
+          },
+          {
+            "branch_id": "fork.branch_2",
+            "entry_node_id": "audit",
+            "port": "branch_2"
+          }
+        ],
+        "join_node_id": "join"
+      },
+      "http": null,
+      "join": null,
+      "kind": "parallel",
+      "maximum_attempts": 1,
+      "node_id": "fork",
+      "routes": [
+        {
+          "port": "branch_1",
+          "target_node_id": "approve",
+          "target_port": "in"
+        },
+        {
+          "port": "branch_2",
+          "target_node_id": "audit",
+          "target_port": "in"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": null,
+      "approval": null,
+      "branch_path": [],
+      "decision": null,
+      "fork": null,
+      "http": null,
+      "join": {
+        "branch_ids": [
+          "fork.branch_1",
+          "fork.branch_2"
+        ],
+        "fork_node_id": "fork",
+        "policy": "all"
+      },
+      "kind": "join",
+      "maximum_attempts": 1,
+      "node_id": "join",
+      "routes": [
+        {
+          "port": "out",
+          "target_node_id": "done",
+          "target_port": "in"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": null,
+      "approval": null,
+      "branch_path": [],
+      "decision": {
+        "default_port": "auto",
+        "rules": [
+          {
+            "port": "hold",
+            "when": {
+              "left": {
+                "kind": "status_code",
+                "node_id": "fetch"
+              },
+              "op": "ne",
+              "right": 200
+            }
+          },
+          {
+            "port": "review",
+            "when": {
+              "left": {
+                "kind": "input",
+                "pointer": "/amount"
+              },
+              "op": "gte",
+              "right": 1000
+            }
+          }
+        ]
+      },
+      "fork": null,
+      "http": null,
+      "join": null,
+      "kind": "decision",
+      "maximum_attempts": 1,
+      "node_id": "route",
+      "routes": [
+        {
+          "port": "auto",
+          "target_node_id": "stopped",
+          "target_port": "in"
+        },
+        {
+          "port": "hold",
+          "target_node_id": "stopped",
+          "target_port": "in"
+        },
+        {
+          "port": "review",
+          "target_node_id": "fork",
+          "target_port": "in"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": null,
+      "approval": null,
+      "branch_path": [],
+      "decision": null,
+      "fork": null,
+      "http": null,
+      "join": null,
+      "kind": "start",
+      "maximum_attempts": 1,
+      "node_id": "start",
+      "routes": [
+        {
+          "port": "out",
+          "target_node_id": "fetch",
+          "target_port": "in"
+        }
+      ],
+      "timeout_seconds": 30
+    },
+    {
+      "activity_ref": null,
+      "approval": null,
+      "branch_path": [],
+      "decision": null,
+      "fork": null,
+      "http": null,
+      "join": null,
+      "kind": "end",
+      "maximum_attempts": 1,
+      "node_id": "stopped",
+      "routes": [],
+      "timeout_seconds": 30
+    }
+  ],
+  "workflow_id": "mvp-slice"
+}

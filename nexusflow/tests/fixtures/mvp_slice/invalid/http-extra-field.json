@@ -1,0 +1,369 @@
+{
+  "content": {
+    "activity_refs": [
+      {
+        "activity_id": "nexus.http.json",
+        "artifact_digest": "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
+        "version": "1.0.0"
+      }
+    ],
+    "connections": [
+      {
+        "configuration_schema": {
+          "type": "object"
+        },
+        "connection_id": "hr-api",
+        "connector_type": "http"
+      }
+    ],
+    "layout": {
+      "nexus_flow_designer": {
+        "schema_version": "0.1",
+        "workflows": {
+          "mvp-slice": {
+            "nodes": {
+              "approve": {
+                "description": "",
+                "label": "approve",
+                "x": 80,
+                "y": 600
+              },
+              "audit": {
+                "description": "",
+                "label": "audit",
+                "x": 300,
+                "y": 600
+              },
+              "done": {
+                "description": "",
+                "label": "done",
+                "x": 360,
+                "y": 720
+              },
+              "fetch": {
+                "description": "",
+                "label": "fetch",
+                "x": 160,
+                "y": 240
+              },
+              "fork": {
+                "description": "",
+                "label": "fork",
+                "x": 160,
+                "y": 480
+              },
+              "join": {
+                "description": "",
+                "label": "join",
+                "x": 160,
+                "y": 720
+              },
+              "route": {
+                "description": "",
+                "label": "route",
+                "x": 160,
+                "y": 360
+              },
+              "start": {
+                "description": "",
+                "label": "start",
+                "x": 160,
+                "y": 120
+              },
+              "stopped": {
+                "description": "",
+                "label": "stopped",
+                "x": 560,
+                "y": 360
+              }
+            }
+          }
+        }
+      }
+    },
+    "schema_version": "0.1",
+    "workflows": [
+      {
+        "edges": [
+          {
+            "source_node_id": "start",
+            "source_port": "out",
+            "target_node_id": "fetch",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "fetch",
+            "source_port": "out",
+            "target_node_id": "route",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "route",
+            "source_port": "hold",
+            "target_node_id": "stopped",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "route",
+            "source_port": "review",
+            "target_node_id": "fork",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "route",
+            "source_port": "auto",
+            "target_node_id": "stopped",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "fork",
+            "source_port": "branch_1",
+            "target_node_id": "approve",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "fork",
+            "source_port": "branch_2",
+            "target_node_id": "audit",
+            "target_port": "in"
+          },
+          {
+            "source_node_id": "approve",
+            "source_port": "out",
+            "target_node_id": "join",
+            "target_port": "branch_1"
+          },
+          {
+            "source_node_id": "audit",
+            "source_port": "out",
+            "target_node_id": "join",
+            "target_port": "branch_2"
+          },
+          {
+            "source_node_id": "join",
+            "source_port": "out",
+            "target_node_id": "done",
+            "target_port": "in"
+          }
+        ],
+        "error_routes": [],
+        "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "amount"
+          ],
+          "type": "object"
+        },
+        "nodes": [
+          {
+            "input_mapping": {},
+            "kind": "start",
+            "named_ports": {
+              "inputs": [],
+              "outputs": [
+                "out"
+              ]
+            },
+            "node_id": "start"
+          },
+          {
+            "activity_ref": {
+              "activity_id": "nexus.http.json",
+              "artifact_digest": "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
+              "version": "1.0.0"
+            },
+            "input_mapping": {
+              "connection_id": "hr-api",
+              "connection_revision": "v1",
+              "execution_mode": "mock",
+              "fixture_digest": "sha256:6325b4c36a0b3ce13166457fd551632673e742d8fff5be8770e264188b077701",
+              "headers": {
+                "x-demo": "1"
+              },
+              "json_body": null,
+              "method": "GET",
+              "path": "/employees/status"
+            },
+            "kind": "activity",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": [
+                "out"
+              ]
+            },
+            "node_id": "fetch",
+            "policy": {
+              "maximum_attempts": 1,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "input_mapping": {
+              "default_port": "auto",
+              "rules": [
+                {
+                  "port": "hold",
+                  "when": {
+                    "left": {
+                      "kind": "status_code",
+                      "node_id": "fetch"
+                    },
+                    "op": "ne",
+                    "right": 200
+                  }
+                },
+                {
+                  "port": "review",
+                  "when": {
+                    "left": {
+                      "kind": "input",
+                      "pointer": "/amount"
+                    },
+                    "op": "gte",
+                    "right": 1000
+                  }
+                }
+              ]
+            },
+            "kind": "decision",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": [
+                "hold",
+                "review",
+                "auto"
+              ]
+            },
+            "node_id": "route"
+          },
+          {
+            "input_mapping": {},
+            "kind": "parallel",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": [
+                "branch_1",
+                "branch_2"
+              ]
+            },
+            "node_id": "fork"
+          },
+          {
+            "input_mapping": {
+              "human_task": {
+                "rule": "any_one",
+                "user_ids": [
+                  "22222222-2222-4222-8222-222222222222"
+                ]
+              },
+              "on_reject": "fail"
+            },
+            "kind": "approval",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": [
+                "out"
+              ]
+            },
+            "node_id": "approve"
+          },
+          {
+            "activity_ref": {
+              "activity_id": "nexus.http.json",
+              "artifact_digest": "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
+              "version": "1.0.0"
+            },
+            "input_mapping": {
+              "connection_id": "hr-api",
+              "connection_revision": "v1",
+              "execution_mode": "mock",
+              "fixture_digest": "sha256:6c079223da1b9007fe95ea213ae9c5ec0c65f14fbf05ac11be4f6eec71294cca",
+              "json_body": {
+                "event": "slice-review"
+              },
+              "method": "POST",
+              "path": "/audits"
+            },
+            "kind": "activity",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": [
+                "out"
+              ]
+            },
+            "node_id": "audit",
+            "policy": {
+              "maximum_attempts": 1,
+              "timeout_seconds": 30
+            }
+          },
+          {
+            "input_mapping": {},
+            "kind": "join",
+            "named_ports": {
+              "inputs": [
+                "branch_1",
+                "branch_2"
+              ],
+              "outputs": [
+                "out"
+              ]
+            },
+            "node_id": "join"
+          },
+          {
+            "input_mapping": {},
+            "kind": "end",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": []
+            },
+            "node_id": "done"
+          },
+          {
+            "input_mapping": {},
+            "kind": "end",
+            "named_ports": {
+              "inputs": [
+                "in"
+              ],
+              "outputs": []
+            },
+            "node_id": "stopped"
+          }
+        ],
+        "output_schema": {
+          "type": "object"
+        },
+        "schema_version": "0.1",
+        "start_definitions": [
+          {
+            "kind": "manual",
+            "node_id": "start",
+            "start_id": "manual"
+          }
+        ],
+        "workflow_id": "mvp-slice"
+      }
+    ]
+  },
+  "name": "MVP slice",
+  "project_id": "mvp-slice"
+}
