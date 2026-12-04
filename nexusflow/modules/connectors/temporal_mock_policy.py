@@ -7,6 +7,11 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
+from nexusflow.contracts.graph import (
+    GRAPH_HTTP_ACTIVITY_TYPE,
+    GRAPH_RUNTIME_VERSION,
+    WORKFLOW_TYPES,
+)
 from nexusflow.contracts.models import Digest, Identifier, Scope
 from nexusflow.modules.connectors.activity_descriptor import http_json_activity_descriptor
 from nexusflow.modules.connectors.activity_types import HTTPJSONActivityInput
@@ -17,6 +22,13 @@ from nexusflow.modules.connectors.temporal_mock_types import (
 )
 from nexusflow.modules.durable_runtime.types import ActivityCall, ReleaseBinding
 from nexusflow.modules.project_versioning.canonical import canonical, digest
+
+_ALLOWED_DISPATCH = frozenset(
+    {
+        ("proof.v1", "NexusFlowProofV1", "nexusflow.proof.dispatch"),
+        (GRAPH_RUNTIME_VERSION, WORKFLOW_TYPES[GRAPH_RUNTIME_VERSION], GRAPH_HTTP_ACTIVITY_TYPE),
+    }
+)
 
 
 def _text(value: str) -> str:
@@ -128,10 +140,9 @@ def prepare_http_mock_call(
             context.namespace != selected_namespace
             or context.workflow_namespace != selected_namespace
             or context.task_queue != selected_queue
-            or context.workflow_type != "NexusFlowProofV1"
-            or context.activity_type != "nexusflow.proof.dispatch"
+            or (binding.runtime_version, context.workflow_type, context.activity_type)
+            not in _ALLOWED_DISPATCH
             or context.activity_id != node_id
-            or binding.runtime_version != "proof.v1"
             or bound_scope != selected_scope
             or call.operation_id != f"{context.workflow_id}:{node_id}"
         ):
