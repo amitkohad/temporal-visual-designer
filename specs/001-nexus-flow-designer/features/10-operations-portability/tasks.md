@@ -12,3 +12,7 @@ Program gate: NF-T003 and later implementation authorization are required before
 - [ ] F10-T04 [P] Build suites and sizing worksheet in `nexusflow/modules/10-operations-portability/tests/`; prerequisites: F10-T01; acceptance: F10-A01–A05, unresolved targets explicit.
 - [ ] F10-T05 Assemble provider ports in `nexusflow/modules/10-operations-portability/integration/`; prerequisites: F10-T02/F10-T03/F10-T04 and runtime/identity/registry/task providers; acceptance: F10-A01–A05 with disposable runtime.
 - [ ] F10-T06 Record recovery, capacity observations, unresolved production targets, and applicable lint in `nexusflow/modules/10-operations-portability/integration/verification.md`; prerequisites: F10-T05; acceptance: functional scenarios pass, production gate pending sizing, zero deployment modifications.
+
+## MVP thin slice pointer
+
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) defers F10 (operations/portability) entirely; the checked fake-port F10-T01a is unchanged and no F10 task gates the slice. Original acceptance and unchecked state are unchanged.

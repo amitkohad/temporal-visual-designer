@@ -20,3 +20,7 @@ Backend core implementation started 2026-10-23; see ../../implementation-identit
   - [ ] F01-T005d Remaining lane integration / consumer conformance / environment switcher UI (F01-T003).
 
 F01-T002 is complete at its backend provider boundary: token verification, fresh directory lookup through an injected port, persisted grants and logical environment registry are implemented in `nexusflow/modules/identity_environments/`. F01-T004a is independently verified; F01-T004 remains open for actual endpoint coverage. F01-T005a/b deliver the pilot Entra adapter + browser sign-in wiring; F01-T005c1 ships Dev smoke prep without claiming live-tenant acceptance; live-tenant and full integration remain open under F01-T005c2/d and F01-T003. See [implementation-identity-environments.md](../../implementation-identity-environments.md), [implementation-entra-pilot.md](../../implementation-entra-pilot.md), and [implementation-entra-live-smoke.md](../../implementation-entra-live-smoke.md). Numbered paths above are ownership labels.
+
+## MVP thin slice pointer
+
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) uses dev-mode local-demo token auth (F01-T005a/b, verified) only. Deferred, not removed: F01-T005c2 (live Entra), F01-T005d, F01-T003 (environment switcher/role admin UI), F01-T004b stream/download acceptance.

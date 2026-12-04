@@ -49,3 +49,7 @@ Program gate: NF-T003 and later implementation authorization are required before
 - [ ] F09-T06 Record acceptance and applicable lint in `nexusflow/modules/09-package-promotion/integration/verification.md`; prerequisites: F09-T05; acceptance: no mixed activation or secret export, all scenarios pass.
 
 Bounded activation evidence: [implementation record](../../implementation-project-activation.md). The F09-T01a contract subset gates T02a/T04a/T05a only. These local backend subtasks do not require UI completion; full parent tasks remain open. Python implementations live in `nexusflow/modules/package_promotion/` and tests in `nexusflow/tests/package_promotion/`.
+
+## MVP thin slice pointer
+
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) defers all of F09 (cross-environment promotion, materialization trust, Admin/Prod UI, F09-T01b/T02b/T04b/T05b/T06). Verified local activation (F09-T01a/T02a/T05a/c) is consumed as a dependency for Dev activation only. Original acceptance and unchecked state are unchanged.

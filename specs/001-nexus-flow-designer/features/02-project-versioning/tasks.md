@@ -18,3 +18,7 @@ Implementation status is tracked below; numbered paths are ownership labels, wit
 ## Backend increment status
 
 T001/T002/T003/T005 are complete at their stated local contract, backend and isolated-test boundaries. Evidence: `nexusflow/modules/project_versioning/` and `nexusflow/tests/project_versioning/` cover F02-A01–A07, including concurrent saves/publications and transaction failure/retry. Actual paths and remaining gates are recorded in [implementation-project-versioning.md](../../implementation-project-versioning.md). T004 and complete sibling-provider/UI integration in T006 remain open; those remaining tasks do not reopen the completed local tasks. The full feature remains open.
+
+## MVP thin slice pointer
+
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) consumes verified publication/save/validation APIs (F02-T003, T006a) and adds only the browser publish/activate/start wiring under F03-T008e. F02-T004/T006b history, compare and restore screens are deferred, not removed.
