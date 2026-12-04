@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { projectRevision } from "../tests/project-fixtures";
 
 // Fake-HTTP browser acceptance for mountable ReleaseControls. Not Entra/API evidence.
 // Coordinator wires this into App/Projects; this harness mounts the export directly.
@@ -54,6 +55,13 @@ test("publish activate start status critical path through mocked HTTP", async ({
 </html>`,
     });
   });
+
+  await page.route(
+    "**/api/v1/organizations/acme/environments/dev/projects/hr",
+    async (route) => {
+      await route.fulfill({ json: projectRevision(2) });
+    },
+  );
 
   await page.route(
     "**/api/v1/organizations/acme/environments/dev/projects/hr/**",

@@ -259,6 +259,7 @@
   margin: 0 0 8px;
 }
 .project-release-slot {
+  border-top: 1px solid var(--border);
   padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   background: #f8fbfb;
@@ -515,4 +516,11 @@
   .discard-confirmation > div {
     flex-wrap: wrap;
   }
+}
+.project-run-overlay {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  background: #eef8f8;
+  font-size: 13px;
 }

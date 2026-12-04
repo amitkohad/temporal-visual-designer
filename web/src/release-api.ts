@@ -7,6 +7,16 @@ import {
   type ProjectConnection,
   type ProjectErrorCode,
 } from "./project-api";
+import {
+  GRAPH_RUNTIME_VERSION,
+  isExecutionProgress,
+  progressPath,
+  type ExecutionProgress,
+} from "./graph-contract";
+import {
+  runtimeVersionForWorkflow,
+  type DesignerRuntimeVersion,
+} from "./workflow-edit-wire";
 
 export type { ProjectConnection, ProjectErrorCode };
 export { ProjectApiError as ReleaseApiError };
@@ -78,6 +88,10 @@ export interface StartParams {
   source?: "manual" | "api";
 }
 
+export interface RuntimeResolution {
+  runtimeVersion: DesignerRuntimeVersion;
+}
+
 export interface ReleaseClient {
   publish(
     projectId: string,
@@ -94,7 +108,55 @@ export interface ReleaseClient {
     projectId: string,
     executionId: string,
   ): Promise<ExecutionStatus>;
+  /** graph.v1 per-node run progress (GET .../executions/{id}/progress). */
+  getProgress?(
+    projectId: string,
+    executionId: string,
+  ): Promise<ExecutionProgress>;
+  /**
+   * Derives the runtime version from the project head content. Rejects with `conflict` when the
+   * head is not `headRevision`, so a stale Designer cannot publish with a guessed runtime.
+   */
+  resolveRuntime?(
+    projectId: string,
+    workflowId: string,
+    headRevision: number,
+  ): Promise<RuntimeResolution>;
 }
+
+type ProgressListener = (progress: ExecutionProgress | null) => void;
+const latestProgress = new Map<string, ExecutionProgress | null>();
+const progressListeners = new Map<string, Set<ProgressListener>>();
+
+/** In-page hand-off of run progress from ReleaseControls to the Designer canvas overlay. */
+export function publishRunProgress(
+  projectId: string,
+  progress: ExecutionProgress | null,
+): void {
+  latestProgress.set(projectId, progress);
+  for (const listener of progressListeners.get(projectId) ?? [])
+    listener(progress);
+}
+
+export function subscribeRunProgress(
+  projectId: string,
+  listener: ProgressListener,
+): () => void {
+  const listeners = progressListeners.get(projectId) ?? new Set();
+  listeners.add(listener);
+  progressListeners.set(projectId, listeners);
+  listener(latestProgress.get(projectId) ?? null);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) progressListeners.delete(projectId);
+  };
+}
+
+export const TERMINAL_RUN_STATES = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+]);
 
 const MAX_BYTES = 6 * 1024 * 1024;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
@@ -512,7 +574,9 @@ export function createReleaseClient(
           activation.release_id !== params.releaseId ||
           activation.project_id !== projectId ||
           activation.operation_id !== params.operationId ||
-          activation.configuration_revision !== params.configurationRevision
+          activation.configuration_revision !== params.configurationRevision ||
+          (action === "activate" &&
+            activation.runtime_version !== runtimeVersion)
         )
           throw new Error();
         return activation;
@@ -562,6 +626,45 @@ export function createReleaseClient(
       } catch {
         throw new ProjectApiError("invalid_response");
       }
+    },
+
+    async getProgress(projectId, executionId) {
+      if (!isIdentifier(projectId) || !isIdentifier(executionId))
+        throw new ProjectApiError("invalid_request");
+      const value = await request(
+        progressPath(projectId, executionId).slice("/projects".length),
+        "GET",
+      );
+      if (
+        !isExecutionProgress(value) ||
+        value.execution_id !== executionId ||
+        value.runtime_version !== GRAPH_RUNTIME_VERSION
+      )
+        throw new ProjectApiError("invalid_response");
+      return value;
+    },
+
+    async resolveRuntime(projectId, workflowId, headRevision) {
+      if (
+        !isIdentifier(projectId) ||
+        !isIdentifier(workflowId) ||
+        !positive(headRevision)
+      )
+        throw new ProjectApiError("invalid_request");
+      const value = await request(`/${projectId}`, "GET");
+      if (
+        !isObject(value) ||
+        !isObject(value.content) ||
+        !Array.isArray(value.content.workflows)
+      )
+        throw new ProjectApiError("invalid_response");
+      if (value.revision !== headRevision)
+        throw new ProjectApiError("conflict");
+      const workflow = value.content.workflows.find(
+        (item) => isObject(item) && item.workflow_id === workflowId,
+      );
+      if (!workflow) throw new ProjectApiError("not_found");
+      return { runtimeVersion: runtimeVersionForWorkflow(workflow) };
     },
   };
 }

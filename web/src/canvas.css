@@ -271,3 +271,65 @@
     transition: none;
   }
 }
+
+.canvas-node-http,
+.canvas-node-parallel,
+.canvas-node-join {
+  color: var(--accent);
+}
+.canvas-node-parallel,
+.canvas-node-join {
+  border-radius: 8px;
+}
+.canvas-branch-taken {
+  background: #d9f2f4;
+  color: #035b63;
+}
+.canvas-run-badge,
+.canvas-issue-badge {
+  justify-self: center;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 14px;
+  background: #eef3f5;
+  color: #35505b;
+}
+.canvas-run-badge-running,
+.canvas-run-badge-waiting_approval {
+  background: #fff4d6;
+  color: #7a5200;
+}
+.canvas-run-badge-completed {
+  background: #dff3e8;
+  color: #176847;
+}
+.canvas-run-badge-failed {
+  background: #fde4e2;
+  color: #9a2a22;
+}
+.canvas-run-badge-skipped {
+  background: #eef0f2;
+  color: #5d737e;
+}
+.canvas-issue-badge {
+  background: #fde4e2;
+  color: #9a2a22;
+}
+.canvas-run-completed {
+  border-color: #3a9a6b;
+}
+.canvas-run-running,
+.canvas-run-waiting_approval {
+  border-color: #d19a1d;
+  border-style: dashed;
+}
+.canvas-run-failed,
+.canvas-node-issue {
+  border-color: #d64a41;
+}
+.canvas-run-skipped {
+  opacity: 0.5;
+}

@@ -3,12 +3,36 @@ import WorkflowCanvas from "./Canvas";
 import { editorReducer } from "./model";
 import type {
   DecisionRoute,
-  DesignerDocument,
   EditorAction,
-  EditorState,
+  ProjectDocument,
+  ProjectEditorState,
 } from "./model";
+import {
+  createConnectionClient,
+  pickOptionsFromFixtures,
+  type ConnectionPickOption,
+} from "./connection-api";
+import type { CanvasNodeState } from "./Canvas";
+import type { ExecutionProgress } from "./graph-contract";
+import { subscribeRunProgress } from "./release-api";
+import {
+  ApprovalOnRejectEditor,
+  DecisionRulesEditor,
+  HttpStepEditor,
+  ParallelEditor,
+  type GraphRun,
+} from "./ProjectsGraphEditors";
+import {
+  insertGraphDecision,
+  insertHttpStep,
+  insertParallelBlock,
+  parallelScope,
+  usesGraphRuntime,
+} from "./workflow-edit-graph";
+import { issueNodeIds } from "./workflow-edit-wire";
 import { createProjectClient, ProjectApiError } from "./project-api";
 import type {
+  JsonObject,
   ProjectConnection,
   ProjectRevision,
   ProjectSummary,
@@ -100,7 +124,7 @@ function failure(error: unknown) {
   );
 }
 
-function editorFor(document: DesignerDocument): EditorState {
+function editorFor(document: ProjectDocument): ProjectEditorState {
   return { document, past: [], future: [], selectedId: document.nodes[0].id };
 }
 
@@ -141,8 +165,10 @@ export default function Projects({
   const [assignments, setAssignments] = useState<Record<string, SlotDraft>>({});
   const [snapshot, setSnapshot] = useState<ProjectRevision | null>(null);
   const [workflowId, setWorkflowId] = useState("");
-  const [editors, setEditors] = useState<Record<string, EditorState>>({});
-  const [baselines, setBaselines] = useState<Record<string, DesignerDocument>>(
+  const [editors, setEditors] = useState<Record<string, ProjectEditorState>>(
+    {},
+  );
+  const [baselines, setBaselines] = useState<Record<string, ProjectDocument>>(
     {},
   );
   const [drafts, setDrafts] = useState<Record<string, Record<string, Draft>>>(
@@ -158,6 +184,19 @@ export default function Projects({
   const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
     [],
   );
+  const [validatedContent, setValidatedContent] = useState<JsonObject | null>(
+    null,
+  );
+  const [runProgress, setRunProgress] = useState<ExecutionProgress | null>(
+    null,
+  );
+  const overlayRef = useRef<HTMLParagraphElement | null>(null);
+  const overlayRun = runProgress?.execution_id ?? "";
+  const [fixtures, setFixtures] = useState<{
+    session: Session | null;
+    options: ConnectionPickOption[];
+    failed: boolean;
+  }>({ session: null, options: [], failed: false });
   const editor = own(editors, workflowId);
   const selected = editor?.document.nodes.find(
     (node) => node.id === editor.selectedId,
@@ -213,6 +252,35 @@ export default function Projects({
     ? canReorderStep(editor!.document, selected.id, "later")
     : false;
   const publishBlocked = publishBlockedByValidation(validationIssues);
+  useEffect(() => {
+    if (overlayRun) overlayRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [overlayRun]);
+  const issueNodes = useMemo(
+    () => issueNodeIds(validatedContent, workflowId, validationIssues),
+    [validatedContent, workflowId, validationIssues],
+  );
+  const nodeStates = useMemo<
+    Record<string, CanvasNodeState> | undefined
+  >(() => {
+    if (!runProgress || !editor) return undefined;
+    const known = new Set(editor.document.nodes.map((node) => node.id));
+    const states: Record<string, CanvasNodeState> = {};
+    for (const node of runProgress.nodes)
+      if (known.has(node.node_id))
+        states[node.node_id] = {
+          state: node.state,
+          routePort: node.route_port,
+          skipReason: node.skip_reason,
+        };
+    return states;
+  }, [runProgress, editor]);
+  const graphRuntime = editor ? usesGraphRuntime(editor.document) : false;
+  const inParallel =
+    editor && selected
+      ? parallelScope(editor.document).has(selected.id)
+      : false;
+  const selectedIsHttp = selected?.kind === "http";
+  const projectId = snapshot?.project_id ?? null;
 
   useEffect(
     () => () => {
@@ -238,6 +306,37 @@ export default function Projects({
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
+  useEffect(() => {
+    if (!projectId) {
+      setRunProgress(null);
+      return;
+    }
+    return subscribeRunProgress(projectId, setRunProgress);
+  }, [projectId]);
+  useEffect(() => {
+    if (!session || !selectedIsHttp || fixtures.session === session) return;
+    let cancelled = false;
+    createConnectionClient({
+      organizationId: session.organizationId,
+      environmentId: session.environmentId,
+      token: session.token,
+    })
+      .listMockFixtures(50)
+      .then((page) => {
+        if (!cancelled)
+          setFixtures({
+            session,
+            options: pickOptionsFromFixtures(page.items),
+            failed: false,
+          });
+      })
+      .catch(() => {
+        if (!cancelled) setFixtures({ session, options: [], failed: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, selectedIsHttp, fixtures.session]);
   useEffect(() => {
     if (!onPublishGateChange) return;
     onPublishGateChange({
@@ -289,6 +388,7 @@ export default function Projects({
     setDrafts({});
     setConflict(false);
     setValidationIssues([]);
+    setValidatedContent(null);
     setError("");
     setNotice("");
   }
@@ -414,7 +514,7 @@ export default function Projects({
         );
       } catch {
         setError(
-          "This workflow is unsupported and cannot be shown safely in the connected editor. Supported views contain up to 50 start, end, approval, decision, wait, set-data or subworkflow steps and no error routes. Your current edits are still here.",
+          "This workflow is unsupported and cannot be shown safely in the connected editor. Supported views contain up to 50 start, end, approval, decision, HTTP, fork, join, wait, set-data or subworkflow steps and no error routes. Your current edits are still here.",
         );
         return;
       }
@@ -513,9 +613,9 @@ export default function Projects({
         ? { ...previous, [workflowId]: editorReducer(current, action) }
         : previous;
     });
-    setValidationIssues([]);
+    if (action.type !== "select") setValidationIssues([]);
   }
-  function replaceDocument(next: DesignerDocument, selectedId: string) {
+  function replaceDocument(next: ProjectDocument, selectedId: string) {
     if (busyRef.current || !editor) return;
     setEditors((previous) => {
       const current = own(previous, workflowId);
@@ -593,6 +693,34 @@ export default function Projects({
         : "Wait step inserted locally. Save project to update the executable workflow.",
     );
   }
+  const runGraph: GraphRun = (operation, text) => {
+    if (!editor || busyRef.current) return;
+    const result = operation(editor.document);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    replaceDocument(result.document, result.selectedId);
+    setNotice(`${text} Save project to update the executable workflow.`);
+  };
+  function insertGraph(kind: "http" | "decision" | "parallel") {
+    if (!selected) return;
+    if (kind === "http")
+      runGraph(
+        (doc) => insertHttpStep(doc, selected.id),
+        "HTTP step inserted.",
+      );
+    else if (kind === "decision")
+      runGraph(
+        (doc) => insertGraphDecision(doc, selected.id),
+        "Rule decision inserted with a match branch and a default branch.",
+      );
+    else
+      runGraph(
+        (doc) => insertParallelBlock(doc, selected.id),
+        "Parallel fork and join inserted with two branches.",
+      );
+  }
   function insertDecision() {
     if (!editor || !selected) return;
     const next = insertDecisionStep(editor.document, selected.id);
@@ -609,7 +737,7 @@ export default function Projects({
     );
     replaceDocument(next, created?.id ?? selected.id);
     setNotice(
-      "Decision inserted locally with approved/rejected branches. proof.v1 cannot execute decision nodes — keep linear approval/wait for runnable pilots. Save to update the executable workflow.",
+      "Approval-route decision inserted locally with approved/rejected branches (legacy authoring subset). Use Insert rule decision for rules that graph.v1 can run. Save to update the executable workflow.",
     );
   }
   function applyBranchLabel(edgeId: string, port: string) {
@@ -758,6 +886,7 @@ export default function Projects({
         staged,
       );
       if (ticket !== generation.current) return;
+      setValidatedContent(staged);
       setValidationIssues(issues);
       setNotice(
         issues.length
@@ -1103,15 +1232,6 @@ export default function Projects({
                     </button>
                   </div>
                 </div>
-                {releaseControls && (
-                  <div
-                    className="project-release-slot"
-                    data-publish-blocked={publishBlocked ? "true" : "false"}
-                    aria-label="Release controls"
-                  >
-                    {releaseControls}
-                  </div>
-                )}
                 {validationIssues.length > 0 && (
                   <div
                     className="project-validation"
@@ -1120,14 +1240,33 @@ export default function Projects({
                   >
                     <h3>Validation issues</h3>
                     <ul>
-                      {validationIssues.map((issue) => (
-                        <li
-                          key={`${issue.path}:${issue.code}:${issue.message}`}
-                        >
-                          <code>{issue.path || "/"}</code> · {issue.code}:{" "}
-                          {issue.message}
-                        </li>
-                      ))}
+                      {validationIssues.map((issue) => {
+                        const [issueNode] = Object.keys(
+                          issueNodeIds(validatedContent, workflowId, [issue]),
+                        );
+                        const target = editor.document.nodes.find(
+                          (node) => node.id === issueNode,
+                        );
+                        return (
+                          <li
+                            key={`${issue.path}:${issue.code}:${issue.message}`}
+                          >
+                            <code>{issue.path || "/"}</code> · {issue.code}:{" "}
+                            {issue.message}
+                            {target && (
+                              <button
+                                type="button"
+                                className="project-issue-jump"
+                                onClick={() =>
+                                  edit({ type: "select", id: target.id })
+                                }
+                              >
+                                Show {target.label}
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                     <p>
                       Publish is blocked while these authoring issues remain.
@@ -1155,6 +1294,18 @@ export default function Projects({
                     </span>
                   )}
                 </div>
+                {runProgress && (
+                  <p
+                    ref={overlayRef}
+                    className="project-run-overlay"
+                    role="status"
+                    aria-label="Run progress overlay"
+                  >
+                    Run {runProgress.execution_id} · {runProgress.run_state} ·
+                    release {runProgress.release_id}. The overlay shows the
+                    activated release; edits made since may not match it.
+                  </p>
+                )}
                 <div className="connected-workspace">
                   <div className="connected-canvas" inert={busy}>
                     <WorkflowCanvas
@@ -1170,6 +1321,8 @@ export default function Projects({
                       onMove={(id, dx, dy) =>
                         edit({ type: "move", id, dx, dy })
                       }
+                      nodeStates={nodeStates}
+                      issueNodes={issueNodes}
                     />
                   </div>
                   <aside
@@ -1205,67 +1358,110 @@ export default function Projects({
                         <button type="submit">Apply changes</button>
                       </fieldset>
                     </form>
-                    {selected.kind === "decision" && (
-                      <section
-                        className="decision-authoring"
-                        aria-label="Decision branches"
-                      >
-                        <h4>Decision branches</h4>
-                        <p className="decision-limit">
-                          Minimal subset: rename branch ports and optionally
-                          bind the split to one prior approval outcome. Not a
-                          general expression language. proof.v1 cannot execute
-                          decision nodes.
-                        </p>
-                        <label htmlFor="decision-route-source">
-                          Route on approval outcome from
-                        </label>
-                        <select
-                          id="decision-route-source"
+                    {selected.kind === "http" && selected.http && (
+                      <>
+                        {fixtures.failed && (
+                          <p className="project-notice">
+                            Mock fixtures could not be listed; type the
+                            connection, revision and fixture digest instead.
+                          </p>
+                        )}
+                        <HttpStepEditor
+                          key={`${selected.id}:${JSON.stringify(selected.http)}`}
+                          node={selected}
+                          options={fixtures.options}
                           disabled={busy}
-                          value={selected.decisionRoute?.source_node_id ?? ""}
-                          onChange={(event) =>
-                            applyDecisionRoute(event.target.value)
-                          }
-                        >
-                          <option value="">No route binding</option>
-                          {editor.document.nodes
-                            .filter((node) => node.kind === "approval")
-                            .map((node) => (
-                              <option key={node.id} value={node.id}>
-                                {node.label} ({node.id})
-                              </option>
-                            ))}
-                        </select>
-                        <ul className="decision-branches">
-                          {editor.document.edges
-                            .filter((edge) => edge.source === selected.id)
-                            .map((edge) => {
-                              const target = editor.document.nodes.find(
-                                (node) => node.id === edge.target,
-                              );
-                              return (
-                                <li key={edge.id}>
-                                  <label htmlFor={`branch-${edge.id}`}>
-                                    Branch to {target?.label ?? edge.target}
-                                  </label>
-                                  <input
-                                    id={`branch-${edge.id}`}
-                                    defaultValue={edge.label ?? ""}
-                                    maxLength={128}
-                                    disabled={busy}
-                                    onBlur={(event) => {
-                                      const next = event.target.value.trim();
-                                      if (next === (edge.label ?? "")) return;
-                                      applyBranchLabel(edge.id, next);
-                                    }}
-                                  />
-                                </li>
-                              );
-                            })}
-                        </ul>
-                      </section>
+                          run={runGraph}
+                        />
+                      </>
                     )}
+                    {selected.kind === "decision" &&
+                      selected.decisionConfig && (
+                        <DecisionRulesEditor
+                          document={editor.document}
+                          node={selected}
+                          disabled={busy}
+                          run={runGraph}
+                        />
+                      )}
+                    {selected.kind === "parallel" && (
+                      <ParallelEditor
+                        document={editor.document}
+                        node={selected}
+                        disabled={busy}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "approval" &&
+                      (graphRuntime || selected.onReject) && (
+                        <ApprovalOnRejectEditor
+                          node={selected}
+                          disabled={busy}
+                          run={runGraph}
+                        />
+                      )}
+                    {selected.kind === "decision" &&
+                      !selected.decisionConfig && (
+                        <section
+                          className="decision-authoring"
+                          aria-label="Decision branches"
+                        >
+                          <h4>Decision branches</h4>
+                          <p className="decision-limit">
+                            Legacy approval-route subset: rename branch ports
+                            and optionally bind the split to one prior approval
+                            outcome. graph.v1 runs rule decisions instead;
+                            insert one with Insert rule decision.
+                          </p>
+                          <label htmlFor="decision-route-source">
+                            Route on approval outcome from
+                          </label>
+                          <select
+                            id="decision-route-source"
+                            disabled={busy}
+                            value={selected.decisionRoute?.source_node_id ?? ""}
+                            onChange={(event) =>
+                              applyDecisionRoute(event.target.value)
+                            }
+                          >
+                            <option value="">No route binding</option>
+                            {editor.document.nodes
+                              .filter((node) => node.kind === "approval")
+                              .map((node) => (
+                                <option key={node.id} value={node.id}>
+                                  {node.label} ({node.id})
+                                </option>
+                              ))}
+                          </select>
+                          <ul className="decision-branches">
+                            {editor.document.edges
+                              .filter((edge) => edge.source === selected.id)
+                              .map((edge) => {
+                                const target = editor.document.nodes.find(
+                                  (node) => node.id === edge.target,
+                                );
+                                return (
+                                  <li key={edge.id}>
+                                    <label htmlFor={`branch-${edge.id}`}>
+                                      Branch to {target?.label ?? edge.target}
+                                    </label>
+                                    <input
+                                      id={`branch-${edge.id}`}
+                                      defaultValue={edge.label ?? ""}
+                                      maxLength={128}
+                                      disabled={busy}
+                                      onBlur={(event) => {
+                                        const next = event.target.value.trim();
+                                        if (next === (edge.label ?? "")) return;
+                                        applyBranchLabel(edge.id, next);
+                                      }}
+                                    />
+                                  </li>
+                                );
+                              })}
+                          </ul>
+                        </section>
+                      )}
                     <fieldset disabled={busy} className="connected-steps">
                       <legend>Supported steps</legend>
                       <button
@@ -1288,6 +1484,27 @@ export default function Projects({
                         onClick={insertDecision}
                       >
                         Insert decision
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canInsert}
+                        onClick={() => insertGraph("http")}
+                      >
+                        Insert HTTP step
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canInsert || inParallel}
+                        onClick={() => insertGraph("decision")}
+                      >
+                        Insert rule decision
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canInsert || inParallel}
+                        onClick={() => insertGraph("parallel")}
+                      >
+                        Insert parallel block
                       </button>
                       <button
                         type="button"
@@ -1361,6 +1578,15 @@ export default function Projects({
                     </nav>
                   </aside>
                 </div>
+                {releaseControls && (
+                  <div
+                    className="project-release-slot"
+                    data-publish-blocked={publishBlocked ? "true" : "false"}
+                    aria-label="Release controls"
+                  >
+                    {releaseControls}
+                  </div>
+                )}
               </>
             )}
           </section>
