@@ -198,9 +198,13 @@ export default function Promote({
         token: next.token,
       };
       const source =
-        sourceOverride ?? injectedSource ?? createPackageClient(sourceConnection);
+        sourceOverride ??
+        injectedSource ??
+        createPackageClient(sourceConnection);
       const target =
-        targetOverride ?? injectedTarget ?? createPackageClient(targetConnection);
+        targetOverride ??
+        injectedTarget ??
+        createPackageClient(targetConnection);
       const release =
         releaseOverride ??
         injectedRelease ??
@@ -314,7 +318,9 @@ export default function Promote({
   function onDownload() {
     if (!exported) return;
     downloadPackageBytes(exported);
-    setNotice("Download started for nexus-flow-project.zip (private blob URL).");
+    setNotice(
+      "Download started for nexus-flow-project.zip (private blob URL).",
+    );
   }
 
   async function onPickFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -405,7 +411,9 @@ export default function Promote({
     if (!session || !materialized) return;
     if (!begin()) return;
     try {
-      const current = await session.release.getActivation(materialized.project_id);
+      const current = await session.release.getActivation(
+        materialized.project_id,
+      );
       setTargetActivation(current);
       const next = await session.release.activate(materialized.project_id, {
         releaseId: materialized.release_id,
@@ -727,7 +735,9 @@ export default function Promote({
               readiness. Does not activate.
             </p>
             <fieldset disabled={busy || !staged}>
-              <label htmlFor="promote-mat-op">Materialization operation ID</label>
+              <label htmlFor="promote-mat-op">
+                Materialization operation ID
+              </label>
               <input
                 id="promote-mat-op"
                 value={materializeOperationId}
@@ -791,10 +801,7 @@ export default function Promote({
             )}
           </section>
 
-          <section
-            className="nf-promote-panel"
-            aria-label="Activate in target"
-          >
+          <section className="nf-promote-panel" aria-label="Activate in target">
             <h2>Activate in {session.targetEnvironmentId}</h2>
             <p>
               Point the target project at the materialized release. Running

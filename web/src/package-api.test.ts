@@ -135,9 +135,9 @@ describe("package API critical path", () => {
   });
 
   it("maps forbidden responses without leaking tokens into errors", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
-      new Response("nope", { status: 403 }),
-    );
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(new Response("nope", { status: 403 }));
     const client = createPackageClient(connection, fetch);
     await expect(client.listImports()).rejects.toMatchObject({
       code: "forbidden",

@@ -108,9 +108,11 @@ export default function DebuggerPanel({
   const [projectId, setProjectId] = useState(initialProjectId);
   const [workflowId, setWorkflowId] = useState(initialWorkflowId || "welcome");
   const [sourceRevision, setSourceRevision] = useState(
-    String(initialSourceRevision && initialSourceRevision >= 1
-      ? initialSourceRevision
-      : 1),
+    String(
+      initialSourceRevision && initialSourceRevision >= 1
+        ? initialSourceRevision
+        : 1,
+    ),
   );
   const [configurationRevision, setConfigurationRevision] =
     useState("local-v1");
@@ -250,10 +252,7 @@ export default function DebuggerPanel({
     if (!session || !projectId) return;
     if (!begin()) return;
     try {
-      const status = await session.client.getStatus(
-        projectId,
-        next.session_id,
-      );
+      const status = await session.client.getStatus(projectId, next.session_id);
       setActiveSession(status.session);
       setSnapshot(status.snapshot);
       setSelectedNodeId(status.snapshot.node_id);
@@ -513,9 +512,10 @@ export default function DebuggerPanel({
       </header>
       <p className="nf-debugger-boundary">
         Dev-only draft debugging against existing signed APIs. Run{" "}
-        <code>nexusflow-local enable-debugger</code> before serve. Mode is always{" "}
-        <strong>real</strong> — activities may have external effects. Parallel
-        frontier stepping, streaming events, and Entra acceptance remain open.
+        <code>nexusflow-local enable-debugger</code> before serve. Mode is
+        always <strong>real</strong> — activities may have external effects.
+        Parallel frontier stepping, streaming events, and Entra acceptance
+        remain open.
       </p>
 
       {!session ? (
