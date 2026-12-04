@@ -9,7 +9,7 @@
  * - onActivated / onStarted — optional parent hooks after success
  * - onOpenTasks(runId) — deep-link affordance to task inbox by run_id
  * - runtimeVersion — optional override; otherwise derived from the project head (graph.v1 for
- *   decision/parallel/join/HTTP workflows, else proof.v1) and sent with activation
+ *   workflows with a decision, parallel or join node, else proof.v1) and sent with activation
  * - onProgress — optional hook for graph.v1 run progress; the Designer overlay also receives it
  *   through publishRunProgress
  *

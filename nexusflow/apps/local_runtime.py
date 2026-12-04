@@ -22,12 +22,18 @@ from temporalio.worker import Worker
 
 from nexusflow.apps.api_backend import TemporalRuntimeGateway
 from nexusflow.apps.local_bootstrap import load_settings
+from nexusflow.apps.local_graph import (
+    LocalGraphProfile,
+    load_graph_profile,
+    open_graph_http_activities,
+)
 from nexusflow.apps.local_tasks import (
     LocalTaskAssignments,
     LocalTaskProfile,
     LocalTaskWorkerAuthorization,
     load_task_profile,
 )
+from nexusflow.modules.durable_runtime.graph_worker import graph_worker_options
 from nexusflow.modules.durable_runtime.human_completions import (
     SQLiteCompletionJournal,
     TemporalCompletionSink,
@@ -151,13 +157,16 @@ async def local_runtime(
     temporal_executable: str | None = None,
     port: int = 7233,
     task_profile: LocalTaskProfile | None = None,
+    graph_profile: LocalGraphProfile | None = None,
     live_http_activities: list[Callable[..., Any]] | None = None,
 ) -> AsyncIterator[TemporalRuntimeGateway]:
     """Run a persistent local server; installation lock must be held by caller.
 
     The optional synthetic task profile registers managed approval creation and
-    owns completion delivery. Optional live HTTP activities own
-    ``nexusflow.proof.dispatch`` when provided. No custom Python sandbox is used.
+    owns completion delivery. The optional graph profile registers the `graph.v1` workflow
+    with mock-only HTTP dispatch and the same task creation activity beside the proof worker.
+    Optional live HTTP activities own ``nexusflow.proof.dispatch`` when provided. No custom
+    Python sandbox is used.
     """
     _validate(placement, port)
     executable = _executable(temporal_executable)
@@ -183,6 +192,15 @@ async def local_runtime(
             ).fetchone()
         if actual != (placement.temporal_namespace, placement.task_queue):
             raise ValueError("Local task runtime placement differs from persisted Dev placement")
+    if graph_profile is not None:
+        if task_profile is None:
+            raise ValueError("The local graph runtime requires the task profile")
+        settings = load_settings(directory)
+        if (
+            load_graph_profile(directory, settings) != graph_profile
+            or graph_profile.scope != placement.scope
+        ):
+            raise ValueError("Local graph profile does not match this runtime")
     _reserve_identity(directory, placement, port)
     async with await WorkflowEnvironment.start_local(
         namespace=placement.temporal_namespace,
@@ -220,16 +238,28 @@ async def local_runtime(
                 completions = SQLiteCompletionJournal(directory / task_profile.completion_database)
                 resources.callback(completions.close)
                 creation = TaskCreationActivities(tasks, completions, client, placement.scope)
-                registered.append(creation.create)
+                if graph_profile is None:
+                    registered.append(creation.create)
                 dispatcher = CompletionDispatcher(
                     tasks,
                     placement.scope,
                     TemporalCompletionSink(client, completions, placement.scope),
                 )
-            worker_options: dict[str, Any] = {
-                "task_queue": placement.task_queue,
-                "workflows": [ProofWorkflow],
-            }
+            workflows: list[type] = [ProofWorkflow]
+            if graph_profile is not None:
+                graph_http = resources.enter_context(
+                    open_graph_http_activities(
+                        directory,
+                        graph_profile,
+                        placement.temporal_namespace,
+                        placement.task_queue,
+                        load_settings(directory),
+                    )
+                )
+                graph = graph_worker_options(http=graph_http, tasks=creation)
+                workflows.extend(graph["workflows"])
+                registered.extend(graph["activities"])
+            worker_options: dict[str, Any] = {"task_queue": placement.task_queue, "workflows": workflows}
             if registered:
                 worker_options["activities"] = registered
             async with Worker(client, **worker_options):

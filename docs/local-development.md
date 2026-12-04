@@ -79,6 +79,27 @@ Re-running `init` validates existing state and leaves keys, project edits and gr
 
 The whole directory is one recovery unit. Do not independently delete or replace its databases or keys. Permanent dispatch receipts prevent duplicate starts; they do not make completed Temporal history readable forever after its configured retention expires. Backups/recovery automation and production retention policies remain future work.
 
+## Enable the `graph.v1` slice
+
+`graph.v1` runs decision, approval and built-in HTTP JSON nodes beside the unchanged `proof.v1` runtime. It requires the managed-approval and mock-fixture profiles. Stop the launcher, then run:
+
+```sh
+uv run nexusflow-local enable-tasks
+uv run nexusflow-local enable-mock-fixtures
+uv run nexusflow-local enable-graph
+uv run nexusflow-local serve
+```
+
+`enable-graph` writes `graph-runtime.json` and `graph-starts.db`, and creates nothing when a prerequisite is missing. `serve` loads it read-only and fails before startup if either file is missing or invalid; it never recreates state. With it enabled, `serve` registers the `graph.v1` workflow and the mock-only HTTP activity on the same worker as `proof.v1`.
+
+- `GET /activities` lists the built-in `nexus.http.json` descriptor first (Dev only, and only when the deployment can run it).
+- Activate a release as `graph.v1` by sending `"runtime_version": "graph.v1"` in the activation request. Activation checks the graph plan structure, the `connector.http.json.v1` capability, and that every HTTP node's `fixture_digest` equals the installed mock fixture for its connection revision; each problem is reported as a located validation issue and nothing is activated.
+- Starts route by the activated runtime version. `GET /projects/{project_id}/executions/{execution_id}/progress` (`run.read`) returns payload-free per-node progress for `graph.v1` runs and `404` for `proof.v1` runs.
+- Mock fixtures are keyed by connection revision, so two HTTP nodes that need different fixtures must use two connections.
+- Limits: a release that pins the built-in HTTP activity still cannot be activated as `proof.v1`; schedule, webhook and form-start paths remain `proof.v1` only; the debugger routes are not composed for `graph.v1`.
+
+`uv run pytest nexusflow/tests/local/test_graph_profile.py nexusflow/tests/api/test_graph_slice.py` covers the profile and the API; `uv run pytest -m integration nexusflow/tests/runtime/test_local_graph_integration.py` runs the slice through the real CLI, socket and Temporal dev server. This is a mock-connector local-demo composition, not browser, Entra or production acceptance.
+
 ## Enable managed approvals
 
 Stop the launcher before enabling this optional feature, then run:

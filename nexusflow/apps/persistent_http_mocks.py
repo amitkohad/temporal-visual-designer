@@ -36,6 +36,7 @@ def open_persistent_http_mock_activities(
     *,
     dev_scopes: tuple[Scope, ...],
     timeout_seconds: float = 30,
+    activities: type[HTTPJSONMockActivities] = HTTPJSONMockActivities,
 ) -> Iterator[HTTPJSONMockActivities]:
     """Yield mock dispatch with fresh authorization and an existing read-only store.
 
@@ -59,6 +60,8 @@ def open_persistent_http_mock_activities(
             or type(dev_scopes) is not tuple
             or len(dev_scopes) > 1000
             or not callable(getattr(worker_authorization, "authorize", None))
+            or not isinstance(activities, type)
+            or not issubclass(activities, HTTPJSONMockActivities)
         ):
             raise ValueError
         declared = tuple(_scope(item) for item in dev_scopes)
@@ -75,9 +78,7 @@ def open_persistent_http_mock_activities(
         try:
             executor = HTTPMockExecutor(policy, scenarios, timeout_seconds=min(5, duration))
             adapter = HTTPJSONActivityAdapter(mock=executor, timeout_seconds=duration)
-            activities = HTTPJSONMockActivities(
-                adapter, selected, namespace, task_queue, timeout_seconds=duration
-            )
+            created = activities(adapter, selected, namespace, task_queue, timeout_seconds=duration)
         except Exception:
             raise ValueError(_CONFIGURATION_ERROR) from None
-        yield activities
+        yield created
