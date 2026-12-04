@@ -1,0 +1,366 @@
+{
+  "events": [
+    {
+      "branch_path": [],
+      "kind": "step_started",
+      "node_id": "start",
+      "port": null,
+      "revision": 0,
+      "sequence": 1,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_completed",
+      "node_id": "start",
+      "port": null,
+      "revision": 0,
+      "sequence": 2,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "paused",
+      "node_id": "fetch",
+      "port": null,
+      "revision": 0,
+      "sequence": 3,
+      "state": "paused"
+    },
+    {
+      "branch_path": [],
+      "kind": "command_accepted",
+      "node_id": "fetch",
+      "port": null,
+      "revision": 1,
+      "sequence": 4,
+      "state": "paused"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_started",
+      "node_id": "fetch",
+      "port": null,
+      "revision": 1,
+      "sequence": 5,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_completed",
+      "node_id": "fetch",
+      "port": null,
+      "revision": 1,
+      "sequence": 6,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "paused",
+      "node_id": "route",
+      "port": null,
+      "revision": 1,
+      "sequence": 7,
+      "state": "paused"
+    },
+    {
+      "branch_path": [],
+      "kind": "command_accepted",
+      "node_id": "route",
+      "port": null,
+      "revision": 2,
+      "sequence": 8,
+      "state": "paused"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_started",
+      "node_id": "route",
+      "port": null,
+      "revision": 2,
+      "sequence": 9,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "decision_routed",
+      "node_id": "route",
+      "port": "review",
+      "revision": 2,
+      "sequence": 10,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_completed",
+      "node_id": "route",
+      "port": null,
+      "revision": 2,
+      "sequence": 11,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_started",
+      "node_id": "fork",
+      "port": null,
+      "revision": 2,
+      "sequence": 12,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "fork_started",
+      "node_id": "fork",
+      "port": null,
+      "revision": 2,
+      "sequence": 13,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_completed",
+      "node_id": "fork",
+      "port": null,
+      "revision": 2,
+      "sequence": 14,
+      "state": "running"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "paused",
+      "node_id": "approve",
+      "port": null,
+      "revision": 2,
+      "sequence": 15,
+      "state": "paused"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "command_accepted",
+      "node_id": "approve",
+      "port": null,
+      "revision": 3,
+      "sequence": 16,
+      "state": "paused"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "step_started",
+      "node_id": "approve",
+      "port": null,
+      "revision": 3,
+      "sequence": 17,
+      "state": "running"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "waiting",
+      "node_id": "approve",
+      "port": null,
+      "revision": 3,
+      "sequence": 18,
+      "state": "creating_task"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "waiting",
+      "node_id": "approve",
+      "port": null,
+      "revision": 3,
+      "sequence": 19,
+      "state": "waiting_approval"
+    },
+    {
+      "branch_path": [
+        "fork.branch_2"
+      ],
+      "kind": "paused",
+      "node_id": "audit",
+      "port": null,
+      "revision": 3,
+      "sequence": 20,
+      "state": "paused"
+    },
+    {
+      "branch_path": [
+        "fork.branch_2"
+      ],
+      "kind": "command_accepted",
+      "node_id": "audit",
+      "port": null,
+      "revision": 4,
+      "sequence": 21,
+      "state": "paused"
+    },
+    {
+      "branch_path": [
+        "fork.branch_2"
+      ],
+      "kind": "step_started",
+      "node_id": "audit",
+      "port": null,
+      "revision": 4,
+      "sequence": 22,
+      "state": "running"
+    },
+    {
+      "branch_path": [
+        "fork.branch_2"
+      ],
+      "kind": "step_completed",
+      "node_id": "audit",
+      "port": null,
+      "revision": 4,
+      "sequence": 23,
+      "state": "running"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "command_accepted",
+      "node_id": "approve",
+      "port": null,
+      "revision": 5,
+      "sequence": 24,
+      "state": "waiting_approval"
+    },
+    {
+      "branch_path": [
+        "fork.branch_1"
+      ],
+      "kind": "step_completed",
+      "node_id": "approve",
+      "port": null,
+      "revision": 5,
+      "sequence": 25,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_started",
+      "node_id": "join",
+      "port": null,
+      "revision": 5,
+      "sequence": 26,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "join_completed",
+      "node_id": "join",
+      "port": null,
+      "revision": 5,
+      "sequence": 27,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_completed",
+      "node_id": "join",
+      "port": null,
+      "revision": 5,
+      "sequence": 28,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_started",
+      "node_id": "done",
+      "port": null,
+      "revision": 5,
+      "sequence": 29,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "step_completed",
+      "node_id": "done",
+      "port": null,
+      "revision": 5,
+      "sequence": 30,
+      "state": "running"
+    },
+    {
+      "branch_path": [],
+      "kind": "completed",
+      "node_id": null,
+      "port": null,
+      "revision": 5,
+      "sequence": 31,
+      "state": "completed"
+    }
+  ],
+  "frontier_at_pause": {
+    "15": {
+      "in_flight": [],
+      "next_node_id": "approve",
+      "order": "node_id_ascending",
+      "queued": [
+        "approve",
+        "audit"
+      ]
+    },
+    "20": {
+      "in_flight": [
+        "approve"
+      ],
+      "next_node_id": "audit",
+      "order": "node_id_ascending",
+      "queued": [
+        "audit"
+      ]
+    },
+    "3": {
+      "in_flight": [],
+      "next_node_id": "fetch",
+      "order": "node_id_ascending",
+      "queued": [
+        "fetch"
+      ]
+    },
+    "7": {
+      "in_flight": [],
+      "next_node_id": "route",
+      "order": "node_id_ascending",
+      "queued": [
+        "route"
+      ]
+    }
+  },
+  "mode": "step_over at every gate",
+  "pages": [
+    {
+      "after": 0,
+      "has_more": true,
+      "limit": 25,
+      "next_after": 25,
+      "returned": [
+        1,
+        25
+      ]
+    },
+    {
+      "after": 25,
+      "has_more": false,
+      "limit": 25,
+      "next_after": 31,
+      "returned": [
+        26,
+        31
+      ]
+    }
+  ],
+  "scenario_id": "review-approved"
+}

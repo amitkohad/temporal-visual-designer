@@ -1,0 +1,835 @@
+{
+  "ordering": "canonical-serialized",
+  "ordering_note": "Entries follow the serialized frontier (ready nodes in node-id order). Normal runs may interleave parallel branches; they must satisfy partial_order and reach the same final_progress.",
+  "partial_order": [
+    [
+      "start",
+      "fetch"
+    ],
+    [
+      "fetch",
+      "route"
+    ],
+    [
+      "route",
+      "fork"
+    ],
+    [
+      "route",
+      "stopped"
+    ],
+    [
+      "fork",
+      "approve"
+    ],
+    [
+      "fork",
+      "audit"
+    ],
+    [
+      "approve",
+      "join"
+    ],
+    [
+      "audit",
+      "join"
+    ],
+    [
+      "join",
+      "done"
+    ]
+  ],
+  "scenarios": [
+    {
+      "approval_outcome": "approved",
+      "description": "Review route; approval approved; run completes through the join.",
+      "entries": [
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 1,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 2,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 3,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 4,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "seq": 5,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "route_port": "review",
+          "seq": 6,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "stopped",
+          "seq": 7,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 8,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 9,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 10,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 11,
+          "state": "waiting_approval"
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 12,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 13,
+          "state": "completed"
+        },
+        {
+          "event": "approval_decided",
+          "kind": "external",
+          "node_id": "approve",
+          "outcome": "approved",
+          "seq": 14
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 15,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "join",
+          "seq": 16,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "join",
+          "seq": 17,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "done",
+          "seq": 18,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "done",
+          "seq": 19,
+          "state": "completed"
+        },
+        {
+          "kind": "run",
+          "run_state": "completed",
+          "seq": 20
+        }
+      ],
+      "final_progress": {
+        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "execution_id": "nf-11111111111111111111111111111111",
+        "nodes": [
+          {
+            "branch_path": [
+              "fork.branch_1"
+            ],
+            "node_id": "approve",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [
+              "fork.branch_2"
+            ],
+            "node_id": "audit",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "done",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fetch",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fork",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "join",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "route",
+            "route_port": "review",
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "start",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "stopped",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          }
+        ],
+        "release_id": "rel-mvp-1",
+        "revision": 20,
+        "run_state": "completed",
+        "runtime_version": "graph.v1"
+      },
+      "mock_overrides": {},
+      "scenario_id": "review-approved",
+      "workflow_input": {
+        "amount": 2500
+      }
+    },
+    {
+      "approval_outcome": null,
+      "description": "Default route; the fork and everything behind it are skipped.",
+      "entries": [
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 1,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 2,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 3,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 4,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "seq": 5,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "route_port": "auto",
+          "seq": 6,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 7,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 8,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "done",
+          "seq": 9,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 10,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "join",
+          "seq": 11,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "stopped",
+          "seq": 12,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "stopped",
+          "seq": 13,
+          "state": "completed"
+        },
+        {
+          "kind": "run",
+          "run_state": "completed",
+          "seq": 14
+        }
+      ],
+      "final_progress": {
+        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "execution_id": "nf-11111111111111111111111111111111",
+        "nodes": [
+          {
+            "branch_path": [
+              "fork.branch_1"
+            ],
+            "node_id": "approve",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [
+              "fork.branch_2"
+            ],
+            "node_id": "audit",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "done",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fetch",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fork",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "join",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "route",
+            "route_port": "auto",
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "start",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "stopped",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          }
+        ],
+        "release_id": "rel-mvp-1",
+        "revision": 14,
+        "run_state": "completed",
+        "runtime_version": "graph.v1"
+      },
+      "mock_overrides": {},
+      "scenario_id": "auto-route",
+      "workflow_input": {
+        "amount": 50
+      }
+    },
+    {
+      "approval_outcome": "rejected",
+      "description": "Approval rejected with on_reject fail: the run fails; no compensation.",
+      "entries": [
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 1,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 2,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 3,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 4,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "seq": 5,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "route_port": "review",
+          "seq": 6,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "stopped",
+          "seq": 7,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 8,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 9,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 10,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 11,
+          "state": "waiting_approval"
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 12,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 13,
+          "state": "completed"
+        },
+        {
+          "event": "approval_decided",
+          "kind": "external",
+          "node_id": "approve",
+          "outcome": "rejected",
+          "seq": 14
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 15,
+          "state": "failed"
+        },
+        {
+          "kind": "state",
+          "node_id": "done",
+          "seq": 16,
+          "skip_reason": "run_failed",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "join",
+          "seq": 17,
+          "skip_reason": "run_failed",
+          "state": "skipped"
+        },
+        {
+          "kind": "run",
+          "run_state": "failed",
+          "seq": 18
+        }
+      ],
+      "final_progress": {
+        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "execution_id": "nf-11111111111111111111111111111111",
+        "nodes": [
+          {
+            "branch_path": [
+              "fork.branch_1"
+            ],
+            "node_id": "approve",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "failed"
+          },
+          {
+            "branch_path": [
+              "fork.branch_2"
+            ],
+            "node_id": "audit",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "done",
+            "route_port": null,
+            "skip_reason": "run_failed",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fetch",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fork",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "join",
+            "route_port": null,
+            "skip_reason": "run_failed",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "route",
+            "route_port": "review",
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "start",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "stopped",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          }
+        ],
+        "release_id": "rel-mvp-1",
+        "revision": 18,
+        "run_state": "failed",
+        "runtime_version": "graph.v1"
+      },
+      "mock_overrides": {},
+      "scenario_id": "review-rejected",
+      "workflow_input": {
+        "amount": 2500
+      }
+    },
+    {
+      "approval_outcome": null,
+      "description": "First failing branch (audit mock mismatch) cancels the waiting sibling.",
+      "entries": [
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 1,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "start",
+          "seq": 2,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 3,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fetch",
+          "seq": 4,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "seq": 5,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "route",
+          "route_port": "review",
+          "seq": 6,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "stopped",
+          "seq": 7,
+          "skip_reason": "route_not_taken",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 8,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "fork",
+          "seq": 9,
+          "state": "completed"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 10,
+          "state": "running"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 11,
+          "state": "waiting_approval"
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 12,
+          "state": "running"
+        },
+        {
+          "code": "fixture_mismatch",
+          "event": "http_failed",
+          "kind": "external",
+          "node_id": "audit",
+          "seq": 13
+        },
+        {
+          "kind": "state",
+          "node_id": "audit",
+          "seq": 14,
+          "state": "failed"
+        },
+        {
+          "kind": "state",
+          "node_id": "approve",
+          "seq": 15,
+          "skip_reason": "branch_cancelled",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "done",
+          "seq": 16,
+          "skip_reason": "run_failed",
+          "state": "skipped"
+        },
+        {
+          "kind": "state",
+          "node_id": "join",
+          "seq": 17,
+          "skip_reason": "run_failed",
+          "state": "skipped"
+        },
+        {
+          "kind": "run",
+          "run_state": "failed",
+          "seq": 18
+        }
+      ],
+      "final_progress": {
+        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "execution_id": "nf-11111111111111111111111111111111",
+        "nodes": [
+          {
+            "branch_path": [
+              "fork.branch_1"
+            ],
+            "node_id": "approve",
+            "route_port": null,
+            "skip_reason": "branch_cancelled",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [
+              "fork.branch_2"
+            ],
+            "node_id": "audit",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "failed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "done",
+            "route_port": null,
+            "skip_reason": "run_failed",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fetch",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "fork",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "join",
+            "route_port": null,
+            "skip_reason": "run_failed",
+            "state": "skipped"
+          },
+          {
+            "branch_path": [],
+            "node_id": "route",
+            "route_port": "review",
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "start",
+            "route_port": null,
+            "skip_reason": null,
+            "state": "completed"
+          },
+          {
+            "branch_path": [],
+            "node_id": "stopped",
+            "route_port": null,
+            "skip_reason": "route_not_taken",
+            "state": "skipped"
+          }
+        ],
+        "release_id": "rel-mvp-1",
+        "revision": 18,
+        "run_state": "failed",
+        "runtime_version": "graph.v1"
+      },
+      "mock_overrides": {
+        "audit": "fixture_mismatch"
+      },
+      "scenario_id": "audit-fails",
+      "workflow_input": {
+        "amount": 2500
+      }
+    }
+  ],
+  "workflow_id": "mvp-slice"
+}

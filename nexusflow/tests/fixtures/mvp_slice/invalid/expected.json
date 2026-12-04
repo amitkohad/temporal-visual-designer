@@ -1,0 +1,101 @@
+{
+  "bad-input-pointer": {
+    "description": "A workflow-input operand is a JSON Pointer that starts with a slash.",
+    "issues": [
+      {
+        "code": "invalid_decision_operand",
+        "path": "/workflows/0/nodes/2/input_mapping/rules/1/when/left/pointer"
+      }
+    ]
+  },
+  "custom-activity": {
+    "description": "Only the built-in HTTP JSON descriptor may be an activity in graph.v1.",
+    "issues": [
+      {
+        "code": "unsupported_activity",
+        "path": "/workflows/0/nodes/5/activity_ref"
+      }
+    ]
+  },
+  "http-extra-field": {
+    "description": "The HTTP node accepts no headers, credentials or other undeclared fields.",
+    "issues": [
+      {
+        "code": "invalid_http_input",
+        "path": "/workflows/0/nodes/1/input_mapping/headers"
+      }
+    ]
+  },
+  "in-operator-scalar": {
+    "description": "Operator `in` takes a literal list.",
+    "issues": [
+      {
+        "code": "invalid_decision_rule",
+        "path": "/workflows/0/nodes/2/input_mapping/rules/1/when"
+      }
+    ]
+  },
+  "live-http-mode": {
+    "description": "The MVP slice HTTP node is mock-only; live mode stays gated.",
+    "issues": [
+      {
+        "code": "unsupported_execution_mode",
+        "path": "/workflows/0/nodes/1/input_mapping/execution_mode"
+      }
+    ]
+  },
+  "missing-default-branch": {
+    "description": "A decision must name a default port in addition to its ordered rules.",
+    "issues": [
+      {
+        "code": "missing_default_branch",
+        "path": "/workflows/0/nodes/2/input_mapping/default_port"
+      }
+    ]
+  },
+  "unmanaged-approval": {
+    "description": "graph.v1 approvals must be managed tasks (task-ID-bound completion).",
+    "issues": [
+      {
+        "code": "unmanaged_approval",
+        "path": "/workflows/0/nodes/4/input_mapping/human_task"
+      }
+    ]
+  },
+  "unpaired-join": {
+    "description": "A join reachable without a fork has fewer than two incoming branches.",
+    "issues": [
+      {
+        "code": "unmatched_join",
+        "path": "/workflows/0/nodes/3"
+      }
+    ]
+  },
+  "unsupported-error-routes": {
+    "description": "graph.v1 has no error routes; a failing node fails the run.",
+    "issues": [
+      {
+        "code": "unsupported_error_routes",
+        "path": "/workflows/0/error_routes"
+      }
+    ]
+  },
+  "unsupported-kind-loop": {
+    "description": "`loop` is accepted by the foundation contract but rejected for graph.v1.",
+    "issues": [
+      {
+        "code": "unsupported_kind",
+        "path": "/workflows/0/nodes/5/kind"
+      }
+    ]
+  },
+  "unsupported-kind-wait": {
+    "description": "`wait` keeps proof.v1 behavior and is rejected for graph.v1.",
+    "issues": [
+      {
+        "code": "unsupported_kind",
+        "path": "/workflows/0/nodes/5/kind"
+      }
+    ]
+  }
+}
