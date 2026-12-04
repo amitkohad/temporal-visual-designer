@@ -63,10 +63,11 @@ def _workflow(workflow: WorkflowDefinition, prefix: str) -> list[ValidationIssue
                 )
             )
             continue
+        source_node_id = route.get("source_node_id")
         if (
             route.get("schema_version") != "0.1"
             or route.get("kind") != "approval_outcome"
-            or not isinstance(route.get("source_node_id"), str)
+            or not isinstance(source_node_id, str)
         ):
             issues.append(
                 ValidationIssue(
@@ -76,7 +77,7 @@ def _workflow(workflow: WorkflowDefinition, prefix: str) -> list[ValidationIssue
                 )
             )
             continue
-        source = nodes.get(route["source_node_id"])
+        source = nodes.get(source_node_id)
         if source is None or source.kind != "approval":
             issues.append(
                 ValidationIssue(

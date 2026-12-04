@@ -1,5 +1,6 @@
 """Private SMTP send contracts; credentials never enter public diagnostics."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal, Protocol, get_args
 
@@ -57,6 +58,6 @@ class PinnedSMTPSender(Protocol):
         operation_id: str,
         request: SMTPSendRequest,
         *,
-        before_write=None,
+        before_write: Callable[[], None] | None = None,
         timeout_seconds: float = 30,
     ) -> SMTPSendResult: ...

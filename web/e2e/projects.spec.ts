@@ -141,7 +141,7 @@ test("mock HTTP conflict keeps local edits until explicitly discarded", async ({
       else if (url.includes("/projects?"))
         await route.fulfill({ json: projectList() });
       else {
-        reads++;
+        if (/\/projects\/[^/]+\/?$/.test(new URL(url).pathname)) reads++;
         await route.fulfill({ json: projectRevision() });
       }
     },

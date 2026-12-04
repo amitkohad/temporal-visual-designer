@@ -39,6 +39,7 @@ class EmailTextActivityAdapter:
 
     @staticmethod
     def _inputs(value: EmailTextActivityInput | dict[str, object]) -> EmailTextActivityInput:
+        raw: dict[str, object]
         if type(value) is EmailTextActivityInput:
             raw = {
                 "connection_id": value.connection_id,
