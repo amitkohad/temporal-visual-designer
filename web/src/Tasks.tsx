@@ -66,6 +66,13 @@ function draftFromForm(form: TaskFormView): JsonObject {
   return draftValuesFromForm(form);
 }
 
+function isRetryable(error: unknown) {
+  return (
+    error instanceof TaskApiError &&
+    (error.code === "unavailable" || error.code === "invalid_response")
+  );
+}
+
 export default function Tasks({
   onClose,
   initialRunId = "",
@@ -92,6 +99,7 @@ export default function Tasks({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const generation = useRef(0);
+  const pendingCommand = useRef<{ key: string; id: string } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -111,6 +119,10 @@ export default function Tasks({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    setRunId(initialRunId);
+  }, [initialRunId]);
 
   useEffect(() => {
     if (!connection) return;
@@ -147,6 +159,7 @@ export default function Tasks({
     setBusy(false);
   }
   function clearDetail() {
+    pendingCommand.current = null;
     setSelectedId("");
     setSelected(null);
     setForm(null);
@@ -307,34 +320,109 @@ export default function Tasks({
       }
       setNotice(`Form saved at revision ${revision}. You can approve now.`);
     } catch (caught) {
-      if (ticket === generation.current) setError(failure(caught));
+      if (ticket === generation.current) {
+        if (caught instanceof TaskApiError && caught.code === "conflict") {
+          try {
+            const outcome = await reloadAfterConflict(
+              session.client,
+              selected.task_id,
+              ticket,
+              true,
+              form.revision,
+            );
+            if (ticket === generation.current) setError(outcome.message);
+          } catch (reloadError) {
+            if (ticket === generation.current) setError(failure(reloadError));
+          }
+        } else setError(failure(caught));
+      }
     } finally {
       end(ticket);
     }
+  }
+
+  function commandFor(taskId: string, decision: string, revision: number) {
+    const key = `${taskId}|${decision}|${revision}`;
+    if (pendingCommand.current?.key === key) return pendingCommand.current.id;
+    pendingCommand.current = { key, id: commandId(decision) };
+    return pendingCommand.current.id;
+  }
+
+  async function reloadAfterConflict(
+    client: TaskClient,
+    taskId: string,
+    ticket: number,
+    keepDraft: boolean,
+    staleRevision: number,
+  ): Promise<{ message: string; unchanged: boolean }> {
+    const task = await client.getTask(taskId);
+    if (ticket !== generation.current) return { message: "", unchanged: false };
+    if (task.status !== "pending") {
+      clearDetail();
+      return {
+        message: `This task was already ${task.status}. Nothing was changed by this attempt.`,
+        unchanged: false,
+      };
+    }
+    const preview = await client.getForm(taskId);
+    if (ticket !== generation.current) return { message: "", unchanged: false };
+    setSelected(task);
+    if (preview) {
+      const fresh = draftFromForm(preview);
+      const previous = draft;
+      setFormBound(true);
+      setForm(preview);
+      setDraft(
+        keepDraft
+          ? {
+              ...fresh,
+              ...Object.fromEntries(
+                Object.entries(previous).filter(([key]) =>
+                  Object.hasOwn(fresh, key),
+                ),
+              ),
+            }
+          : fresh,
+      );
+    } else {
+      setFormBound(false);
+      setForm(null);
+      setDraft({});
+    }
+    const revision = preview?.revision ?? task.revision;
+    return {
+      message: `This task changed to revision ${revision}. Review the latest details, then try again.`,
+      unchanged: revision === staleRevision,
+    };
   }
 
   async function decide(decision: "approve" | "reject") {
     if (!session || !selected) return;
     const ticket = begin();
     if (ticket === null) return;
+    const client = session.client;
+    const taskId = selected.task_id;
+    const expectedRevision =
+      formBound && form ? form.revision : selected.revision;
     try {
-      const expectedRevision =
-        formBound && form ? form.revision : selected.revision;
-      const result = await session.client.decide(
-        selected.task_id,
-        commandId(decision),
+      const result = await client.decide(
+        taskId,
+        commandFor(taskId, decision, expectedRevision),
         expectedRevision,
         decision,
       );
+      pendingCommand.current = null;
       if (ticket !== generation.current) return;
       setSelected(result);
       setNotice(
         result.status === "pending"
           ? "Decision recorded. This approval advanced to the next stage."
-          : `Task ${result.status}.`,
+          : result.status === "approved"
+            ? `Task approved. Run ${result.run_id} receives the approval and continues along the approved route.`
+            : `Task rejected. Run ${result.run_id} receives the rejection and follows this node's reject setting.`,
       );
       if (result.status === "pending") {
-        const preview = await session.client.getForm(result.task_id);
+        const preview = await client.getForm(result.task_id);
         if (ticket !== generation.current) return;
         if (preview) {
           setFormBound(true);
@@ -346,19 +434,48 @@ export default function Tasks({
           setDraft({});
         }
       } else clearDetail();
-      await refreshInbox(session.client, ticket, runId, {
+      await refreshInbox(client, ticket, runId, {
         preserveNotice: true,
       });
     } catch (caught) {
       if (ticket === generation.current) {
-        if (
+        if (!isRetryable(caught)) pendingCommand.current = null;
+        if (caught instanceof TaskApiError && caught.code === "conflict") {
+          try {
+            const outcome = await reloadAfterConflict(
+              client,
+              taskId,
+              ticket,
+              false,
+              expectedRevision,
+            );
+            if (ticket === generation.current) {
+              setError(
+                outcome.unchanged && decision === "approve" && formBound
+                  ? "Approve is blocked until the managed form is submitted. Submit the form, then approve."
+                  : outcome.message ||
+                      "This task changed. Reload the task before trying again.",
+              );
+            }
+            if (ticket === generation.current) {
+              await refreshInbox(client, ticket, runId, {
+                preserveNotice: true,
+              });
+              return;
+            }
+          } catch (reloadError) {
+            if (ticket === generation.current) setError(failure(reloadError));
+          }
+        } else if (
           caught instanceof TaskApiError &&
-          caught.code === "conflict" &&
-          decision === "approve" &&
-          formBound
+          caught.code === "forbidden"
         ) {
           setError(
-            "Approve is blocked until the managed form is submitted, or the task revision changed. Submit the form or reload the task.",
+            "You are not an eligible approver for this task. The task was not changed.",
+          );
+        } else if (isRetryable(caught)) {
+          setError(
+            `${failure(caught)} Choose ${decision === "approve" ? "Approve" : "Reject"} again to retry; the same command is reused so the decision is recorded at most once.`,
           );
         } else setError(failure(caught));
       }
