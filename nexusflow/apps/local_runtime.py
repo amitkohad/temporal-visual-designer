@@ -259,7 +259,10 @@ async def local_runtime(
                 graph = graph_worker_options(http=graph_http, tasks=creation)
                 workflows.extend(graph["workflows"])
                 registered.extend(graph["activities"])
-            worker_options: dict[str, Any] = {"task_queue": placement.task_queue, "workflows": workflows}
+            worker_options: dict[str, Any] = {
+                "task_queue": placement.task_queue,
+                "workflows": workflows,
+            }
             if registered:
                 worker_options["activities"] = registered
             async with Worker(client, **worker_options):
