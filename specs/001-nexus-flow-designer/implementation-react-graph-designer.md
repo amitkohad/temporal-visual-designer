@@ -68,5 +68,6 @@ Evidence mapping:
   only. Unpaired join and missing default branch are blocked client-side and flagged by the located
   issues the fake returns, not by the real validator.
 - Real-Temporal browser end-to-end stays under NF-T016d.
-- ADR 0073 says the browser sends `graph.v1` for decision/parallel/join. This implementation also
-  sends `graph.v1` for any workflow with an HTTP activity node, because `proof.v1` cannot execute it.
+- Runtime selection follows ADR 0073 section 2: `graph.v1` only for workflows with a decision,
+  parallel or join node; a workflow with only the built-in HTTP activity stays `proof.v1`
+  (`web/src/workflow-edit-graph.test.ts` "inserts an HTTP step ..." asserts this).

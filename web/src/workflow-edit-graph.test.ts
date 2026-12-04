@@ -265,7 +265,7 @@ describe("authoring operations on a linear workflow", () => {
   const base = projectDocument(revision(linearContent()), "flow");
   const baseWire = wireOf(linearContent());
 
-  it("inserts an HTTP step with defaults and writes a graph.v1 activity node", () => {
+  it("inserts an HTTP step with defaults and writes an HTTP activity node", () => {
     const inserted = ok(insertHttpStep(base, "start"));
     const node = inserted.nodes.find((item) => item.kind === "http")!;
     expect(node.id).toBe("http-1");
@@ -300,6 +300,8 @@ describe("authoring operations on a linear workflow", () => {
       },
     });
     expect(wire.edges).toHaveLength(2);
+    expect(usesGraphRuntime(configured)).toBe(false);
+    expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
   });
 
   it("rejects invalid HTTP configuration with an actionable message", () => {

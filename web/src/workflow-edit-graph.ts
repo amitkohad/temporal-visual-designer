@@ -93,7 +93,6 @@ export function parallelScope(document: ProjectDocument): Set<string> {
 export function usesGraphRuntime(document: ProjectDocument): boolean {
   return document.nodes.some(
     (node) =>
-      node.kind === "http" ||
       node.kind === "decision" ||
       node.kind === "parallel" ||
       node.kind === "join",

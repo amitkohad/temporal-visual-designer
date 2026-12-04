@@ -292,8 +292,9 @@ export function parseRightText(
 export type DesignerRuntimeVersion = "proof.v1" | "graph.v1";
 
 /**
- * graph.v1 is required once a workflow has a decision, parallel or join node (ADR 0073). An HTTP
- * activity also needs graph.v1 because proof.v1 has no executable HTTP node.
+ * graph.v1 is selected only for workflows with a decision, parallel or join node (ADR 0073 section 2).
+ * A workflow with just the built-in HTTP activity stays proof.v1: the proof workflow dispatches
+ * activity steps generically.
  */
 export function runtimeVersionForWorkflow(
   workflow: unknown,
@@ -304,8 +305,7 @@ export function runtimeVersionForWorkflow(
       isObject(node) &&
       (node.kind === "decision" ||
         node.kind === "parallel" ||
-        node.kind === "join" ||
-        (node.kind === "activity" && isHttpActivityRef(node.activity_ref))),
+        node.kind === "join"),
   )
     ? "graph.v1"
     : "proof.v1";
