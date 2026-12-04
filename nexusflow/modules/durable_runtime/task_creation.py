@@ -6,6 +6,7 @@ from pydantic import TypeAdapter
 from temporalio import activity
 from temporalio.client import Client
 
+from nexusflow.contracts.graph import GRAPH_RUNTIME_VERSION
 from nexusflow.contracts.models import Digest, Identifier, Scope
 from nexusflow.modules.durable_runtime.human_completions import (
     CompletionTarget,
@@ -41,7 +42,7 @@ class TaskCreationActivities:
             or info.workflow_namespace != self.client.namespace
         ):
             raise PermissionError("Task creation does not match trusted execution scope")
-        if binding.runtime_version != "proof.v1":
+        if binding.runtime_version not in {"proof.v1", GRAPH_RUNTIME_VERSION}:
             raise ValueError("Unsupported runtime version")
         for value in (
             binding.release_id,
