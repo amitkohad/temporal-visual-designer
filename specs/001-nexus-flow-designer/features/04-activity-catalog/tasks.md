@@ -29,3 +29,7 @@ F04-T001a/T002/T005a are implemented in `nexusflow/modules/activity_catalog/` an
 ## Catalog evidence
 
 F04-T001b/T003/T005/T006a are implemented and verified at their local backend/isolated-test boundaries. [Catalog implementation record](../../implementation-activity-catalog.md) maps actual Python paths, tests and remaining integration. Publishing checks a required capability port; fake capability tests do not establish a deployed worker. UI and isolated execution remain separate unchecked tasks.
+
+## MVP thin slice pointer
+
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) needs only the built-in HTTP descriptor (F08-T05s). Custom Python worker/sandbox (F04-T001c, T007), Admin UI (F04-T004), actual worker/capability providers and release retention orchestration (F04-T006b) are deferred, not removed.

@@ -2,6 +2,134 @@
 
 Foundation implementation was authorized on 2026-10-23. See [implementation-foundation.md](implementation-foundation.md) for completed NF-T003 subtasks and verification. Completed tasks and independently verified subtasks are checked; parent tasks remain open where their original acceptance is not yet met. Update these checkboxes whenever implementation is confirmed, with evidence and remaining scope. Feature tasks remain subordinate to scope-specific contract and decision gates.
 
+## MVP thin slice (re-scope; current priority)
+
+This section re-orders existing work into one thin end-to-end slice. It changes priority and adds subtasks only: it does **not** remove, weaken or check any original task or acceptance, and every parent task named below keeps its full original acceptance in its canonical entry. Checkbox state lives only in the canonical entries (this file and the feature `tasks.md` files); this section has no checkboxes of its own. Status is never inferred from fake-port tests (see [AGENTS.md](../../AGENTS.md)): nothing below claims production-provider, live-Entra or browser acceptance until its own evidence exists.
+
+### Slice definition
+
+A user, signed in with the **dev-mode local-demo token** (F01-T005a/b, already verified), on the **visual canvas**:
+
+1. builds one workflow: `start` -> built-in **HTTP JSON activity** (Dev mock connector fixture, never live) -> **decision** -> **parallel** fork with two branches, one containing a **human approval** task -> **join** -> `end`;
+2. **validates** it (located errors block publish) and **publishes** an immutable release, then activates it in Dev and **starts** it on **real Temporal**;
+3. a **general graph interpreter** workflow executes the pinned graph (decision routing, parallel branches, join, HTTP activity via mock dispatch, managed approval task);
+4. the approval is completed in the **Tasks UI**, and the workflow advances through the join to `end`;
+5. the run is **viewed** (per-node progress on the canvas) and **debugged** (Dev debug session: pause/step/continue, redacted inspection) in the browser.
+
+Fixed MVP choices to freeze in the contract step (Phase 1 below; each is a proposal until ADR-accepted):
+
+- New runtime version `graph.v1` for graph plans, coexisting with `proof.v1`; existing pinned `proof.v1` runs, plans and fingerprints are unchanged (RT-A4 style coexistence).
+- Supported wire kinds for the slice: `start`, `activity` (built-in HTTP JSON descriptor only), `decision`, `parallel`, `join`, `approval`, `end`. `wait`/`set_data` keep their current `proof.v1` behavior and are not required by the slice. `loop`, `child_workflow`, `fail`, `error_routes` and custom activities are rejected for `graph.v1`.
+- Decision conditions use a closed rule subset (ordered rules plus mandatory default branch): left operand is a workflow-input JSON Pointer, the HTTP node's `status_code`, or an approval outcome; operators `eq`/`ne`/`gt`/`gte`/`lt`/`lte`/`in`; literal right operand. No general expressions (F03-T001b/T002b stay open).
+- Parallel: one fork with 2-8 branches reconverging at exactly one matching `join` (policy `all`), nesting depth 1, no partial-failure continuation (first failing branch fails the run and cancels siblings). Approvals are allowed inside branches. Per-branch node outputs are only visible after the join.
+- HTTP node failure fails the run (no error routes). Connector mode is `mock` only; the output stays status-only (existing F08-T02f contract).
+- Debug of `graph.v1`: deterministic **serialized** frontier (eligible branch nodes are stepped one at a time in canonical node-id order); true parallel-frontier stepping (DB-A4) is deferred.
+- Run view for normal (non-debug) runs is a metadata-only per-node state projection; no payloads, no streaming (polling only).
+
+### Ordered task list
+
+IDs marked **(new)** are added by this re-scope and defined in the feature `tasks.md` (`NF-T021`, `NF-T015j`, `NF-T016c` and `NF-T016d` are defined below in this file). Every other ID already exists; the "slice acceptance" is the subset of its original acceptance this slice needs, and the remainder stays open and visible.
+
+**Phase 0 - restore green CI (first task, serial)**
+
+1. **NF-T021 (new)** Fix CI formatting failures on `main`. Defined under [Root-owned sequential setup](#root-owned-sequential-setup). Slice acceptance: all of `foundation.yml` and `react.yml` steps pass on `main`. No prerequisites; blocks every other MVP task so later work is verified against a green baseline.
+
+**Phase 1 - contract freeze (serial, coordinator + one reviewer; no parallel lanes start before this)**
+
+2. **RT-T01l (new)** Freeze `graph.v1` plan/format, decision-condition subset, parallel/join semantics, node-progress projection and compatibility with `proof.v1`. Part of RT-T01b. Slice acceptance: ADR accepted; golden fixtures `mvp-slice` project + expected transition trace published. Prerequisite: NF-T021.
+3. **F03-T001c (new)** Freeze the authoring/wire contract for the slice node set, ports, join pairing and built-in HTTP node input (connection + mock-fixture reference, literal request). Part of F03-T001b. Prerequisite: RT-T01l (same ADR).
+4. **DB-T01o (new)** Freeze `graph.v1` debug semantics (serialized frontier, event kinds for decision/fork/join, inspection of HTTP status output). Part of DB-T01. Prerequisite: RT-T01l.
+
+**Phase 2 - parallel lanes (after Phase 1; disjoint paths, see [work packages](#mvp-work-packages))**
+
+*WP-A runtime interpreter*
+
+5. **RT-T02a (new)** General graph interpreter: deterministic start/activity/decision/parallel/join/approval/end execution with Temporal-safe branching. Part of RT-T02. Slice acceptance: RT-A1 (branch + join, ordered transitions), RT-A3 (restart/redelivery next step entered once), RT-A7 subset (failing branch cancels siblings; no compensation).
+6. **RT-T03q (new)** Compile validated graph releases to `graph.v1` plans, activation preflight, start wiring and `graph.v1` worker registration with HTTP mock dispatch and managed approval creation from branch nodes. Part of RT-T03b. Prerequisites: RT-T01l, F03-T002c, F08-T05s. Slice acceptance: RT-A2 subset (invalid graph/input starts nothing), RT-A4 (old `proof.v1` run unaffected by activation of a `graph.v1` release and rollback).
+7. **RT-T03r (new)** Metadata-only per-node run progress projection (query + signed HTTP read) for normal runs. Part of RT-T03b (projections). Slice acceptance: states `pending/running/waiting_approval/completed/failed/skipped` per node, no payloads, no worker required for reads of closed runs.
+8. **F08-T05t (new)** Dispatch built-in HTTP JSON mock activity from `graph.v1` steps with run-bound idempotent identity, pinned fixture digest and private status-only results. Part of F08-T05. Prerequisite: RT-T01l.
+9. **HT-T05l (new)** Verify managed approval creation/completion inside parallel branches with task-ID-bound completion (multiple concurrent tasks per run). Part of HT-T05. Slice acceptance: HT-A1 (any-one approver, one completion), HT-A3 subset (duplicate decision, one transition), HT-A4 (decision committed before delivery survives restart).
+10. **RT-T04l (new)** Independent real-Temporal acceptance for `graph.v1`: both decision routes, two branches with one approval, join, worker restart/replay, signed HTTP start/status. Part of RT-T04b. Prerequisites: items 5-9. Marked `integration`; no fake-only claim.
+
+*WP-B authoring validation + built-in activity publication*
+
+11. **F03-T002c (new)** Backend validation for the slice graph: reachability, fork/join pairing, branch-scoped outputs, decision completeness (default branch, operand typing), HTTP node input checks, `graph.v1`-unsupported kinds rejected. Part of F03-T002b. Slice acceptance: F03-A02/A03 for the slice kinds (located errors, publish blocked).
+12. **F08-T05s (new)** Built-in HTTP JSON descriptor served by the default Dev catalog/authoring palette and publishable in a release without a Python artifact (descriptor pinned by digest). Part of F08-T05 and F04-T006b (palette only). Slice acceptance: F02-A05 unchanged (unresolved/secret-bearing nodes still block publish); custom activity artifacts stay blocked.
+
+*WP-C Designer canvas UI*
+
+13. **F03-T004d (new)** Designer: insert/configure the HTTP activity node (connection/mock-fixture picker via existing ConnectionPicker, literal request fields) and surface validation. Part of F03-T004.
+14. **F03-T004e (new)** Designer: decision rule editor with default branch, parallel fork/join insertion and branch layout. Part of F03-T004. Slice acceptance: F03-A01 subset (build, save/reload keeps stable IDs, mappings and layout).
+15. **F03-T007e (new)** Browser/component acceptance for items 13-14 on mocked HTTP and rendered-content safety of labels/rules. Part of F03-T007b. Slice acceptance: F03-A05 subset (malicious labels render inertly), F03-A06 subset (conflict/retry keeps edits).
+
+*WP-D publish / start / run view UI*
+
+16. **F03-T008e (new)** Wire designer-to-runtime in the browser: validate -> publish -> activate -> start from the Designer with ReleaseControls, run deep-link to Tasks, run-progress overlay from RT-T03r. Part of F03-T008b and F02-T004/T006b (publish control only; history/compare/restore screens deferred). Slice acceptance: F02-A02/A03 (conflict, lost-response retry yield one release) on the browser path.
+
+*WP-E Tasks UI*
+
+17. **HT-T03a (new)** Verify and complete the Tasks UI for the slice: inbox filtered by `run_id`, managed form render/submit, approve/reject with revision conflicts and recovery. Part of HT-T03. Slice acceptance: HT-A2 subset (stale revision/foreign user denied in UI), HT-A1 UI portion.
+
+*WP-F debugger (serialized behind RT-T02a because debug gates share the interpreter workflow module)*
+
+18. **DB-T02o (new)** `graph.v1` debug gates and metadata events with serialized frontier. Part of DB-T02. Slice acceptance: DB-A1, DB-A3 (restart keeps pause).
+19. **DB-T05n (new)** Compose `graph.v1` with existing debug session/inspect/event APIs and the local launcher. Part of DB-T05. Slice acceptance: DB-A2 (UAT/Prod and foreign user denied), HTTP status-output inspection redacted.
+20. **DB-T03b (new)** Browser debugger/run view on the canvas for `graph.v1` (node states, step/continue, inspector for HTTP status and decision route). Part of DB-T03 and NF-T011b. Slice acceptance: DB-A1, DB-A7 subset (redacted inspection; polling reconnect via existing atomic handoff).
+
+**Phase 3 - composition (serial, integration owner)**
+
+21. **NF-T015j (new)** Compose the slice profile in the local launcher: `nexusflow-local serve --ui` with managed approvals, persistent HTTP mock fixtures, `graph.v1` worker and run-progress route enabled by explicit opt-in commands. Defined under NF-T015b in [Integration and convergence](#integration-and-convergence). Part of NF-T015b. Prerequisites: items 5-12.
+
+**Phase 4 - acceptance (serial)**
+
+22. **NF-T016c (new)** API-level MVP slice system acceptance (signed HTTP, real SQLite, real Temporal): create/save graph -> validate -> publish -> activate -> start -> complete approval -> run view -> debug session. Defined under NF-T016. Prerequisite: item 21.
+23. **NF-T016d (new)** Browser end-to-end on real Temporal: Playwright (Chromium) through `serve --ui` performs the whole slice from the canvas. Defined under NF-T016. Prerequisites: items 13-20, 21, 22.
+24. **RT-T05 / F08-T06 / F03-T008 slice records**: record slice evidence and commands in the existing verification files as sub-entries only; the parent tasks stay open.
+
+Already verified and consumed as dependencies (no new work; keep their evidence links as-is): F01-T005a/b (local-demo token and browser auth), F02-T003/T006a (immutable publication and signed project API), F03-T004a-c/T005a/T006b-react (canvas, forms, template picker), F04-T003/T006c, RT-T03a/c/d/e/f/g/h/i/j/k/l/m, HT-T02a/c/e/i/j/k/l/m, HT-T05f-k, DB-T02a-n/T03a/T05a-m, F08-T02f/g/h/l and F08-T05g/l/q, F09-T01a/T02a/T05a/c (activation/start resolution), NF-T015a/c/d/e/f/g and NF-T016a/b.
+
+### MVP work packages
+
+Packages run concurrently only after Phase 1 is accepted. Writable paths are disjoint; each agent reads anything but writes only its listed paths. Per [AGENTS.md](../../AGENTS.md): shared dependency/lock/environment changes (`uv.lock`, `pyproject.toml`, `web/package*.json`, Vite/Playwright config, `.github/workflows/`) and package syncs/editable installs are coordinator-owned; workers never sync the shared virtual environment concurrently.
+
+| WP | Tasks | Writable paths | Starts after |
+|---|---|---|---|
+| WP-0 CI | NF-T021 | only files reported by the failing `ruff format --check` / `prettier --check` steps (plus any later step this uncovers, one fix PR) | immediately |
+| WP-K Contract freeze | RT-T01l, F03-T001c, DB-T01o | `docs/decisions/` (new ADR), `nexusflow/contracts/` additive models, `nexusflow/tests/fixtures/mvp_slice/` | WP-0 |
+| WP-A Runtime | RT-T02a, RT-T03q, RT-T03r, RT-T04l, HT-T05l, F08-T05t | `nexusflow/modules/durable_runtime/graph*.py` and `workflow.py` (this WP exclusively), `nexusflow/modules/human_tasks/` (HT-T05l only), `nexusflow/modules/connectors/` temporal dispatch files (F08-T05t only), `nexusflow/tests/runtime/test_graph_*`, `nexusflow/tests/human_tasks/test_graph_*` | WP-K |
+| WP-B Authoring | F03-T002c, F08-T05s | `nexusflow/modules/designer_forms/` (graph/mappings), `nexusflow/modules/connectors/` descriptor and catalog files, `nexusflow/tests/designer_forms/`, `nexusflow/tests/connectors/test_*mvp*` | WP-K |
+| WP-C Designer UI | F03-T004d, F03-T004e, F03-T007e | `web/src/workflow-edit*`, `web/src/project-projection*`, `web/src/Projects.tsx`, `web/src/Canvas.tsx`, `web/src/model*`, `web/src/canvas.css`, `web/src/projects.css`, `web/tests/Projects*`, `web/e2e/designer*`, `web/e2e/projects*`, `web/tests/project-fixtures.ts` | WP-K (mock API) |
+| WP-D Publish/run UI | F03-T008e | `web/src/release-api*`, `web/src/ReleaseControls.tsx`, `web/src/release-controls.css`, `web/tests/ReleaseControls*`, `web/e2e/release-controls*`; consumes WP-C exports and RT-T03r via the frozen status contract | WP-K; integrates after WP-C |
+| WP-E Tasks UI | HT-T03a | `web/src/task-api*`, `web/src/Tasks.tsx`, `web/src/tasks.css`, `web/tests/Tasks*`, `web/e2e/tasks*` | WP-K |
+| WP-F Debugger | DB-T02o, DB-T05n, DB-T03b | `nexusflow/modules/designer_debugger/`, `nexusflow/tests/debugger/`, `nexusflow/tests/api/test_debug_*`, `web/src/debugger*`, `web/src/Debugger*`, `web/src/DebuggerCanvasOverlay.tsx`, `web/tests/DebuggerPanel*`; no edits to `durable_runtime/workflow.py` | backend: after RT-T02a merges; UI: after WP-K (mock API) |
+| WP-I Composition | NF-T015j | `nexusflow/apps/**` (local launcher, bootstrap, API wiring), `web/src/App.tsx`, `web/src/main.tsx`, Vite proxy; exclusive integration owner | WP-A, WP-B backend merged |
+| WP-X Acceptance | NF-T016c, NF-T016d | `nexusflow/tests/system/test_mvp_slice*.py`, `web/e2e-live/` and `web/integration/mvp-slice*`, new CI job (coordinator applies workflow YAML) | WP-I plus WP-C/D/E/F |
+
+Cross-package dependencies: RT-T03q (WP-A) needs F03-T002c and F08-T05s (WP-B) merged; RT-T04l and HT-T05l (WP-A) need RT-T02a, RT-T03q/r and F08-T05t; DB-T02o (WP-F) needs RT-T02a; F03-T004d/e (WP-C) start against the golden fixtures and mock API and integrate after WP-B; F03-T008e (WP-D) integrates after WP-C and RT-T03r; NF-T015j (WP-I) needs WP-A and WP-B backend merged; NF-T016c/d (WP-X) are last. Items that share a package are serialized inside it; packages never write another package's paths and report contract changes to the coordinator.
+
+Shared interfaces to freeze first (WP-K output; later changes go through the contract owner):
+
+1. `graph.v1` workflow content and `ExecutionPlan`/`Step` additions (node kinds, ports, `decision` rules, `parallel`/`join` pairing, branch ids), canonical digest rules, and `compile_plan` signature; `proof.v1` bytes and start fingerprints unchanged.
+2. Runtime version routing and activation/start binding for `graph.v1` (`runtime_version` field, readiness/capability check for built-in HTTP descriptor).
+3. Built-in HTTP JSON descriptor identity and the project-content shape of the node's connection/mock-fixture reference (literal-only, no secrets).
+4. Per-node run-progress read model and route (`GET .../executions/{id}/progress`-style; payload-free) shared by RT-T03r, WP-D and WP-F; additive to the existing status contract.
+5. Debug event/inspection additions for decision/fork/join and serialized-frontier command semantics; existing receipts/command identity unchanged.
+6. Golden fixtures: `mvp-slice` project (valid), invalid variants (unpaired join, missing default branch, unsupported kind), expected transition trace, mocked-HTTP responses for TypeScript lanes. Both Python and web lanes test against the same files.
+
+### Deferred (explicitly out of the MVP slice)
+
+Original acceptance and unchecked state are retained for all of these; they are not cancelled.
+
+- Live Entra and Entra-backed assignees: F01-T005c2, F01-T003 (environment switcher/role admin UI), F01-T005d, NF-T002b live items; dev-mode local-demo token only.
+- Cross-environment promotion F09: F09-T01b, T02b, T03, T04b, T05b, T06 and NF-T013b (existing Promote/Prod React surfaces stay as-is, unverified for the slice); package transfer, materialization trust, Admin UI.
+- Operations/portability F10: F10-T01 to T06 (beyond the checked fake-port F10-T01a), NF-T014, NF-T017 remaining scope (capacity, accessibility certification, production gates).
+- Custom Python activity sandbox/worker: F04-T001c, F04-T007, F04-T006b worker/capability providers, F04-T004 Admin UI; only the built-in HTTP descriptor is in scope.
+- Loops, child workflows/subworkflows, `fail`/error routes and compensation, general expressions/`set_data` mappings: RT-T01b remainder, RT-T05 full RT-A5/A7, F03-T001b/T002b general expressions.
+- Production secret providers and live effects: Key Vault/production secret stores, live HTTP/SMTP egress, durable live-effect recovery, email activity, F08-T03 schema-driven forms beyond the HTTP node, F08-T06 full connector acceptance.
+- Figma UX gates NF-T018 to NF-T020 (the slice reuses the existing 2026-11-09 bounded-implementation authorization for F03-T004/T007c; NF-T020 stays open, and slice UI does not claim UX/accessibility sign-off).
+- Other runtime starts and features: webhook/schedule/form start UIs, checkpoints/continue-as-new, release retention orchestration, F02-T004 history/compare/restore screens, task attachments/escalation/reassignment UI beyond approve/reject (HT-T02b, HT-T04b, HT-A5-A7), true parallel-frontier debugging, debug rerun/breakpoint UI polish, streaming events, NF-T005/T006 follow-ups, NF-T016 full SC-02-04 breadth, NF-T017 readiness campaign, NF-T015 remaining production composition.
+- Hosted deployment, production reverse proxy, migrations and anything requiring cloud credentials.
+
 ## Root-owned sequential setup
 
 - [ ] NF-T001 Approve C01–C10 in `contracts.md`, common fixture corpus and ownership map; map NF-001–012 to feature FRs. Prerequisites: requirements review. Owner: contract lead. Acceptance: no unresolved shared shape or ownership conflict; SC-05.
@@ -15,6 +143,8 @@ Foundation implementation was authorized on 2026-10-23. See [implementation-foun
   - [x] NF-T002c Source-bundle format, logical digest and configurable offline intake limits are selected and tested (ADR 0007); worker sandbox decisions remain open.
 - [x] NF-T003 Establish future `nexusflow/contracts/`, test fixture interfaces, root manifests and per-feature module boundaries. Prerequisite: NF-T002 and later implementation authorization. Owner: integration lead. Acceptance: provider/consumer conformance harness and isolated fixture loading work. No feature agent edits these files.
 - [x] NF-T004 Run runtime feasibility proof from feature 05 before full runtime-dependent integration. Prerequisite: NF-T003. Owner: runtime lead. Acceptance: replay/restart, durable approval delivery/pause, old/new release coexistence pass.
+
+- [ ] NF-T021 **(MVP thin slice, first task)** Fix CI formatting failures on `main`. Prerequisites: none. Owner: integration lead. Acceptance: the `Python foundation` (`checks` 3.12/3.13, `integration`) and `React workspace` (`browser`, `integration`) workflows pass on `main` end to end. Known failures on `main` (runs for #86-#89, last checked 2026-11-18): `uv run ruff format --check .` reports `nexusflow/tests/identity/test_entra_adapters.py`; `npm run format:check` reports 12 files in `web/` (`src/debugger-api.ts`, `src/debugger-api.test.ts`, `src/DebuggerPanel.tsx`, `src/deployment-api.ts`, `src/deployment-api.test.ts`, `src/package-api.ts`, `src/package-api.test.ts`, `src/ProdSupport.tsx`, `src/Promote.tsx`, `tests/DebuggerPanel.test.tsx`, `tests/ProdSupport.test.tsx`, `tests/Promote.test.tsx`). Both steps run before lint/type/test/build steps, so mypy, pytest, `npm run build`, `npm test`, Playwright and integration jobs have not run on `main` for these commits: the task is not done until those later steps are also observed passing, and any further failures they reveal are fixed here or recorded as explicit blockers. Formatting-only changes must not alter behavior or executable digests. Do not check this box on local runs alone; link the green hosted run.
 
 ## Parallel work allocation
 
@@ -105,11 +235,14 @@ Foundation implementation was authorized on 2026-10-23. See [implementation-foun
   - [x] NF-T015a Compose initial authenticated Python HTTP project/catalog/activation/start/status API using actual local module providers and an actual Temporal gateway; verify signed request isolation and HTTP-to-Temporal acceptance ([evidence](implementation-application-api.md)).
   - [ ] NF-T015b Complete remaining provider/HTTP/download/stream composition, production migrations, React navigation and full feature conformance. NF-T015a/c are bounded provider-subset integrations, not full NF-T005–014 completion.
     - [x] NF-T015b-pilot Compose local-demo Hosted Dev same-origin UI (`nexusflow-local serve --ui`) with operator pilot runbook; critical-path mount/CLI acceptance only ([evidence](implementation-pilot-hosted-dev.md)). Remaining: production reverse proxy, Entra, migrations, download/stream composition and full NF-T015 conformance.
+    - [ ] NF-T015j **(MVP thin slice)** Compose the MVP slice profile in the local launcher: explicit opt-in so `nexusflow-local serve --ui` runs the `graph.v1` worker, built-in HTTP JSON mock dispatch with persistent Dev fixtures, managed approvals with background completion delivery, and the run-progress and debug routes on one installation, using the local-demo token. Prerequisites: NF-T021, RT-T02a, RT-T03q/r, F08-T05s/t, HT-T05l, F03-T002c. Owner: integration lead (exclusive `nexusflow/apps/**`). Acceptance: disabled-by-default; strict profile/preflight failures before startup; owned provider cleanup and restart with existing activations/runs intact (existing proof.v1 profile behavior unchanged); no live egress and no secret material in the profile; `uv run pytest nexusflow/tests/local` passes plus one real CLI/socket/Temporal restart scenario. This is a fake/mock-connector local-demo composition, not Entra or production acceptance.
   - [x] NF-T015c Deliver explicit persistent local-demo init/token/serve/stop composition, actual loopback API/Temporal proof worker, safe seed and exclusive lifecycle ownership; verify socket/restart and isolated bootstrap/runtime acceptance ([evidence](implementation-local-launcher.md)).
   - [x] NF-T015d Compose opt-in local managed approvals with immutable profile validation, participant provisioning, request-scoped task providers, owned activity/dispatcher and real CLI/socket recovery; production identity and browser composition remain open ([evidence](implementation-local-managed-approvals.md)).
 - [ ] NF-T016 Implement reference-process acceptance fixtures under `nexusflow/tests/system/` for onboarding and purchasing. Prerequisite: NF-T015. Owner: acceptance lead. Acceptance: NF-001–012 and SC-01–04, export/import/Prod authorization, optional evidence, rollback and old-run completion.
   - [x] NF-T016a Critical-path SC-01 slice for onboarding and purchase-requisition starters through local Temporal + signed local providers: template create → publish → activate → complete approvals → run done; purchase package export → UAT stage/materialize/activate; optional Prod evidence attachment ([evidence](implementation-reference-process-system.md)). Remaining after NF-T016a: full NF-001–012 surface, SC-02–04 breadth, browser/Entra, rollback/old-run matrix and exhaustive cross-tenant negatives.
   - [x] NF-T016b Critical-path rollback + old-run completion for onboarding and purchase-requisition on local Temporal + signed local providers: activate A → in-flight run → activate B → rollback to A → old run completes pinned to A; post-rollback start resolves A ([evidence](implementation-reference-process-breadth.md)). Remaining: full NF-001–012 surface, SC-02/SC-03, broader SC-04 matrix, onboarding promote parity, browser/Entra and production providers.
+  - [ ] NF-T016c **(MVP thin slice)** API-level MVP slice system acceptance under `nexusflow/tests/system/test_mvp_slice*.py` with signed local-demo tokens, real SQLite and real local Temporal: save the golden `mvp-slice` graph (HTTP mock activity, decision, two parallel branches with one approval, join, end) -> validate (invalid variants are rejected with located errors) -> publish -> activate -> start -> HTTP mock executes -> approval decided through the task API -> run completes through the join -> progress projection and a Dev debug session on the same release show expected node states; includes both decision routes, worker restart mid-run, and an old `proof.v1` run unaffected. Prerequisites for this subtask only: NF-T015j and the MVP Phase 2 backend tasks (full NF-T015 is not required). Acceptance: NF-001–012 subset for these node kinds, SC-01 slice, SC-04 restart/redelivery slice; marked `integration`; no network egress; no browser or Entra claim.
+  - [ ] NF-T016d **(MVP thin slice)** Browser end-to-end on real Temporal: Playwright (Chromium, headless in CI) drives `nexusflow-local serve --ui` (not the Vite-mocked dev server) through the whole slice from the visual canvas: build the graph, validate, publish, activate, start, complete the approval in the Tasks UI, watch per-node progress reach `end`, and run a Dev debug session (pause/step/continue with redacted inspection). Prerequisites: NF-T016c, F03-T004d/e/T007e/T008e, HT-T03a, DB-T03b. Acceptance: passes on a clean local checkout and in a dedicated CI job (workflow YAML applied by the coordinator); records a short video/trace as evidence; uses dev-mode token and mock connector only. Does not establish Entra, production identity, Figma/UX sign-off (NF-T018–020) or accessibility certification.
 - [ ] NF-T017 Verify capacity, tenant isolation, accessibility, recovery and release compatibility under `nexusflow/tests/readiness/`; publish measured results. Prerequisites: NF-T016, approved targets. Owner: readiness lead. Acceptance: SC-06 and no unresolved critical failures. Infrastructure changes require their own reviewed application deployment plan.
   - [x] NF-T017a Critical-path fake-port readiness slice: tenant/env isolation smoke, drain/restart or pinned recovery smoke, and measured-results note listing unresolved SC-06 sizing/recovery targets ([evidence](implementation-readiness-slice.md); [measured results](../../nexusflow/tests/readiness/measured-results.md)). Remaining: accessibility certification, capacity load campaign, agreed numeric targets, disposable Temporal breadth and production-provider gates.
 
