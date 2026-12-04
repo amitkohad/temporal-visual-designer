@@ -27,7 +27,7 @@ LITERAL_ALLOWANCE = {"contracts/graph.py"}
 
 def test_proof_routing_inventory_matches_the_source_tree():
     found = {
-        str(path.relative_to(PACKAGE))
+        path.relative_to(PACKAGE).as_posix()
         for path in PACKAGE.rglob("*.py")
         if "tests" not in path.relative_to(PACKAGE).parts
         and PROOF_LITERAL.search(path.read_text(encoding="utf-8"))
