@@ -20,6 +20,7 @@ from nexusflow.apps.local_bootstrap import initialize, issue_token, load_setting
 from nexusflow.apps.local_debug import enable_debugger, load_debug_profile
 from nexusflow.apps.local_email_secrets import LocalEmailSecretStore
 from nexusflow.apps.local_form_starts import enable_form_starts, load_form_start_profile
+from nexusflow.apps.local_graph import enable_graph, load_graph_profile
 from nexusflow.apps.local_live_email import enable_live_email, load_live_email_profile
 from nexusflow.apps.local_live_http import enable_live_http, load_live_http_profile
 from nexusflow.apps.local_mocks import enable_mock_fixtures, load_mock_fixture_profile
@@ -107,6 +108,7 @@ async def serve_local(
         task_profile = load_task_profile(directory, settings)
         load_debug_profile(directory, settings)
         mock_profile = load_mock_fixture_profile(directory, settings)
+        graph_profile = load_graph_profile(directory, settings)
         schedule_profile = load_schedule_profile(directory, settings)
         webhook_profile = load_webhook_profile(directory, settings)
         form_start_profile = load_form_start_profile(directory, settings)
@@ -150,6 +152,7 @@ async def serve_local(
                     temporal_executable=temporal_executable,
                     port=temporal_port,
                     task_profile=task_profile,
+                    graph_profile=graph_profile,
                     live_http_activities=live_http_activities,
                 ) as gateway:
                     with open_backend(directory, gateway) as backend:
@@ -221,6 +224,8 @@ async def serve_local(
                             "environment_id": "dev",
                             "state_directory": str(directory),
                         }
+                        if graph_profile is not None:
+                            startup["graph_v1"] = "enabled"
                         if schedule_profile is not None:
                             startup["schedules"] = "enabled"
                         if webhook_profile is not None:
@@ -294,6 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "enable-tasks",
         "enable-debugger",
         "enable-mock-fixtures",
+        "enable-graph",
         "enable-live-http",
         "enable-live-email",
         "enable-schedules",
@@ -383,6 +389,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "administrator_role": "organization_administrator",
                         "organization_id": mock_profile.scope.organization_id,
                         "environment_id": mock_profile.scope.environment_id,
+                    }
+                )
+            )
+        elif args.command == "enable-graph":
+            with installation_lock(directory):
+                graph_profile = enable_graph(directory)
+            print(
+                json.dumps(
+                    {
+                        "profile": "local-demo",
+                        "graph_v1": "enabled",
+                        "organization_id": graph_profile.scope.organization_id,
+                        "environment_id": graph_profile.scope.environment_id,
                     }
                 )
             )

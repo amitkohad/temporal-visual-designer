@@ -1,22 +1,30 @@
 """Explicit application composition; required providers have no fake defaults."""
 
+import json
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from pydantic import TypeAdapter
 from temporalio.client import Client
 
 from nexusflow.apps.catalog_adapters import ScopedCatalog
 from nexusflow.apps.entra_pilot import BrowserAuthPublicConfig, disabled_browser_auth
-from nexusflow.contracts.models import Identifier, Scope
+from nexusflow.apps.graph_readiness import RoutedActivationReadiness
+from nexusflow.contracts.graph import ExecutionProgress, GraphPlan
+from nexusflow.contracts.models import ActivityDescriptor, Identifier, Scope
 from nexusflow.modules.activity_catalog.catalog import CatalogService
-from nexusflow.modules.activity_catalog.catalog_types import CatalogRepository, RuntimeCapabilities
+from nexusflow.modules.activity_catalog.catalog_types import (
+    CatalogEntry,
+    CatalogRepository,
+    RuntimeCapabilities,
+)
 from nexusflow.modules.activity_catalog.service import IntakeService
 from nexusflow.modules.activity_catalog.types import IntakeRepository
+from nexusflow.modules.connectors.builtin_catalog import BuiltinActivityCatalog
 from nexusflow.modules.connectors.email_connection_service import EmailConnectionService
 from nexusflow.modules.connectors.email_connection_types import EmailConnectionRepository
 from nexusflow.modules.connectors.mock_admin import HTTPMockFixtureService
@@ -37,6 +45,14 @@ from nexusflow.modules.durable_runtime.form_starts import (
     SQLiteFormStartRepository,
 )
 from nexusflow.modules.durable_runtime.form_starts import UtcClock as FormStartUtcClock
+from nexusflow.modules.durable_runtime.graph_progress_reader import GraphProgressReader
+from nexusflow.modules.durable_runtime.graph_starts import (
+    AsyncGraphStartDispatcher,
+    AsyncRoutedStartService,
+    GraphStartDispatcher,
+    GraphStartReceipt,
+    SQLiteGraphStartRepository,
+)
 from nexusflow.modules.durable_runtime.schedule_types import ScheduleError
 from nexusflow.modules.durable_runtime.schedules import (
     ScheduleAdmin,
@@ -47,6 +63,9 @@ from nexusflow.modules.durable_runtime.starts import (
     AsyncStartDispatcher,
     AsyncStartService,
     SQLiteStartRepository,
+    StartAuthorization,
+    StartError,
+    StartReceipt,
 )
 from nexusflow.modules.durable_runtime.temporal_starts import (
     SQLiteDispatchJournal,
@@ -90,6 +109,38 @@ class RuntimeGateway(Protocol):
     async def snapshot(self, placement: Environment, execution_id: str) -> Snapshot: ...
 
 
+@runtime_checkable
+class GraphRuntimeGateway(RuntimeGateway, Protocol):
+    async def graph_dispatcher(self, placement: Environment) -> AsyncGraphStartDispatcher: ...
+    async def graph_progress(
+        self, placement: Environment, plan: GraphPlan, execution_id: str, dispatched: bool
+    ) -> ExecutionProgress: ...
+
+
+BUILTIN_PUBLISHER = "nexus-flow-builtin"
+BUILTIN_TIMESTAMP = "2026-01-01T00:00:00Z"
+
+
+def builtin_entry(scope: Scope, descriptor: ActivityDescriptor) -> CatalogEntry:
+    """Catalog-shaped, metadata-only listing of a built-in activity (no bundle, no publish)."""
+    manifest = {
+        "schema_version": "0.1",
+        "builtin": True,
+        "descriptor": descriptor.model_dump(mode="json"),
+    }
+    return CatalogEntry(
+        scope,
+        descriptor.activity_ref,
+        json.dumps(manifest, sort_keys=True, separators=(",", ":"), allow_nan=False),
+        "published",
+        1,
+        BUILTIN_PUBLISHER,
+        BUILTIN_TIMESTAMP,
+        BUILTIN_PUBLISHER,
+        BUILTIN_TIMESTAMP,
+    )
+
+
 class PlacedStartDispatcher:
     """Resolve the remote client only when an intent still needs dispatch."""
 
@@ -99,6 +150,18 @@ class PlacedStartDispatcher:
 
     async def start(self, execution_id: str, plan: ExecutionPlan) -> None:
         dispatcher = await self.gateway.dispatcher(self.placement)
+        await dispatcher.start(execution_id, plan)
+
+
+class PlacedGraphStartDispatcher:
+    """Graph counterpart of `PlacedStartDispatcher` with the same lazy client resolution."""
+
+    def __init__(self, gateway: GraphRuntimeGateway, placement: Environment) -> None:
+        self.gateway = gateway
+        self.placement = placement
+
+    async def start(self, execution_id: str, plan: GraphPlan) -> None:
+        dispatcher = await self.gateway.graph_dispatcher(self.placement)
         await dispatcher.start(execution_id, plan)
 
 
@@ -120,6 +183,19 @@ class TemporalRuntimeGateway:
     async def dispatcher(self, placement: Environment) -> AsyncStartDispatcher:
         return TemporalStartDispatcher(
             await self._client(placement), self.journal, placement.scope, placement.task_queue
+        )
+
+    async def graph_dispatcher(self, placement: Environment) -> AsyncGraphStartDispatcher:
+        return GraphStartDispatcher(
+            await self._client(placement), self.journal, placement.scope, placement.task_queue
+        )
+
+    async def graph_progress(
+        self, placement: Environment, plan: GraphPlan, execution_id: str, dispatched: bool
+    ) -> ExecutionProgress:
+        client = await self._client(placement)
+        return await GraphProgressReader(client).read(
+            plan, execution_id, self.journal.run_id(execution_id), dispatched=dispatched
         )
 
     async def snapshot(self, placement: Environment, execution_id: str) -> Snapshot:
@@ -208,6 +284,8 @@ class ApiBackend:
     schedules: SQLiteScheduleRepository | None = None
     webhooks: SQLiteWebhookRepository | None = None
     form_starts: SQLiteFormStartRepository | None = None
+    graph_starts: SQLiteGraphStartRepository | None = None
+    graph_capabilities: frozenset[str] = frozenset()
 
     def public_browser_auth(self) -> BrowserAuthPublicConfig:
         return self.browser_auth if self.browser_auth is not None else disabled_browser_auth()
@@ -417,15 +495,88 @@ class ApiBackend:
         return CatalogService(self.catalog, self.intake, authorization, self.capabilities)
 
     def project_service(self, authorization: RequestAuthorization, scope: Scope) -> ProjectService:
-        catalog = ScopedCatalog(self.catalog_service(authorization), scope)
-        return ProjectService(self.projects, authorization, AuthoringValidator(catalog), catalog)
+        catalog = BuiltinActivityCatalog(
+            scope, ScopedCatalog(self.catalog_service(authorization), scope)
+        )
+        return ProjectService(
+            self.projects, authorization, AuthoringValidator(catalog, graph_v1="auto"), catalog
+        )
+
+    def activity_search(
+        self,
+        authorization: RequestAuthorization,
+        scope: Scope,
+        *,
+        query: str = "",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[CatalogEntry, ...]:
+        """Catalog search; Dev built-ins this deployment can run are listed first."""
+        service = self.catalog_service(authorization)
+        authorization.authorize(scope, "activity.read")
+        builtins = tuple(
+            item
+            for item in BuiltinActivityCatalog(scope).palette(query)
+            if set(item.runtime_requirements) <= self.graph_capabilities
+        )
+        listed = tuple(builtin_entry(scope, item) for item in builtins[offset : offset + limit])
+        remaining = limit - len(listed)
+        if remaining <= 0:
+            return listed
+        return listed + service.search(
+            scope, query=query, limit=remaining, offset=max(0, offset - len(builtins))
+        )
 
     def activation_service(self, authorization: RequestAuthorization) -> ActivationService:
         return ActivationService(
             self.activations,
             self.projects,
             authorization,
-            ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
+            RoutedActivationReadiness(
+                ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
+                self.configurations,
+                graph_capabilities=self.graph_capabilities,
+                mock_fixtures=self.mock_fixtures,
+            ),
+        )
+
+    def start_service(
+        self, authorization: StartAuthorization, placement: Environment
+    ) -> AsyncStartService | AsyncRoutedStartService:
+        """Proof-only starts unless a graph runtime is configured; then route by release."""
+        releases = ActivatedReleaseResolver(self.activations)
+        proof = PlacedStartDispatcher(self.runtime, placement)
+        if self.graph_starts is None:
+            return AsyncStartService(self.starts, authorization, releases, proof)
+        if not isinstance(self.runtime, GraphRuntimeGateway):
+            raise StartError("unavailable", "Graph runtime is not configured")
+        return AsyncRoutedStartService(
+            self.starts,
+            self.graph_starts,
+            authorization,
+            releases,
+            proof,
+            PlacedGraphStartDispatcher(self.runtime, placement),
+        )
+
+    def execution_receipt(
+        self, scope: Scope, project_id: str, execution_id: str
+    ) -> StartReceipt | GraphStartReceipt | None:
+        """Internal scoped lookup across runtimes; callers must freshly authorize first."""
+        receipt: StartReceipt | GraphStartReceipt | None = self.starts.execution(
+            scope, project_id, execution_id
+        )
+        if receipt is None and self.graph_starts is not None:
+            receipt = self.graph_starts.execution(scope, project_id, execution_id)
+        return receipt
+
+    async def graph_progress(
+        self, placement: Environment, receipt: GraphStartReceipt
+    ) -> ExecutionProgress:
+        if not isinstance(self.runtime, GraphRuntimeGateway):
+            raise StartError("unavailable", "Graph runtime is not configured")
+        return await self.runtime.graph_progress(
+            placement, receipt.plan, receipt.execution_id, receipt.dispatched
         )
 
     def attachment_service(

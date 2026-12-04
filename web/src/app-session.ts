@@ -1,5 +1,6 @@
 /** Thin App-owned helpers for MVP Dev-loop composition. */
 import type { DesignerPublishGate } from "./Projects";
+import type { ExecutionProgress } from "./graph-contract";
 import type { ProjectConnection } from "./project-api";
 
 export type AppView =
@@ -49,4 +50,25 @@ export function releaseTargetsFromGate(
     headRevision: gate.headRevision,
     workflowId: gate.workflowId,
   };
+}
+
+export type ActiveRun = { projectId: string; progress: ExecutionProgress };
+
+/**
+ * Run the Tasks inbox opens filtered to: an explicit deep link wins, otherwise the run of the
+ * current project that the Designer overlay shows as waiting for a human decision.
+ */
+export function tasksRunFilter(
+  explicitRunId: string,
+  activeRun: ActiveRun | null,
+  projectId: string | null,
+): string {
+  if (explicitRunId) return explicitRunId;
+  if (
+    activeRun &&
+    activeRun.projectId === projectId &&
+    activeRun.progress.run_state === "waiting_approval"
+  )
+    return activeRun.progress.execution_id;
+  return "";
 }

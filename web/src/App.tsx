@@ -12,11 +12,14 @@ import DebuggerPanel from "./DebuggerPanel";
 import {
   emptyPublishGate,
   releaseTargetsFromGate,
+  tasksRunFilter,
+  type ActiveRun,
   type AppView,
 } from "./app-session";
 import { editorReducer, initialState } from "./model";
 import type { DesignerNode } from "./model";
 import type { ProjectConnection } from "./project-api";
+import type { ExecutionProgress } from "./graph-contract";
 
 const baseline = JSON.stringify(initialState().document);
 const activityKinds = [
@@ -41,6 +44,7 @@ export default function App() {
   const [gate, setGate] = useState<DesignerPublishGate>(emptyPublishGate);
   const [session, setSession] = useState<ProjectConnection | null>(null);
   const [taskRunId, setTaskRunId] = useState("");
+  const [activeRun, setActiveRun] = useState<ActiveRun | null>(null);
 
   const onPublishGateChange = useCallback((next: DesignerPublishGate) => {
     setGate(next);
@@ -53,6 +57,14 @@ export default function App() {
   }, []);
 
   const targets = releaseTargetsFromGate(gate);
+  const targetProjectId = targets?.projectId ?? null;
+  const onProgress = useCallback(
+    (progress: ExecutionProgress) => {
+      if (targetProjectId)
+        setActiveRun({ projectId: targetProjectId, progress });
+    },
+    [targetProjectId],
+  );
   const releaseControls = targets ? (
     <ReleaseControls
       connection={targets.connection}
@@ -61,6 +73,7 @@ export default function App() {
       workflowId={targets.workflowId}
       validationOk={!gate.publishBlocked}
       onOpenTasks={openTasks}
+      onProgress={onProgress}
     />
   ) : null;
 
@@ -84,7 +97,7 @@ export default function App() {
       {view === "tasks" && (
         <Tasks
           onClose={() => setView(session ? "projects" : "sample")}
-          initialRunId={taskRunId}
+          initialRunId={tasksRunFilter(taskRunId, activeRun, targetProjectId)}
           connection={session ?? undefined}
         />
       )}

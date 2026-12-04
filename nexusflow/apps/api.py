@@ -16,7 +16,6 @@ from temporalio.service import RPCError
 
 from nexusflow.apps.api_backend import (
     ApiBackend,
-    PlacedStartDispatcher,
     RequestAuthorization,
     RequestTaskAuthorization,
 )
@@ -52,6 +51,7 @@ from nexusflow.apps.api_models import (
     ValidateProject,
     WebhookView,
 )
+from nexusflow.contracts.graph import PROGRESS_PERMISSION, PROGRESS_ROUTE, ExecutionProgress
 from nexusflow.contracts.models import ActivityRef, Digest, Identifier, Scope
 from nexusflow.contracts.validation import ValidationIssue
 from nexusflow.modules.activity_catalog.catalog_types import CatalogEntry
@@ -101,12 +101,14 @@ from nexusflow.modules.durable_runtime.form_start_types import (
     FormStartError,
     FormStartRecord,
 )
+from nexusflow.modules.durable_runtime.graph_progress_reader import ProgressUnavailable
+from nexusflow.modules.durable_runtime.graph_starts import GraphStartReceipt
 from nexusflow.modules.durable_runtime.schedule_types import (
     ScheduleDefinition,
     ScheduleError,
     ScheduleRecord,
 )
-from nexusflow.modules.durable_runtime.starts import AsyncStartService, StartError, StartRequest
+from nexusflow.modules.durable_runtime.starts import StartError, StartRequest
 from nexusflow.modules.durable_runtime.types import CommandReceipt, Snapshot
 from nexusflow.modules.durable_runtime.webhook_types import (
     WebhookError,
@@ -138,7 +140,6 @@ from nexusflow.modules.package_promotion.package_imports import (
     PackageImportMetadata,
     PackageImportPage,
 )
-from nexusflow.modules.package_promotion.service import ActivatedReleaseResolver
 from nexusflow.modules.package_promotion.types import (
     ActivationError,
     ActivationHistory,
@@ -260,6 +261,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         VersioningError,
         ActivationError,
         StartError,
+        ProgressUnavailable,
         ScheduleError,
         WebhookError,
         FormStartError,
@@ -965,8 +967,8 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         offset: Annotated[int, Query(ge=0, le=10000)] = 0,
     ) -> tuple[CatalogEntry, ...]:
-        return backend.catalog_service(context.authorization).search(
-            context.scope, query=query, limit=limit, offset=offset
+        return backend.activity_search(
+            context.authorization, context.scope, query=query, limit=limit, offset=offset
         )
 
     @app.get(prefix + "/projects/{project_id}/activations")
@@ -1411,10 +1413,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
             request_id=context.authorization.request_id,
             correlation_id=context.authorization.request_id,
         )
-        dispatcher = PlacedStartDispatcher(backend.runtime, placement)
-        service = AsyncStartService(
-            backend.starts, authorization, ActivatedReleaseResolver(backend.activations), dispatcher
-        )
+        service = backend.start_service(authorization, placement)
         receipt = await service.start(
             StartRequest(
                 context.scope,
@@ -1439,7 +1438,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         project_id: Identifier, execution_id: Identifier, context: SessionDependency
     ) -> Snapshot:
         context.authorization.authorize(context.scope, "run.read", project_id)
-        receipt = backend.starts.execution(context.scope, project_id, execution_id)
+        receipt = backend.execution_receipt(context.scope, project_id, execution_id)
         if receipt is None:
             raise StartError("not_found", "Execution was not found")
         if not receipt.dispatched:
@@ -1466,5 +1465,21 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         ):
             raise StartError("conflict", "Runtime snapshot does not match the pinned execution")
         return snapshot
+
+    @app.get(prefix + PROGRESS_ROUTE)
+    async def execution_progress(
+        project_id: Identifier, execution_id: Identifier, context: SessionDependency
+    ) -> ExecutionProgress:
+        context.authorization.authorize(context.scope, PROGRESS_PERMISSION, project_id)
+        receipt = backend.execution_receipt(context.scope, project_id, execution_id)
+        if not isinstance(receipt, GraphStartReceipt):
+            raise StartError("not_found", "Execution was not found")
+        placement = backend.identity.placement(
+            context.authorization.token,
+            context.scope,
+            request_id=context.authorization.request_id,
+            correlation_id=context.authorization.request_id,
+        )
+        return await backend.graph_progress(placement, receipt)
 
     return app

@@ -254,9 +254,11 @@ def _backend(
     schedules_enabled: bool = False,
     webhooks_enabled: bool = False,
     form_starts_enabled: bool = False,
+    graph_enabled: bool = False,
 ) -> Iterator[ApiBackend]:
     from nexusflow.apps.local_debug import load_debug_profile
     from nexusflow.apps.local_form_starts import load_form_start_profile
+    from nexusflow.apps.local_graph import GRAPH_CAPABILITIES, load_graph_profile
     from nexusflow.apps.local_mocks import load_mock_fixture_profile
     from nexusflow.apps.local_schedules import load_schedule_profile
     from nexusflow.apps.local_tasks import LocalTaskAssignments, LocalTaskFields, load_task_profile
@@ -269,6 +271,7 @@ def _backend(
     from nexusflow.modules.designer_debugger.repository import SQLiteDebugSessionRepository
     from nexusflow.modules.designer_debugger.temporal import TemporalDebugRuntime
     from nexusflow.modules.durable_runtime.form_starts import SQLiteFormStartRepository
+    from nexusflow.modules.durable_runtime.graph_starts import SQLiteGraphStartRepository
     from nexusflow.modules.durable_runtime.schedules import SQLiteScheduleRepository
     from nexusflow.modules.durable_runtime.webhooks import SQLiteWebhookRepository
 
@@ -277,6 +280,7 @@ def _backend(
     mock_profile = load_mock_fixture_profile(directory, settings) if mock_fixtures_enabled else None
     schedule_profile = load_schedule_profile(directory, settings) if schedules_enabled else None
     webhook_profile = load_webhook_profile(directory, settings) if webhooks_enabled else None
+    graph_profile = load_graph_profile(directory, settings) if graph_enabled else None
     form_start_profile = (
         load_form_start_profile(directory, settings) if form_starts_enabled else None
     )
@@ -313,6 +317,12 @@ def _backend(
                 directory / form_start_profile.form_starts_database
             )
             stack.callback(form_starts.close)
+        graph_starts = None
+        if graph_profile is not None:
+            if not isinstance(runtime, TemporalRuntimeGateway):
+                raise ValueError("The local graph runtime requires the owned Temporal runtime")
+            graph_starts = SQLiteGraphStartRepository(directory / graph_profile.starts_database)
+            stack.callback(graph_starts.close)
         debug_sessions = None
         debug_runtime = None
         if debug_profile is not None:
@@ -364,6 +374,8 @@ def _backend(
             schedules=schedules,
             webhooks=webhooks,
             form_starts=form_starts,
+            graph_starts=graph_starts,
+            graph_capabilities=GRAPH_CAPABILITIES if graph_profile is not None else frozenset(),
         )
 
 
@@ -380,6 +392,7 @@ def open_backend(directory: Path, runtime: RuntimeGateway) -> Iterator[ApiBacken
         schedules_enabled=True,
         webhooks_enabled=True,
         form_starts_enabled=True,
+        graph_enabled=True,
     ) as backend:
         yield backend
 
