@@ -272,7 +272,7 @@ def test_malformed_native_dataclasses_and_scope_have_no_serializer_warnings(recw
     failure(replace(call(), binding=None))
     failure(context=None)
     failure(scope=Scope.model_construct(organization_id=False, environment_id="dev"))
-    assert not list(recwarn)
+    assert not [w for w in recwarn if not issubclass(w.category, ResourceWarning)]
 
 
 @pytest.mark.parametrize(

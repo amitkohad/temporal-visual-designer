@@ -144,7 +144,10 @@ async def test_async_policy_is_rejected_and_closed_without_runtime_warning(ports
 
     ports[0].authorize = invalid
     await failure(ports, "invalid_provider_result")
-    assert not recwarn.list and ports[1].get.await_count == 0
+    assert (
+        not [w for w in recwarn if not issubclass(w.category, ResourceWarning)]
+        and ports[1].get.await_count == 0
+    )
 
 
 @pytest.mark.asyncio

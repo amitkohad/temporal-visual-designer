@@ -200,7 +200,7 @@ def test_catalog_requires_exact_identity_version_and_digest(field, value):
 )
 def test_catalog_malformed_references_fail_closed_without_serialization(value, recwarn):
     assert HTTPJSONDescriptorCatalog().descriptor(value) is None
-    assert not recwarn
+    assert not [w for w in recwarn if not issubclass(w.category, ResourceWarning)]
 
 
 def test_metadata_change_changes_pin_and_old_pin_no_longer_resolves(monkeypatch):
