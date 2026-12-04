@@ -9,7 +9,8 @@
  * - onClose — return to prior Dev-loop view
  *
  * Against existing signed debug APIs only. Requires enable-debugger on the host.
- * Does not claim Entra, parallel frontier, streaming, or production workers.
+ * `graph.v1` sessions show the serialized frontier and decision routes (DB-T03b).
+ * Does not claim Entra, streaming, or production workers.
  */
 import { createElement, useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -20,11 +21,14 @@ import {
   type DebugControlAction,
   type DebuggerClient,
   type DebugEvent,
+  type DebugFrontier,
   type DebugInputInspection,
   type DebugSession,
   type DebugSnapshot,
   type DebugStepInspection,
+  type DecisionRouteInspection,
   type JsonObject,
+  type RuntimeVersion,
 } from "./debugger-api";
 import {
   createProjectClient,
@@ -120,6 +124,10 @@ export default function DebuggerPanel({
   const [inputJson, setInputJson] = useState("{}");
   const [activeSession, setActiveSession] = useState<DebugSession | null>(null);
   const [snapshot, setSnapshot] = useState<DebugSnapshot | null>(null);
+  const [frontier, setFrontier] = useState<DebugFrontier | null>(null);
+  const [runtimeVersion, setRuntimeVersion] =
+    useState<RuntimeVersion>("proof.v1");
+  const [route, setRoute] = useState<DecisionRouteInspection | null>(null);
   const [breakpoints, setBreakpoints] = useState<string[]>([]);
   const [sessions, setSessions] = useState<DebugSession[]>([]);
   const [events, setEvents] = useState<DebugEvent[]>([]);
@@ -155,7 +163,9 @@ export default function DebuggerPanel({
           if (ticket !== pollGen.current) return;
           setActiveSession(status.session);
           setSnapshot(status.snapshot);
-          if (!selectedNodeId) setSelectedNodeId(status.snapshot.node_id);
+          setFrontier(status.frontier ?? null);
+          setFrontier(status.frontier ?? null);
+          setSelectedNodeId((current) => current || status.snapshot.node_id);
         } catch {
           /* keep last good snapshot; user can Refresh */
         }
@@ -231,12 +241,18 @@ export default function DebuggerPanel({
   ) {
     const baseline = await client.reconnect(id, sessionId);
     setSnapshot(baseline.snapshot);
+    setFrontier(baseline.frontier ?? null);
     setBreakpoints(baseline.breakpoints);
     setSelectedNodeId(baseline.snapshot.node_id);
+    // Show the most recent retained page ending at the baseline cursor.
     const page = await client.listEvents(
       id,
       sessionId,
-      baseline.next_after > 0 ? baseline.next_after : 0,
+      Math.max(
+        0,
+        baseline.earliest_sequence - 1,
+        baseline.latest_sequence - 25,
+      ),
       25,
     );
     if (page.gap) {
@@ -255,6 +271,7 @@ export default function DebuggerPanel({
       const status = await session.client.getStatus(projectId, next.session_id);
       setActiveSession(status.session);
       setSnapshot(status.snapshot);
+      setFrontier(status.frontier ?? null);
       setSelectedNodeId(status.snapshot.node_id);
       await applyReconnect(session.client, projectId, next.session_id);
       const bp = await session.client.getBreakpoints(
@@ -304,7 +321,11 @@ export default function DebuggerPanel({
         input,
         breakpoints: breakpointsList,
         mode: "real",
+        ...(runtimeVersion === "graph.v1"
+          ? { runtime_version: runtimeVersion }
+          : {}),
       });
+      setRoute(null);
       setActiveSession(created);
       setBreakpoints(breakpointsList);
       await refreshSessionList();
@@ -314,6 +335,7 @@ export default function DebuggerPanel({
       );
       setActiveSession(status.session);
       setSnapshot(status.snapshot);
+      setFrontier(status.frontier ?? null);
       setSelectedNodeId(status.snapshot.node_id);
       await applyReconnect(session.client, projectId, created.session_id);
       setNotice(
@@ -346,6 +368,8 @@ export default function DebuggerPanel({
       );
       setActiveSession(status.session);
       setSnapshot(status.snapshot);
+      setFrontier(status.frontier ?? null);
+      await applyReconnect(session.client, projectId, activeSession.session_id);
       setNotice(
         `${action} accepted (command ${receipt.command_id}, revision ${receipt.revision}).`,
       );
@@ -379,9 +403,28 @@ export default function DebuggerPanel({
         activeSession.session_id,
       );
       setSnapshot(status.snapshot);
+      setFrontier(status.frontier ?? null);
       setNotice(
         `Breakpoints replaced without releasing the current gate (revision ${receipt.revision}).`,
       );
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      end();
+    }
+  }
+
+  async function loadRoute() {
+    if (!session || !projectId || !activeSession || !selectedNodeId) return;
+    if (!begin()) return;
+    try {
+      const value = await session.client.inspectRoute(
+        projectId,
+        activeSession.session_id,
+        selectedNodeId,
+      );
+      setRoute(value);
+      setNotice(`Decision route for ${value.node_id} loaded.`);
     } catch (err) {
       setError(messageFor(err));
     } finally {
@@ -441,6 +484,7 @@ export default function DebuggerPanel({
       );
       setActiveSession(status.session);
       setSnapshot(status.snapshot);
+      setFrontier(status.frontier ?? null);
       setNotice("Refreshed reconnect baseline and status.");
     } catch (err) {
       setError(messageFor(err));
@@ -453,6 +497,8 @@ export default function DebuggerPanel({
     setProjectId(nextId);
     setActiveSession(null);
     setSnapshot(null);
+    setFrontier(null);
+    setRoute(null);
     setSessions([]);
     setEvents([]);
     setWorkflowInputs(null);
@@ -513,9 +559,10 @@ export default function DebuggerPanel({
       <p className="nf-debugger-boundary">
         Dev-only draft debugging against existing signed APIs. Run{" "}
         <code>nexusflow-local enable-debugger</code> before serve. Mode is
-        always <strong>real</strong> — activities may have external effects.
-        Parallel frontier stepping, streaming events, and Entra acceptance
-        remain open.
+        always <strong>real</strong> — activities may have external effects.{" "}
+        <code>graph.v1</code> sessions step one gate at a time in node-id order
+        (serialized frontier). Streaming events and Entra acceptance remain
+        open.
       </p>
 
       {!session ? (
@@ -595,6 +642,22 @@ export default function DebuggerPanel({
               disabled={busy}
               onChange={(event) => setConfigurationRevision(event.target.value)}
             />
+            <label htmlFor="debugger-runtime">
+              Interpreter (runtime version)
+            </label>
+            <select
+              id="debugger-runtime"
+              value={runtimeVersion}
+              disabled={busy}
+              onChange={(event) =>
+                setRuntimeVersion(event.target.value as RuntimeVersion)
+              }
+            >
+              <option value="proof.v1">proof.v1 (sequential)</option>
+              <option value="graph.v1">
+                graph.v1 (decisions, parallel/join)
+              </option>
+            </select>
             <label htmlFor="debugger-breakpoints">
               Breakpoints (comma-separated node IDs)
             </label>
@@ -682,6 +745,7 @@ export default function DebuggerPanel({
                   breakpoints={breakpoints}
                   selectedNodeId={selectedNodeId}
                   onSelectNode={setSelectedNodeId}
+                  frontier={frontier}
                 />
                 <div className="nf-debugger-actions">
                   <button
@@ -734,7 +798,11 @@ export default function DebuggerPanel({
                     {events.map((event) => (
                       <li key={event.sequence}>
                         #{event.sequence} {event.kind} · {event.state}
-                        {event.node_id ? ` · ${event.node_id}` : ""} · rev{" "}
+                        {event.node_id ? ` · ${event.node_id}` : ""}
+                        {event.branch_path?.length
+                          ? ` · branch ${event.branch_path.join("/")}`
+                          : ""}
+                        {event.port ? ` · port ${event.port}` : ""} · rev{" "}
                         {event.revision}
                       </li>
                     ))}
@@ -788,11 +856,36 @@ export default function DebuggerPanel({
               >
                 Step output
               </button>
+              {frontier && (
+                <button
+                  type="button"
+                  disabled={busy || !activeSession || !selectedNodeId}
+                  onClick={() => {
+                    void loadRoute();
+                  }}
+                >
+                  Decision route
+                </button>
+              )}
             </div>
             <p className="nf-debugger-muted">
               Only explicitly public / array-opted fields appear. Secrets and
               unprotected fields stay redacted server-side.
             </p>
+            {route && (
+              <div
+                className="nf-debugger-inspection"
+                aria-label="Decision route"
+              >
+                <h3>{`Decision route · ${route.node_id}`}</h3>
+                <p>
+                  Took port <code>{route.port}</code>{" "}
+                  {route.rule_index === null
+                    ? "(default port; no rule matched)"
+                    : `(matched rule ${route.rule_index + 1}, index ${route.rule_index})`}
+                </p>
+              </div>
+            )}
             {workflowInputs && (
               <InspectionBlock
                 title="Workflow inputs"

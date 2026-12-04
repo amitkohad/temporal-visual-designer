@@ -3,8 +3,15 @@
 from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol
 
-from pydantic import BeforeValidator, Field, JsonValue
+from pydantic import (
+    BeforeValidator,
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
+from nexusflow.contracts.graph import GraphPlan, RuntimeVersion
 from nexusflow.contracts.models import Contract, Digest, Identifier
 from nexusflow.modules.durable_runtime.types import (
     CommandReceipt,
@@ -33,6 +40,16 @@ class DebugStart(Contract):
         Field(max_length=100),
     ] = ()
     mode: Literal["real"]
+    # Explicit interpreter choice for a draft snapshot; never inferred from the graph.
+    runtime_version: RuntimeVersion | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        # Requests saved before graph.v1 must keep their exact serialized bytes and checksums.
+        result: dict[str, object] = handler(self)
+        if self.runtime_version is None:
+            result.pop("runtime_version", None)
+        return result
 
 
 class DebugSession(Contract):
@@ -63,7 +80,7 @@ class DebugStatus(Contract):
 
 class DebugRuntime(Protocol):
     async def start(
-        self, placement: Environment, execution_id: str, plan: ExecutionPlan
+        self, placement: Environment, execution_id: str, plan: ExecutionPlan | GraphPlan
     ) -> str: ...
     async def snapshot(
         self, placement: Environment, execution_id: str, run_id: str
@@ -103,4 +120,4 @@ class DebugRecord:
     request: DebugStart
     session: DebugSession
     placement: Environment
-    plan: ExecutionPlan
+    plan: ExecutionPlan | GraphPlan

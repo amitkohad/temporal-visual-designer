@@ -156,8 +156,21 @@
 .nf-debugger-overlay-legend [data-kind="completed"] {
   color: #087858;
 }
+.nf-debugger-overlay-legend [data-kind="queued"] {
+  color: #7a5b00;
+}
+.nf-debugger-overlay-legend [data-kind="in-flight"] {
+  color: #5b3aa8;
+}
 .nf-debugger-overlay-status {
   margin-bottom: 10px;
+}
+.nf-debugger-overlay-node[data-kinds~="queued"] {
+  border-style: dashed;
+  border-color: #c9a227;
+}
+.nf-debugger-overlay-node[data-kinds~="in-flight"] {
+  border-color: #8f74d4;
 }
 .nf-debugger-overlay-node[data-kinds~="current"] {
   border-color: #7eb3e8;
