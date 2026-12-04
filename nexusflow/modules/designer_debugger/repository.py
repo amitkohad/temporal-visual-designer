@@ -1,5 +1,6 @@
 """SQLite dispatch intent and exact-run acknowledgements, with bounded session counts."""
 
+import json
 import sqlite3
 from pathlib import Path
 from threading import RLock
@@ -7,6 +8,11 @@ from typing import Any, cast
 
 from pydantic import TypeAdapter
 
+from nexusflow.contracts.graph import (
+    PROOF_RUNTIME_VERSION,
+    GraphPlan,
+    canonical_graph_plan_json,
+)
 from nexusflow.contracts.models import Identifier, Scope
 from nexusflow.modules.designer_debugger.breakpoint_types import DebugBreakpointControl
 from nexusflow.modules.designer_debugger.listing import (
@@ -30,6 +36,20 @@ from nexusflow.modules.project_versioning.canonical import digest
 _COMMAND_ADAPTER: TypeAdapter[DebugControl | DebugBreakpointControl] = TypeAdapter(
     cast(Any, DebugControl | DebugBreakpointControl)
 )
+
+
+def _encode_plan(plan: ExecutionPlan | GraphPlan) -> str:
+    if isinstance(plan, GraphPlan):
+        return canonical_graph_plan_json(plan)
+    return TypeAdapter(ExecutionPlan).dump_json(plan).decode()
+
+
+def _decode_plan(text: str) -> ExecutionPlan | GraphPlan:
+    # Only graph plans carry a top-level runtime version; legacy rows decode unchanged.
+    source = json.loads(text)
+    if type(source) is dict and "runtime_version" in source:
+        return GraphPlan.model_validate_json(text)
+    return TypeAdapter(ExecutionPlan).validate_json(text)
 
 
 class SQLiteDebugSessionRepository:
@@ -137,7 +157,7 @@ class SQLiteDebugSessionRepository:
             DebugStart.model_validate_json(row[0]),
             DebugSession.model_validate_json(row[1]),
             TypeAdapter(Environment).validate_json(row[2]),
-            TypeAdapter(ExecutionPlan).validate_json(row[3]),
+            _decode_plan(row[3]),
         )
 
         if row[4] != SQLiteDebugSessionRepository._checksum(record):
@@ -154,6 +174,7 @@ class SQLiteDebugSessionRepository:
             or (plan.binding.organization_id, plan.binding.environment_id)
             != (record.placement.scope.organization_id, record.placement.scope.environment_id)
             or not plan.debug
+            or plan.binding.runtime_version != (request.runtime_version or PROOF_RUNTIME_VERSION)
             or plan.breakpoints != request.breakpoints
             or (session.state == "started") != bool(session.temporal_run_id)
         ):
@@ -168,7 +189,7 @@ class SQLiteDebugSessionRepository:
                 record.request.model_dump(mode="json"),
                 session,
                 TypeAdapter(Environment).dump_json(record.placement).decode(),
-                TypeAdapter(ExecutionPlan).dump_json(record.plan).decode(),
+                _encode_plan(record.plan),
             ]
         )
 
@@ -297,7 +318,7 @@ class SQLiteDebugSessionRepository:
                         record.request.model_dump_json(),
                         record.session.model_dump_json(),
                         TypeAdapter(Environment).dump_json(record.placement).decode(),
-                        TypeAdapter(ExecutionPlan).dump_json(record.plan).decode(),
+                        _encode_plan(record.plan),
                         self._checksum(record),
                     ),
                 )

@@ -15,6 +15,7 @@ from pydantic import JsonValue, ValidationError
 
 from nexusflow.contracts import Scope, WorkflowDefinition, validate_contract
 from nexusflow.contracts.graph import (
+    GRAPH_GATED_KINDS,
     GRAPH_MAX_BRANCHES,
     GRAPH_MAX_EDGES,
     GRAPH_MAX_INPUT_BYTES,
@@ -163,8 +164,6 @@ def _check_binding(
         raise PermissionError("Debug runs are restricted to Dev")
     if breakpoints and not debug:
         raise PlanError("Breakpoints require debug mode")
-    if debug:
-        raise PlanError("Debug execution is not available for this runtime version")
     try:
         return GraphReleaseBinding.model_validate(
             {
@@ -383,6 +382,9 @@ def _compile(
         except ValidationError:
             raise PlanError("Workflow cannot be represented as a graph.v1 plan") from None
 
+    gated = {step.node_id for step in steps if step.kind in GRAPH_GATED_KINDS}
+    if any(node_id not in gated for node_id in breakpoints):
+        raise PlanError("Breakpoint must reference a gated step")
     canonical = json.dumps(
         definition.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), allow_nan=False
     )
@@ -397,8 +399,8 @@ def _compile(
             start_node_id=start_id,
             steps=tuple(steps),
             input_json=input_json,
-            debug=False,
-            breakpoints=(),
+            debug=debug,
+            breakpoints=breakpoints,
         )
         canonical_graph_plan_json(plan)
     except (ValidationError, ValueError):

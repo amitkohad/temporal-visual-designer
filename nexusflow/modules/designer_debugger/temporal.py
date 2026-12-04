@@ -10,7 +10,19 @@ from typing import get_args
 from temporalio.client import Client, WorkflowQueryFailedError, WorkflowUpdateFailedError
 from temporalio.exceptions import ApplicationError
 
+from nexusflow.contracts.graph import GraphPlan
 from nexusflow.modules.designer_debugger.types import DebugError
+from nexusflow.modules.durable_runtime.graph_debug import (
+    DEBUG_FRONTIER_QUERY,
+    DECISION_ROUTE_QUERY,
+    GraphDebugEventBatch,
+    GraphDebugReconnectState,
+    GraphDebugRuntimeEvent,
+    GraphDebugStatusState,
+    GraphDecisionRoute,
+    GraphFrontierState,
+)
+from nexusflow.modules.durable_runtime.graph_starts import GraphStartDispatcher
 from nexusflow.modules.durable_runtime.starts import StartError
 from nexusflow.modules.durable_runtime.temporal_starts import (
     SQLiteDispatchJournal,
@@ -53,14 +65,21 @@ class TemporalDebugRuntime:
             raise DebugError("unavailable", "Runtime placement is unavailable")
         return client
 
-    async def start(self, placement: Environment, execution_id: str, plan: ExecutionPlan) -> str:
+    async def start(
+        self, placement: Environment, execution_id: str, plan: ExecutionPlan | GraphPlan
+    ) -> str:
         try:
             client = await self._client(placement)
             if not plan.debug:
                 raise DebugError("invalid_input", "A debug plan is required")
-            await TemporalStartDispatcher(
-                client, self.journal, placement.scope, placement.task_queue
-            ).start(execution_id, plan)
+            if isinstance(plan, GraphPlan):
+                await GraphStartDispatcher(
+                    client, self.journal, placement.scope, placement.task_queue
+                ).start(execution_id, plan)
+            else:
+                await TemporalStartDispatcher(
+                    client, self.journal, placement.scope, placement.task_queue
+                ).start(execution_id, plan)
             run_id = self.journal.run_id(execution_id)
             if not run_id:
                 raise DebugError("unavailable", "Debug start acknowledgement is unavailable")
@@ -385,3 +404,106 @@ class TemporalDebugRuntime:
             raise DebugError(code, "Debug command could not be applied") from None
         except Exception:
             raise DebugError("unavailable", "Debug control is unavailable") from None
+
+    async def _graph_query(
+        self, placement: Environment, execution_id: str, run_id: str, name: str, *args: object
+    ) -> object:
+        client = await self._client(placement)
+        if not run_id:
+            raise DebugError("conflict", "A pinned run is required")
+        result_type = {
+            DEBUG_FRONTIER_QUERY: GraphDebugStatusState,
+            "debug_reconnect": GraphDebugReconnectState,
+            "debug_events": GraphDebugEventBatch,
+            DECISION_ROUTE_QUERY: GraphDecisionRoute,
+        }[name]
+        return await client.get_workflow_handle(execution_id, run_id=run_id).query(
+            name, *args, result_type=result_type, rpc_timeout=self.rpc_timeout
+        )
+
+    async def graph_status(
+        self, placement: Environment, execution_id: str, run_id: str
+    ) -> GraphDebugStatusState:
+        try:
+            result = await self._graph_query(placement, execution_id, run_id, DEBUG_FRONTIER_QUERY)
+            if (
+                not isinstance(result, GraphDebugStatusState)
+                or not isinstance(result.snapshot, Snapshot)
+                or not isinstance(result.frontier, GraphFrontierState)
+            ):
+                raise DebugError("unavailable", "Debug runtime returned an invalid status")
+            return result
+        except DebugError:
+            raise
+        except WorkflowQueryFailedError:
+            raise DebugError("conflict", "Debug status is unavailable") from None
+        except Exception:
+            raise DebugError("unavailable", "Debug status is unavailable") from None
+
+    async def graph_reconnect(
+        self, placement: Environment, execution_id: str, run_id: str
+    ) -> GraphDebugReconnectState:
+        try:
+            result = await self._graph_query(placement, execution_id, run_id, "debug_reconnect")
+            if (
+                not isinstance(result, GraphDebugReconnectState)
+                or not isinstance(result.snapshot, Snapshot)
+                or not isinstance(result.frontier, GraphFrontierState)
+                or type(result.breakpoints) is not tuple
+            ):
+                raise DebugError("unavailable", "Debug runtime returned invalid reconnect state")
+            return result
+        except DebugError:
+            raise
+        except WorkflowQueryFailedError:
+            raise DebugError("conflict", "Debug reconnect is unavailable") from None
+        except Exception:
+            raise DebugError("unavailable", "Debug reconnect is unavailable") from None
+
+    async def graph_events(
+        self, placement: Environment, execution_id: str, run_id: str, query: DebugEventQuery
+    ) -> GraphDebugEventBatch:
+        try:
+            if (
+                type(query.after) is not int
+                or not 0 <= query.after < 2**63
+                or type(query.limit) is not int
+                or not 1 <= query.limit <= DEBUG_EVENT_PAGE_LIMIT
+            ):
+                raise DebugError("invalid_request", "Invalid debug event cursor")
+            result = await self._graph_query(placement, execution_id, run_id, "debug_events", query)
+            if (
+                not isinstance(result, GraphDebugEventBatch)
+                or not isinstance(result.snapshot, Snapshot)
+                or type(result.events) is not tuple
+                or not all(isinstance(event, GraphDebugRuntimeEvent) for event in result.events)
+            ):
+                raise DebugError("unavailable", "Debug runtime returned invalid events")
+            return result
+        except DebugError:
+            raise
+        except WorkflowQueryFailedError:
+            raise DebugError("conflict", "Debug events are unavailable") from None
+        except Exception:
+            raise DebugError("unavailable", "Debug events are unavailable") from None
+
+    async def decision_route(
+        self, placement: Environment, execution_id: str, run_id: str, node_id: str
+    ) -> GraphDecisionRoute:
+        try:
+            result = await self._graph_query(
+                placement, execution_id, run_id, DECISION_ROUTE_QUERY, node_id
+            )
+            if (
+                not isinstance(result, GraphDecisionRoute)
+                or not isinstance(result.snapshot, Snapshot)
+                or result.node_id != node_id
+            ):
+                raise DebugError("unavailable", "Debug runtime returned an invalid route")
+            return result
+        except DebugError:
+            raise
+        except WorkflowQueryFailedError:
+            raise DebugError("conflict", "Decision route is unavailable") from None
+        except Exception:
+            raise DebugError("unavailable", "Decision route is unavailable") from None

@@ -90,11 +90,27 @@ def test_structural_mutations_are_rejected(change):
         compile_graph_plan(mutated(change), binding(), SCOPE, inputs=REVIEW)
 
 
-def test_debug_is_fail_closed_for_graph_releases():
-    with pytest.raises(PlanError):
-        compile_graph_plan(workflow_text(), binding(), SCOPE, inputs=REVIEW, debug=True)
+def test_debug_plans_are_dev_only_with_gated_breakpoints():
+    plan = compile_graph_plan(
+        workflow_text(), binding(), SCOPE, inputs=REVIEW, debug=True, breakpoints=("audit",)
+    )
+    assert plan.debug and plan.breakpoints == ("audit",)
     with pytest.raises(PlanError):
         compile_graph_plan(workflow_text(), binding(), SCOPE, inputs=REVIEW, breakpoints=("fetch",))
+    for structural in ("fork", "join", "start", "done", "missing"):
+        with pytest.raises(PlanError):
+            compile_graph_plan(
+                workflow_text(),
+                binding(),
+                SCOPE,
+                inputs=REVIEW,
+                debug=True,
+                breakpoints=(structural,),
+            )
+    uat = type(SCOPE)(organization_id="local-demo", environment_id="uat")
+    uat_binding = ReleaseBinding(**{**loader.load("binding.json"), "environment_id": "uat"})
+    with pytest.raises(PermissionError):
+        compile_graph_plan(workflow_text(), uat_binding, uat, inputs=REVIEW, debug=True)
 
 
 def test_scope_and_binding_mismatches_are_denied():

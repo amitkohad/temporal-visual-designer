@@ -11,6 +11,11 @@ import {
   type ProjectConnection,
   type ProjectErrorCode,
 } from "./project-api";
+import {
+  isGraphDebugFrontier,
+  type DecisionRouteInspection,
+  type GraphDebugFrontier,
+} from "./graph-contract";
 
 export type { ProjectConnection, ProjectErrorCode, JsonObject, JsonValue };
 export { ProjectApiError as DebuggerApiError };
@@ -18,6 +23,8 @@ export { ProjectApiError as DebuggerApiError };
 export type DebugSessionState = "dispatch_pending" | "started";
 export type DebugControlAction = "step_over" | "continue" | "cancel";
 export type DebugMode = "real";
+/** Interpreter for a draft debug snapshot; always explicit, never inferred from the graph. */
+export type RuntimeVersion = "proof.v1" | "graph.v1";
 
 export interface DebugSession {
   session_id: string;
@@ -43,9 +50,13 @@ export interface DebugSnapshot {
   completed_nodes: string[];
 }
 
+/** `graph.v1` serialized frontier: one gate runs at a time, in node-id order. */
+export type DebugFrontier = GraphDebugFrontier;
+
 export interface DebugStatus {
   session: DebugSession;
   snapshot: DebugSnapshot;
+  frontier?: DebugFrontier;
 }
 
 export interface DebugStartRequest {
@@ -56,6 +67,7 @@ export interface DebugStartRequest {
   input?: JsonObject;
   breakpoints?: string[];
   mode: DebugMode;
+  runtime_version?: RuntimeVersion;
 }
 
 export interface DebugControlRequest {
@@ -89,6 +101,7 @@ export interface DebugReconnect {
   earliest_sequence: number;
   latest_sequence: number;
   next_after: number;
+  frontier?: DebugFrontier;
 }
 
 export interface DebugBreakpoints {
@@ -103,7 +116,13 @@ export interface DebugEvent {
   node_id: string | null;
   state: string;
   revision: number;
+  /** `graph.v1` only: fork branch of the node, empty outside a fork. */
+  branch_path?: string[];
+  /** `graph.v1` only: chosen port of a `decision_routed` event. */
+  port?: string | null;
 }
+
+export type { DecisionRouteInspection };
 
 export interface DebugEvents {
   session_id: string;
@@ -189,6 +208,11 @@ export interface DebuggerClient {
     sessionId: string,
     nodeId: string,
   ): Promise<DebugStepInspection>;
+  inspectRoute(
+    projectId: string,
+    sessionId: string,
+    nodeId: string,
+  ): Promise<DecisionRouteInspection>;
   rerun(
     projectId: string,
     sessionId: string,
@@ -257,6 +281,36 @@ export function parseSnapshot(value: unknown): DebugSnapshot {
     revision: value.revision,
     completed_nodes: [...value.completed_nodes],
   };
+}
+
+export function parseFrontier(value: unknown): DebugFrontier {
+  if (
+    !isGraphDebugFrontier(value) ||
+    !isStringList(value.queued, 8) ||
+    !isStringList(value.in_flight, 8) ||
+    value.queued.some((node) => value.in_flight.includes(node))
+  ) {
+    throw new Error();
+  }
+  return {
+    order: "node_id_ascending",
+    next_node_id: value.next_node_id,
+    queued: [...value.queued],
+    in_flight: [...value.in_flight],
+  };
+}
+
+function withFrontier<T extends object>(
+  result: T,
+  value: Record<string, unknown>,
+  snapshot: DebugSnapshot,
+): T & { frontier?: DebugFrontier } {
+  if (value.frontier === undefined) return result;
+  const frontier = parseFrontier(value.frontier);
+  if (frontier.next_node_id && frontier.next_node_id !== snapshot.node_id) {
+    throw new Error();
+  }
+  return { ...result, frontier };
 }
 
 export function parseDebugSession(
@@ -578,6 +632,13 @@ export function createDebuggerClient(
       ) {
         throw new ProjectApiError("invalid_request");
       }
+      if (
+        start.runtime_version !== undefined &&
+        start.runtime_version !== "proof.v1" &&
+        start.runtime_version !== "graph.v1"
+      ) {
+        throw new ProjectApiError("invalid_request");
+      }
       const payload = {
         operation_id: start.operation_id,
         source_revision: start.source_revision,
@@ -586,6 +647,9 @@ export function createDebuggerClient(
         input: start.input ?? {},
         breakpoints: start.breakpoints ?? [],
         mode: "real" as const,
+        ...(start.runtime_version
+          ? { runtime_version: start.runtime_version }
+          : {}),
       };
       const value = await request(
         sessionsPath(projectId),
@@ -605,10 +669,12 @@ export function createDebuggerClient(
       const value = await request(sessionsPath(projectId, `/${sessionId}`));
       try {
         if (!isObject(value)) throw new Error();
-        return {
-          session: parseDebugSession(value.session, projectId),
-          snapshot: parseSnapshot(value.snapshot),
-        };
+        const snapshot = parseSnapshot(value.snapshot);
+        return withFrontier(
+          { session: parseDebugSession(value.session, projectId), snapshot },
+          value,
+          snapshot,
+        );
       } catch {
         throw new ProjectApiError("invalid_response");
       }
@@ -631,14 +697,19 @@ export function createDebuggerClient(
         ) {
           throw new Error();
         }
-        return {
-          session_id: sessionId,
-          snapshot: parseSnapshot(value.snapshot),
-          breakpoints: [...value.breakpoints],
-          earliest_sequence: value.earliest_sequence,
-          latest_sequence: value.latest_sequence,
-          next_after: value.next_after,
-        };
+        const snapshot = parseSnapshot(value.snapshot);
+        return withFrontier(
+          {
+            session_id: sessionId,
+            snapshot,
+            breakpoints: [...value.breakpoints],
+            earliest_sequence: value.earliest_sequence,
+            latest_sequence: value.latest_sequence,
+            next_after: value.next_after,
+          },
+          value,
+          snapshot,
+        );
       } catch {
         throw new ProjectApiError("invalid_response");
       }
@@ -682,17 +753,29 @@ export function createDebuggerClient(
             typeof event.kind !== "string" ||
             !(event.node_id === null || isIdentifier(event.node_id)) ||
             typeof event.state !== "string" ||
-            !nonNegative(event.revision)
+            !nonNegative(event.revision) ||
+            (event.branch_path !== undefined &&
+              !isStringList(event.branch_path, 1)) ||
+            (event.port !== undefined &&
+              event.port !== null &&
+              !isIdentifier(event.port))
           ) {
             throw new Error();
           }
-          return {
+          const parsed: DebugEvent = {
             sequence: event.sequence,
             kind: event.kind,
             node_id: event.node_id,
             state: event.state,
             revision: event.revision,
           };
+          if (event.branch_path !== undefined) {
+            parsed.branch_path = [...(event.branch_path as string[])];
+          }
+          if (event.port !== undefined) {
+            parsed.port = event.port as string | null;
+          }
+          return parsed;
         });
         return {
           session_id: sessionId,
@@ -836,6 +919,37 @@ export function createDebuggerClient(
       }
     },
 
+    async inspectRoute(projectId, sessionId, nodeId) {
+      if (!isIdentifier(sessionId) || !isIdentifier(nodeId)) {
+        throw new ProjectApiError("invalid_request");
+      }
+      const value = await request(
+        sessionsPath(projectId, `/${sessionId}/steps/${nodeId}/route`),
+      );
+      try {
+        if (
+          !isObject(value) ||
+          value.session_id !== sessionId ||
+          value.node_id !== nodeId ||
+          !isIdentifier(value.port) ||
+          !(
+            value.rule_index === null ||
+            (nonNegative(value.rule_index) && value.rule_index < 8)
+          )
+        ) {
+          throw new Error();
+        }
+        return {
+          session_id: sessionId,
+          node_id: nodeId,
+          port: value.port,
+          rule_index: value.rule_index,
+        };
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+
     async rerun(projectId, sessionId, start) {
       if (!isIdentifier(sessionId))
         throw new ProjectApiError("invalid_request");
@@ -856,6 +970,10 @@ export function createDebuggerClient(
         input: start.input ?? {},
         breakpoints: start.breakpoints ?? [],
         mode: "real" as const,
+        ...(start.runtime_version === "graph.v1" ||
+        start.runtime_version === "proof.v1"
+          ? { runtime_version: start.runtime_version }
+          : {}),
       };
       const value = await request(
         sessionsPath(projectId, `/${sessionId}/reruns`),
