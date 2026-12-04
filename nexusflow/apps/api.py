@@ -51,7 +51,12 @@ from nexusflow.apps.api_models import (
     ValidateProject,
     WebhookView,
 )
-from nexusflow.contracts.graph import PROGRESS_PERMISSION, PROGRESS_ROUTE, ExecutionProgress
+from nexusflow.contracts.graph import (
+    PROGRESS_PERMISSION,
+    PROGRESS_ROUTE,
+    DecisionRouteInspection,
+    ExecutionProgress,
+)
 from nexusflow.contracts.models import ActivityRef, Digest, Identifier, Scope
 from nexusflow.contracts.validation import ValidationIssue
 from nexusflow.modules.activity_catalog.catalog_types import CatalogEntry
@@ -78,6 +83,11 @@ from nexusflow.modules.designer_debugger.breakpoint_types import (
     DebugBreakpoints,
 )
 from nexusflow.modules.designer_debugger.event_types import DebugEvents
+from nexusflow.modules.designer_debugger.graph_types import (
+    GraphDebugEventPage,
+    GraphDebugReconnect,
+    GraphDebugStatus,
+)
 from nexusflow.modules.designer_debugger.inspection_types import DebugInputInspection
 from nexusflow.modules.designer_debugger.listing_types import DebugSessionPage
 from nexusflow.modules.designer_debugger.output_types import DebugOutputInspection
@@ -1113,7 +1123,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
     @app.get(prefix + "/projects/{project_id}/debug-sessions/{session_id}")
     async def debug_status(
         project_id: Identifier, session_id: Identifier, context: SessionDependency
-    ) -> DebugStatus:
+    ) -> GraphDebugStatus | DebugStatus:
         return await backend.debug_service(context.authorization, context.scope).status(
             context.scope, project_id, session_id
         )
@@ -1132,7 +1142,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         session_id: Identifier,
         request: Request,
         context: SessionDependency,
-    ) -> DebugReconnect:
+    ) -> GraphDebugReconnect | DebugReconnect:
         if request.query_params:
             raise DebugError("invalid_request", "Reconnect accepts no query parameters")
         return await backend.debug_service(context.authorization, context.scope).reconnect(
@@ -1147,13 +1157,24 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         context: SessionDependency,
         after: Annotated[int, Query(ge=0, lt=2**63)] = 0,
         limit: Annotated[int, Query(ge=1, le=25)] = 25,
-    ) -> DebugEvents:
+    ) -> GraphDebugEventPage | DebugEvents:
         if any(key not in {"after", "limit"} for key in request.query_params) or any(
             len(request.query_params.getlist(key)) > 1 for key in ("after", "limit")
         ):
             raise DebugError("invalid_request", "Invalid debug event query")
         return await backend.debug_service(context.authorization, context.scope).list_events(
             context.scope, project_id, session_id, after=after, limit=limit
+        )
+
+    @app.get(prefix + "/projects/{project_id}/debug-sessions/{session_id}/steps/{node_id}/route")
+    async def debug_route(
+        project_id: Identifier,
+        session_id: Identifier,
+        node_id: Identifier,
+        context: SessionDependency,
+    ) -> DecisionRouteInspection:
+        return await backend.debug_service(context.authorization, context.scope).inspect_route(
+            context.scope, project_id, session_id, node_id
         )
 
     @app.get(prefix + "/projects/{project_id}/debug-sessions/{session_id}/breakpoints")

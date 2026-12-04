@@ -128,7 +128,7 @@ def workflow() -> dict:
             http_node(
                 "audit",
                 {
-                    "connection_id": "hr-api",
+                    "connection_id": "audit-api",
                     "connection_revision": "v1",
                     "execution_mode": "mock",
                     "fixture_digest": sha("mvp-slice/fixture/audit"),
@@ -197,7 +197,12 @@ def project(wf: dict, *, extra_refs: list[dict] | None = None) -> dict:
                     "connection_id": "hr-api",
                     "connector_type": "http",
                     "configuration_schema": {"type": "object"},
-                }
+                },
+                {
+                    "connection_id": "audit-api",
+                    "connector_type": "http",
+                    "configuration_schema": {"type": "object"},
+                },
             ],
             "layout": layout(),
         },

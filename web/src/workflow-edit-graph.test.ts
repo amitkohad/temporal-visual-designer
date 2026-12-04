@@ -139,7 +139,7 @@ describe("golden mvp-slice round trip", () => {
       "review",
     ]);
     expect(document.nodes.find((node) => node.id === "audit")?.http).toEqual({
-      connectionId: "hr-api",
+      connectionId: "audit-api",
       connectionRevision: "v1",
       fixtureDigest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
       method: "POST",
@@ -299,9 +299,25 @@ describe("authoring operations on a linear workflow", () => {
         json_body: { event: "x" },
       },
     });
+    expect(http).toMatchObject({ maximum_iterations: null });
     expect(wire.edges).toHaveLength(2);
     expect(usesGraphRuntime(configured)).toBe(false);
     expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
+  });
+
+  it("writes the API's explicit null defaults on new graph nodes so saves round-trip", () => {
+    const withDecision = ok(
+      insertGraphDecision(ok(insertHttpStep(base, "start")), "http-1"),
+    );
+    const wire = rebuildWorkflowFromDocument(baseWire, withDecision);
+    const decision = (wire.nodes as JsonObject[]).find(
+      (item) => item.kind === "decision",
+    )!;
+    expect(decision).toMatchObject({
+      activity_ref: null,
+      maximum_iterations: null,
+      policy: null,
+    });
   });
 
   it("rejects invalid HTTP configuration with an actionable message", () => {
@@ -510,6 +526,37 @@ describe("authoring operations on a linear workflow", () => {
     expect(reprojected.nodes.map((n) => n.id)).toEqual(
       document.nodes.map((n) => n.id),
     );
+  });
+
+  it("declares every connection an HTTP step names in the saved project", () => {
+    const configured = ok(
+      setHttpConfig(ok(insertHttpStep(base, "start")), "http-1", {
+        connectionId: "hr-api",
+        connectionRevision: "v1",
+        fixtureDigest: digest,
+        method: "GET",
+        path: "/employees/status",
+        jsonBody: null,
+      }),
+    );
+    const saved = withExecutableWorkflow(
+      revision(linearContent()),
+      "flow",
+      configured,
+    );
+    expect(saved.connections).toEqual([
+      {
+        connection_id: "hr-api",
+        connector_type: "http",
+        configuration_schema: { type: "object" },
+      },
+    ]);
+    const again = withExecutableWorkflow(
+      revision(saved),
+      "flow",
+      projectDocument(revision(saved), "flow"),
+    );
+    expect(again.connections).toEqual(saved.connections);
   });
 
   it("blocks nested decisions and forks, and manages branches within 2 to 8", () => {

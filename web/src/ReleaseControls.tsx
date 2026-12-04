@@ -18,7 +18,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { ProjectConnection } from "./project-api";
+import type { JsonObject, ProjectConnection } from "./project-api";
 import { ProjectApiError } from "./project-api";
 import type { ExecutionProgress } from "./graph-contract";
 import type { DesignerRuntimeVersion } from "./workflow-edit-wire";
@@ -114,6 +114,7 @@ export default function ReleaseControls({
   const [release, setRelease] = useState<ProjectRelease | null>(null);
   const [activation, setActivation] = useState<ProjectActivation | null>(null);
   const [executionId, setExecutionId] = useState("");
+  const [startInput, setStartInput] = useState("{}");
   const [status, setStatus] = useState<ExecutionStatus | null>(null);
   const [releaseRuntime, setReleaseRuntime] =
     useState<DesignerRuntimeVersion | null>(null);
@@ -282,12 +283,27 @@ export default function ReleaseControls({
 
   async function onStart() {
     if (!canStart) return;
+    let input: JsonObject;
+    try {
+      const parsed: unknown = JSON.parse(startInput);
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed)
+      )
+        throw new Error();
+      input = parsed as JsonObject;
+    } catch {
+      setNotice("");
+      setError("Start input must be a JSON object.");
+      return;
+    }
     if (!startKey.current) startKey.current = newIdempotencyKey("run");
     const result = await run("Execution started.", () =>
       client.start(projectId, {
         workflowId,
         idempotencyKey: startKey.current!,
-        input: {},
+        input,
         source: "manual",
       }),
     );
@@ -328,6 +344,20 @@ export default function ReleaseControls({
           Publish is blocked until Designer validation passes.
         </p>
       ) : null}
+
+      <label htmlFor="release-start-input">Start input JSON</label>
+      <textarea
+        id="release-start-input"
+        className="release-start-input"
+        value={startInput}
+        rows={3}
+        spellCheck={false}
+        disabled={locked}
+        onChange={(event) => {
+          setStartInput(event.target.value);
+          startKey.current = null;
+        }}
+      />
 
       <div className="release-actions">
         <button

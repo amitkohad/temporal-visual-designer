@@ -1,8 +1,8 @@
 """Golden `mvp-slice` project bound to real mock fixtures, for composition tests.
 
-The golden JSON pins synthetic fixture digests and routes both HTTP nodes through one
-connection. The fixture store keeps one scenario per connection revision, so the composed slice
-gives the `audit` node its own connection and takes the real digests from the fixture store.
+The golden JSON pins synthetic fixture digests. The fixture store keeps one scenario per
+connection revision, so `fetch` and `audit` use the separate connections `hr-api` and `audit-api`
+and the composed slice takes the real digests from the fixture store.
 """
 
 import copy
@@ -37,9 +37,6 @@ def slice_project(put_fixture: Callable[[str, dict[str, Any]], str]) -> dict[str
     digests = {name: put_fixture(name, copy.deepcopy(body)) for name, body in FIXTURES.items()}
     project = loader.load("project.json")
     content = project["content"]
-    content["connections"].append(
-        {**content["connections"][0], "connection_id": "audit-api"},
-    )
     (workflow,) = content["workflows"]
     for node in workflow["nodes"]:
         connection = NODE_CONNECTIONS.get(node["node_id"])

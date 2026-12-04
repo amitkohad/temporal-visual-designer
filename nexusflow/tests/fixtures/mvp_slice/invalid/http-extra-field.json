@@ -14,6 +14,13 @@
         },
         "connection_id": "hr-api",
         "connector_type": "http"
+      },
+      {
+        "configuration_schema": {
+          "type": "object"
+        },
+        "connection_id": "audit-api",
+        "connector_type": "http"
       }
     ],
     "layout": {
@@ -287,7 +294,7 @@
               "version": "1.0.0"
             },
             "input_mapping": {
-              "connection_id": "hr-api",
+              "connection_id": "audit-api",
               "connection_revision": "v1",
               "execution_mode": "mock",
               "fixture_digest": "sha256:6c079223da1b9007fe95ea213ae9c5ec0c65f14fbf05ac11be4f6eec71294cca",

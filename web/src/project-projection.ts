@@ -401,6 +401,44 @@ function withHttpActivityRef(content: JsonObject): JsonObject {
     : { ...content, activity_refs: [...refs, { ...HTTP_JSON_ACTIVITY_REF }] };
 }
 
+/** Every connection an HTTP step names must also be declared by the project. */
+function withHttpConnections(content: JsonObject): JsonObject {
+  const used = new Set<string>();
+  for (const workflow of content.workflows as JsonObject[]) {
+    if (!Array.isArray(workflow.nodes)) continue;
+    for (const node of workflow.nodes) {
+      if (
+        isObject(node) &&
+        isObject(node.activity_ref) &&
+        node.activity_ref.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id &&
+        isObject(node.input_mapping) &&
+        typeof node.input_mapping.connection_id === "string" &&
+        node.input_mapping.connection_id !== ""
+      )
+        used.add(node.input_mapping.connection_id);
+    }
+  }
+  const declared = Array.isArray(content.connections)
+    ? content.connections
+    : [];
+  const known = new Set(
+    declared.map((item) => (isObject(item) ? item.connection_id : undefined)),
+  );
+  const missing = [...used].filter((id) => !known.has(id)).sort();
+  if (!missing.length) return content;
+  return {
+    ...content,
+    connections: [
+      ...declared,
+      ...missing.map((connection_id) => ({
+        connection_id,
+        connector_type: "http",
+        configuration_schema: { type: "object" },
+      })),
+    ],
+  };
+}
+
 /** Rewrite one workflow's executable graph and preserve layout for other workflows. */
 export function withExecutableWorkflow(
   revision: ProjectRevision,
@@ -420,10 +458,12 @@ export function withExecutableWorkflow(
     const nextWorkflows = listed.map((value, current) =>
       current === index ? rebuilt : value,
     );
-    const withWorkflows: JsonObject = withHttpActivityRef({
-      ...content,
-      workflows: nextWorkflows,
-    });
+    const withWorkflows: JsonObject = withHttpConnections(
+      withHttpActivityRef({
+        ...content,
+        workflows: nextWorkflows,
+      }),
+    );
     const withLayout = writeLayoutNodes(
       withWorkflows,
       workflowId,

@@ -9,7 +9,7 @@
   },
   "breakpoints": [],
   "debug": false,
-  "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+  "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
   "input_json": "{\"amount\":2500}",
   "runtime_version": "graph.v1",
   "start_node_id": "start",
@@ -52,7 +52,7 @@
       "decision": null,
       "fork": null,
       "http": {
-        "connection_id": "hr-api",
+        "connection_id": "audit-api",
         "connection_revision": "v1",
         "execution_mode": "mock",
         "fixture_digest": "sha256:6c079223da1b9007fe95ea213ae9c5ec0c65f14fbf05ac11be4f6eec71294cca",

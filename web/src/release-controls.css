@@ -39,6 +39,12 @@
   color: #7a3b12;
   font-size: 13px;
 }
+.release-start-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
 .release-actions {
   display: flex;
   flex-wrap: wrap;

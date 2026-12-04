@@ -39,11 +39,13 @@ cd web && npx playwright test e2e/debugger-graph.spec.ts
   - Tampered frontiers, snapshots and events, and routes the frozen rules cannot produce, are rejected.
 - Web: `debugger-graph-api.test.ts` (14) and `DebuggerPanel.test.tsx` (5) run in Vitest. `e2e/debugger-graph.spec.ts` uses Playwright with fake HTTP that replays the golden fixtures. It steps fetch, route, approve and audit in node-id order, waits out the approval, reconnects to completion, then inspects the route (`review`, rule index 1), the HTTP status output and redacted workflow inputs.
 
-## Apps edits required (not made here; `nexusflow/apps/**` is owned by the integration lead)
+## Apps edits (made in NF-T016c/d; evidence: `nexusflow/tests/system/test_mvp_slice.py`, `web/e2e-live/mvp-slice.spec.ts`)
 
 1. `apps/api.py`: return `GraphDebugStatus | DebugStatus`, `GraphDebugReconnect | DebugReconnect` and `GraphDebugEventPage | DebugEvents` from the status, reconnect and events routes. The graph types subclass the proof types, so today's routes type-check, but FastAPI serializes with the declared model and drops `frontier`, `branch_path` and `port`. Also add `GET …/debug-sessions/{session_id}/steps/{node_id}/route` returning `DecisionRouteInspection` via `DebugSessionService.inspect_route`.
 2. The debug activation-readiness port: route `request.runtime_version == "graph.v1"` to `validate_graph_plan_structure` and graph capability checks. `ProofActivationReadiness` rejects graph releases, so graph debug starts fail closed with `incompatible_release` on the current host.
-3. The local launcher's debug worker must register `GraphWorkflow` with `graph_worker_options` on the debug task queue (NF-T015j).
+3. The local launcher's debug worker must register `GraphWorkflow` with `graph_worker_options` on the debug task queue (NF-T015j). It already shares the proof worker's task queue, so the WP-I composition satisfies this; the system test exercises it.
+
+All three are now implemented in `nexusflow/apps/api.py`, `api_backend.py` and `local_runtime.py`, and verified through signed HTTP on real local Temporal (`test_dev_debug_session_steps_the_slice_and_matches_the_golden_events`) and through the real browser (NF-T016d, a graph.v1 Dev debug session with decision route inspection and redacted inputs).
 
 ## Non-claims
 

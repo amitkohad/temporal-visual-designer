@@ -37,13 +37,14 @@ from nexusflow.modules.activity_catalog.types import ActivityManifest
 from nexusflow.modules.durable_runtime.starts import AsyncStartDispatcher, SQLiteStartRepository
 from nexusflow.modules.durable_runtime.types import Snapshot
 from nexusflow.modules.identity_environments.repository import SQLiteIdentityRepository
-from nexusflow.modules.identity_environments.service import IdentityService
+from nexusflow.modules.identity_environments.service import AdmissionLimiter, IdentityService
 from nexusflow.modules.identity_environments.types import DirectoryBinding, Environment, Grant
 from nexusflow.modules.package_promotion.package_imports import SQLitePackageImportRepository
 from nexusflow.modules.package_promotion.repository import SQLiteActivationRepository
 from nexusflow.modules.package_promotion.types import ActivationRequest
 from nexusflow.modules.project_versioning.repository import SQLiteProjectRepository
 
+LOCAL_ADMISSION_PER_MINUTE = 6000
 TENANT_ID = "11111111-1111-4111-8111-111111111111"
 USER_ID = "22222222-2222-4222-8222-222222222222"
 CLIENT_ID = "33333333-3333-4333-8333-333333333333"
@@ -351,7 +352,12 @@ def _backend(
                 extra_orgs = (entra.organization_id,)
         keys = compose_signing_keys(local_tenant_id=TENANT_ID, local_keys=local_keys, entra=entra)
         yield ApiBackend(
-            IdentityService(identity, keys, groups=groups),
+            IdentityService(
+                identity,
+                keys,
+                groups=groups,
+                limiter=AdmissionLimiter(maximum=LOCAL_ADMISSION_PER_MINUTE),
+            ),
             projects,
             catalog,
             intake,
