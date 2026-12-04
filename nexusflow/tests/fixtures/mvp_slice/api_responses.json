@@ -335,7 +335,7 @@
       "actor_id": "local-demo-user",
       "configuration_revision": "local-v1",
       "created_at": "2026-12-04T00:00:00Z",
-      "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+      "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
       "execution_id": "nf-11111111111111111111111111111111",
       "project_id": "mvp-slice",
       "session_id": "debug-mvp-1",
@@ -351,7 +351,7 @@
         "route",
         "start"
       ],
-      "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+      "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
       "node_id": "audit",
       "release_id": "rel-mvp-1",
       "revision": 3,
@@ -367,7 +367,7 @@
       "route",
       "start"
     ],
-    "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+    "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
     "node_id": "approve",
     "release_id": "rel-mvp-1",
     "revision": 0,
@@ -376,7 +376,7 @@
   },
   "progress": {
     "completed": {
-      "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+      "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
       "execution_id": "nf-11111111111111111111111111111111",
       "nodes": [
         {
@@ -453,7 +453,7 @@
       "runtime_version": "graph.v1"
     },
     "failed": {
-      "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+      "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
       "execution_id": "nf-11111111111111111111111111111111",
       "nodes": [
         {
@@ -530,7 +530,7 @@
       "runtime_version": "graph.v1"
     },
     "running": {
-      "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+      "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
       "execution_id": "nf-11111111111111111111111111111111",
       "nodes": [
         {
@@ -607,7 +607,7 @@
       "runtime_version": "graph.v1"
     },
     "waiting_approval": {
-      "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+      "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
       "execution_id": "nf-11111111111111111111111111111111",
       "nodes": [
         {
@@ -696,7 +696,7 @@
       "artifact_digest": "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
       "version": "1.0.0"
     },
-    "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+    "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
     "node_id": "fetch",
     "redacted_paths": [],
     "session_id": "debug-mvp-1",

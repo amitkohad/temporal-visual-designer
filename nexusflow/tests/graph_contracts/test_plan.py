@@ -17,7 +17,7 @@ from nexusflow.contracts.models import WorkflowDefinition
 from . import loader
 from .conformance import canonical
 
-PLAN_DIGEST = "sha256:d915cec043b7140ba5ceace2a5e81467a303dcfb26ee70f256de7a2165019046"
+PLAN_DIGEST = "sha256:0cc2a75ba2f8d6d420ac6bc772681d6c4379e1f8bef7a295491d0242ef2d1d8d"
 
 
 def parsed() -> GraphPlan:

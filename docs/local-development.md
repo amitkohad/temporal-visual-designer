@@ -96,9 +96,14 @@ uv run nexusflow-local serve
 - Activate a release as `graph.v1` by sending `"runtime_version": "graph.v1"` in the activation request. Activation checks the graph plan structure, the `connector.http.json.v1` capability, and that every HTTP node's `fixture_digest` equals the installed mock fixture for its connection revision; each problem is reported as a located validation issue and nothing is activated.
 - Starts route by the activated runtime version. `GET /projects/{project_id}/executions/{execution_id}/progress` (`run.read`) returns payload-free per-node progress for `graph.v1` runs and `404` for `proof.v1` runs.
 - Mock fixtures are keyed by connection revision, so two HTTP nodes that need different fixtures must use two connections.
-- Limits: a release that pins the built-in HTTP activity still cannot be activated as `proof.v1`; schedule, webhook and form-start paths remain `proof.v1` only; the debugger routes are not composed for `graph.v1`.
+- Limits: a release that pins the built-in HTTP activity still cannot be activated as `proof.v1`; schedule, webhook and form-start paths remain `proof.v1` only; Dev debug sessions run `graph.v1` releases when `enable-debugger` is also set (the route-inspection endpoint is `GET /projects/{project_id}/debug-sessions/{session_id}/steps/{node_id}/route`).
 
 `uv run pytest nexusflow/tests/local/test_graph_profile.py nexusflow/tests/api/test_graph_slice.py` covers the profile and the API; `uv run pytest -m integration nexusflow/tests/runtime/test_local_graph_integration.py` runs the slice through the real CLI, socket and Temporal dev server. This is a mock-connector local-demo composition, not browser, Entra or production acceptance.
+
+### MVP slice acceptance tests
+
+- API level (NF-T016c): `uv run pytest -m integration nexusflow/tests/system/test_mvp_slice.py` starts the real launcher with every profile enabled on a real Temporal dev server and drives the golden `mvp-slice` graph through signed HTTP, including both decision routes, a worker restart mid-run, a `proof.v1` run alongside, and a Dev debug session on the activated release.
+- Browser level (NF-T016d): `cd web && npm run build && npm run test:e2e:live` (needs `npx playwright install chromium`). Playwright global setup builds a fresh state directory, starts `nexusflow-local serve --ui` through `nexusflow/tests/system/live_stack.py` and stops it afterwards. The run records a trace and one video per tab under `web/test-results-live/`. The local launcher raises the per-organization admission limit to 6000 requests per minute so the browser's polling does not trip the default 120. Dev-mode local-demo token and mock connector only.
 
 ## Enable managed approvals
 

@@ -452,7 +452,12 @@ function graphWireNode(
   existing: JsonObject | undefined,
   document: ProjectDocument,
 ): JsonObject | null {
-  const base: JsonObject = existing ? { ...existing } : {};
+  // The API normalizes these optional node fields to explicit nulls and the save acknowledgement
+  // must match the saved content, so new graph nodes carry them from the start; stored nodes keep
+  // exactly the shape they were read with.
+  const base: JsonObject = existing
+    ? { ...existing }
+    : { activity_ref: null, maximum_iterations: null, policy: null };
   if (node.kind === "http") {
     if (!node.http) throw new Error();
     return {

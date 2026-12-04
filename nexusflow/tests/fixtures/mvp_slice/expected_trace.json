@@ -168,7 +168,7 @@
         }
       ],
       "final_progress": {
-        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
         "execution_id": "nf-11111111111111111111111111111111",
         "nodes": [
           {
@@ -345,7 +345,7 @@
         }
       ],
       "final_progress": {
-        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
         "execution_id": "nf-11111111111111111111111111111111",
         "nodes": [
           {
@@ -545,7 +545,7 @@
         }
       ],
       "final_progress": {
-        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
         "execution_id": "nf-11111111111111111111111111111111",
         "nodes": [
           {
@@ -746,7 +746,7 @@
         }
       ],
       "final_progress": {
-        "definition_digest": "sha256:eb460782e52981008b8b6e3a4eb47a3a59e3ff5b1c53148da65e1b599cd16a24",
+        "definition_digest": "sha256:ea954639ccd51b6b6565f5df42149f6dc3b54dc4d5d9cde308804f91c478da71",
         "execution_id": "nf-11111111111111111111111111111111",
         "nodes": [
           {

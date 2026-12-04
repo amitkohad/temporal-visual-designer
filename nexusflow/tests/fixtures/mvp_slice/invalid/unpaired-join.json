@@ -14,6 +14,13 @@
         },
         "connection_id": "hr-api",
         "connector_type": "http"
+      },
+      {
+        "configuration_schema": {
+          "type": "object"
+        },
+        "connection_id": "audit-api",
+        "connector_type": "http"
       }
     ],
     "layout": {

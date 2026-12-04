@@ -434,7 +434,7 @@ class ApiBackend:
             authorization,
             self.debug_runtime,
             placement,
-            ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
+            self.activation_readiness(),
             self.catalog,
         )
 
@@ -532,12 +532,15 @@ class ApiBackend:
             self.activations,
             self.projects,
             authorization,
-            RoutedActivationReadiness(
-                ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
-                self.configurations,
-                graph_capabilities=self.graph_capabilities,
-                mock_fixtures=self.mock_fixtures,
-            ),
+            self.activation_readiness(),
+        )
+
+    def activation_readiness(self) -> RoutedActivationReadiness:
+        return RoutedActivationReadiness(
+            ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
+            self.configurations,
+            graph_capabilities=self.graph_capabilities,
+            mock_fixtures=self.mock_fixtures,
         )
 
     def start_service(

@@ -156,6 +156,57 @@ describe("ReleaseControls critical path", () => {
   });
 });
 
+describe("ReleaseControls start input", () => {
+  async function activated(client: ReleaseClient) {
+    const user = userEvent.setup();
+    render(
+      <ReleaseControls
+        connection={connection}
+        projectId="hr"
+        headRevision={3}
+        workflowId="onboarding"
+        client={client}
+        pollIntervalMs={20}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Publish release" }));
+    await screen.findByText("rel-1");
+    await user.click(screen.getByRole("button", { name: "Activate" }));
+    await screen.findByText("Release activated.");
+    return user;
+  }
+
+  it("starts with the JSON object typed in Start input", async () => {
+    const client = mockClient();
+    const user = await activated(client);
+    const field = screen.getByLabelText("Start input JSON");
+    await user.clear(field);
+    await user.click(field);
+    await user.paste('{"amount": 1500, "currency": "USD"}');
+    await user.click(screen.getByRole("button", { name: "Start execution" }));
+    await waitFor(() =>
+      expect(client.start).toHaveBeenCalledWith(
+        "hr",
+        expect.objectContaining({ input: { amount: 1500, currency: "USD" } }),
+      ),
+    );
+  });
+
+  it("refuses to start with input that is not a JSON object", async () => {
+    const client = mockClient();
+    const user = await activated(client);
+    const field = screen.getByLabelText("Start input JSON");
+    await user.clear(field);
+    await user.click(field);
+    await user.paste("[1]");
+    await user.click(screen.getByRole("button", { name: "Start execution" }));
+    expect(
+      await screen.findByText("Start input must be a JSON object."),
+    ).toBeInTheDocument();
+    expect(client.start).not.toHaveBeenCalled();
+  });
+});
+
 describe("ReleaseControls graph.v1 path (fake client, not a live backend)", () => {
   const graphActivation = {
     revision: 1,

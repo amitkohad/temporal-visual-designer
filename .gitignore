@@ -2,6 +2,7 @@
 __pycache__/
 node_modules/
 web/test-results/
+web/test-results-live/
 web/playwright-report/
 *.py[codz]
 *$py.class
