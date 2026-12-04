@@ -421,10 +421,7 @@ export default function ProdSupport({
         selected.operation_id,
         attachment.attachment_id,
       );
-      downloadAttachmentBytes(
-        downloaded,
-        `${attachment.attachment_id}.bin`,
-      );
+      downloadAttachmentBytes(downloaded, `${attachment.attachment_id}.bin`);
       setNotice(
         `Download started for ${attachment.attachment_id} as opaque deployment-evidence bytes (private blob URL).`,
       );
@@ -444,7 +441,11 @@ export default function ProdSupport({
         </div>
         <div className="nf-prod-header-actions">
           {session && (
-            <button type="button" disabled={busy} onClick={() => void refresh()}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void refresh()}
+            >
               Refresh
             </button>
           )}
@@ -462,7 +463,10 @@ export default function ProdSupport({
       </p>
 
       {!session && (
-        <form className="nf-prod-connect" onSubmit={(event) => void connect(event)}>
+        <form
+          className="nf-prod-connect"
+          onSubmit={(event) => void connect(event)}
+        >
           <h2>Connect</h2>
           <p>
             Reuse the Projects bearer token. Default environment is Prod.
@@ -534,7 +538,11 @@ export default function ProdSupport({
               />
             </fieldset>
             <div className="nf-prod-actions">
-              <button type="button" disabled={busy} onClick={() => void refresh()}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void refresh()}
+              >
                 Load project
               </button>
             </div>
@@ -594,7 +602,9 @@ export default function ProdSupport({
                 }
                 autoComplete="off"
               />
-              <label htmlFor="prod-expected">Expected activation revision</label>
+              <label htmlFor="prod-expected">
+                Expected activation revision
+              </label>
               <input
                 id="prod-expected"
                 value={expectedRevision}
@@ -694,10 +704,7 @@ export default function ProdSupport({
             )}
           </section>
 
-          <section
-            className="nf-prod-panel"
-            aria-label="Evidence attachments"
-          >
+          <section className="nf-prod-panel" aria-label="Evidence attachments">
             <h2>Evidence attachments</h2>
             <p>
               Upload opaque files after a successful operation (max 10 × 2 MiB).
@@ -744,7 +751,9 @@ export default function ProdSupport({
                   />
                 </div>
                 {attachments.length === 0 ? (
-                  <p className="nf-prod-empty">No attachments on this operation.</p>
+                  <p className="nf-prod-empty">
+                    No attachments on this operation.
+                  </p>
                 ) : (
                   <ul className="nf-prod-list">
                     {attachments.map((item) => (

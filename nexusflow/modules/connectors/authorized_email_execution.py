@@ -138,22 +138,23 @@ class AuthorizedEmailSendExecutor:
             envelope = await self.planner.prepare(selected, operation_id, payload)
         except EmailPreflightError as error:
             code = error.code if error.code in get_args(EmailSendErrorCode) else "unavailable"
-            raise EmailSendError(code) from error  # type: ignore[arg-type]
+            raise EmailSendError(code) from error
         except Exception as error:
             raise EmailSendError("unavailable") from error
 
-        if envelope.secret_reference is None:
+        secret_reference = envelope.secret_reference
+        if secret_reference is None:
             raise EmailSendError("credentials_required") from None
 
         try:
-            credential = self._resolve(selected, envelope.secret_reference)
+            credential = self._resolve(selected, secret_reference)
         except SecretResolverError as error:
-            mapped = (
+            mapped: EmailSendErrorCode = (
                 error.code
                 if error.code in {"credentials_required", "forbidden", "invalid_request"}
                 else "unavailable"
             )
-            raise EmailSendError(mapped) from error  # type: ignore[arg-type]
+            raise EmailSendError(mapped) from error
 
         try:
             encoded = encode_email_message(envelope, message_time=message_time)
@@ -163,7 +164,7 @@ class AuthorizedEmailSendExecutor:
                 if error.code in {"invalid_request", "message_too_large", "unavailable"}
                 else "unavailable"
             )
-            raise EmailSendError(mapped) from error  # type: ignore[arg-type]
+            raise EmailSendError(mapped) from error
 
         def before_write() -> None:
             try:
@@ -172,7 +173,7 @@ class AuthorizedEmailSendExecutor:
                 )
             except Exception as error:
                 raise EmailSendError("forbidden") from error
-            refreshed = self._resolve(selected, envelope.secret_reference)  # type: ignore[arg-type]
+            refreshed = self._resolve(selected, secret_reference)
             if refreshed.scheme != credential.scheme:
                 raise EmailSendError("forbidden") from None
 
@@ -198,11 +199,11 @@ class AuthorizedEmailSendExecutor:
                 if error.code in {"credentials_required", "forbidden", "invalid_request"}
                 else "unavailable"
             )
-            raise EmailSendError(mapped) from error  # type: ignore[arg-type]
+            raise EmailSendError(mapped) from error
         except SMTPTransportError as error:
             mapped = error.code if error.code in get_args(EmailSendErrorCode) else "unavailable"
             raise EmailSendError(
-                mapped,  # type: ignore[arg-type]
+                mapped,
                 delivery_may_have_occurred=error.delivery_may_have_occurred,
             ) from error
         except Exception as error:

@@ -6,10 +6,11 @@ import re
 import shutil
 import socket
 import sqlite3
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import ExitStack, asynccontextmanager, closing
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from google.protobuf.duration_pb2 import Duration
 from temporalio.api.enums.v1 import NamespaceState
@@ -150,7 +151,7 @@ async def local_runtime(
     temporal_executable: str | None = None,
     port: int = 7233,
     task_profile: LocalTaskProfile | None = None,
-    live_http_activities: list | None = None,
+    live_http_activities: list[Callable[..., Any]] | None = None,
 ) -> AsyncIterator[TemporalRuntimeGateway]:
     """Run a persistent local server; installation lock must be held by caller.
 
@@ -206,7 +207,7 @@ async def local_runtime(
                     )
                 return client
 
-            registered: list = list(live_http_activities or [])
+            registered: list[Callable[..., Any]] = list(live_http_activities or [])
             creation = None
             dispatcher = None
             if task_profile is not None:
@@ -225,7 +226,7 @@ async def local_runtime(
                     placement.scope,
                     TemporalCompletionSink(client, completions, placement.scope),
                 )
-            worker_options: dict = {
+            worker_options: dict[str, Any] = {
                 "task_queue": placement.task_queue,
                 "workflows": [ProofWorkflow],
             }

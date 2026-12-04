@@ -110,9 +110,7 @@ function isTimestamp(value: unknown): value is string {
 }
 
 function isActor(value: unknown): value is string {
-  return (
-    typeof value === "string" && value.length >= 1 && value.length <= 128
-  );
+  return typeof value === "string" && value.length >= 1 && value.length <= 128;
 }
 
 function parseEvidence(value: unknown): DeploymentEvidence | null | undefined {
@@ -217,10 +215,7 @@ async function boundedJson(
     void response.body?.cancel().catch(() => undefined);
   };
   const length = response.headers.get("content-length");
-  if (
-    length !== null &&
-    (!/^\d+$/.test(length) || Number(length) > JSON_MAX)
-  ) {
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > JSON_MAX)) {
     cancelBody();
     throw new Error();
   }
@@ -280,10 +275,7 @@ async function boundedBytes(
     void response.body?.cancel().catch(() => undefined);
   };
   const length = response.headers.get("content-length");
-  if (
-    length !== null &&
-    (!/^\d+$/.test(length) || Number(length) > maxBytes)
-  ) {
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) {
     cancelBody();
     throw new Error();
   }

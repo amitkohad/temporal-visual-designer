@@ -563,6 +563,4 @@ def test_entra_smoke_skips_when_browser_auth_disabled(monkeypatch):
         "nexusflow.apps.entra_smoke._get_json",
         lambda url, *, headers=None: {"enabled": False},
     )
-    assert (
-        run_smoke(base_url="http://127.0.0.1:8000", token=None, check_browser_only=True) == 2
-    )
+    assert run_smoke(base_url="http://127.0.0.1:8000", token=None, check_browser_only=True) == 2

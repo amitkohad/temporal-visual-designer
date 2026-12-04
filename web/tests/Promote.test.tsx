@@ -157,7 +157,9 @@ describe("Promote critical path", () => {
       getActivation: vi.fn().mockResolvedValue(sourceActivation),
     });
     const release = mockReleaseClient({
-      getActivation: vi.fn().mockResolvedValue({ revision: 0, release_id: null }),
+      getActivation: vi
+        .fn()
+        .mockResolvedValue({ revision: 0, release_id: null }),
       activate: vi.fn().mockResolvedValue(targetActivation),
     });
     const user = userEvent.setup();
@@ -174,9 +176,7 @@ describe("Promote critical path", () => {
 
     await waitFor(() => expect(target.listImports).toHaveBeenCalled());
     expect(screen.getByRole("heading", { name: "Promote" })).toBeVisible();
-    expect(
-      screen.getByText(/Staging does not activate/i),
-    ).toBeVisible();
+    expect(screen.getByText(/Staging does not activate/i)).toBeVisible();
 
     await user.click(
       screen.getByRole("button", { name: "Use active release" }),
@@ -190,7 +190,9 @@ describe("Promote critical path", () => {
     await waitFor(() =>
       expect(source.exportPackage).toHaveBeenCalledWith("welcome", "rel-dev-1"),
     );
-    expect(await screen.findByText(/Exported nexus-flow-project.zip/)).toBeVisible();
+    expect(
+      await screen.findByText(/Exported nexus-flow-project.zip/),
+    ).toBeVisible();
 
     const importOp = screen.getByLabelText("Import operation ID");
     await user.clear(importOp);
@@ -209,7 +211,9 @@ describe("Promote critical path", () => {
         zipBytes,
       ),
     );
-    expect(await screen.findByText(/Staged import uat-import-001/)).toBeVisible();
+    expect(
+      await screen.findByText(/Staged import uat-import-001/),
+    ).toBeVisible();
 
     const matPanel = screen.getByLabelText("Materialize destination release");
     const matOp = within(matPanel).getByLabelText(
@@ -256,9 +260,7 @@ describe("Promote critical path", () => {
   it("surfaces missing UAT grant without claiming Entra multi-tenant readiness", async () => {
     const { ProjectApiError } = await import("../src/project-api");
     const target = mockPackageClient({
-      listImports: vi
-        .fn()
-        .mockRejectedValue(new ProjectApiError("forbidden")),
+      listImports: vi.fn().mockRejectedValue(new ProjectApiError("forbidden")),
     });
     render(
       <Promote
@@ -270,9 +272,7 @@ describe("Promote critical path", () => {
         releaseClient={mockReleaseClient()}
       />,
     );
-    expect(
-      await screen.findByText(/business_author on UAT/i),
-    ).toBeVisible();
+    expect(await screen.findByText(/business_author on UAT/i)).toBeVisible();
     expect(screen.getByText(/not multi-tenant Entra/i)).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Stage import" }),

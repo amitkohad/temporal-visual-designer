@@ -221,10 +221,7 @@ async function boundedBytes(
     void response.body?.cancel().catch(() => undefined);
   };
   const length = response.headers.get("content-length");
-  if (
-    length !== null &&
-    (!/^\d+$/.test(length) || Number(length) > maxBytes)
-  ) {
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) {
     cancelBody();
     throw new Error();
   }

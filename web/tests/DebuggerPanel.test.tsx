@@ -67,7 +67,9 @@ function mockDebugger(overrides: Partial<DebuggerClient> = {}): DebuggerClient {
       has_more: false,
       gap: false,
     }),
-    sendCommand: vi.fn().mockResolvedValue({ command_id: "cmd-1", revision: 1 }),
+    sendCommand: vi
+      .fn()
+      .mockResolvedValue({ command_id: "cmd-1", revision: 1 }),
     getBreakpoints: vi.fn().mockResolvedValue({
       session_id: "sess-1",
       revision: 0,
@@ -94,9 +96,11 @@ function mockDebugger(overrides: Partial<DebuggerClient> = {}): DebuggerClient {
 
 function mockProjects(): ProjectClient {
   return {
-    listProjects: vi.fn().mockResolvedValue([
-      { project_id: "welcome", name: "Welcome", head_revision: 1 },
-    ]),
+    listProjects: vi
+      .fn()
+      .mockResolvedValue([
+        { project_id: "welcome", name: "Welcome", head_revision: 1 },
+      ]),
     readProject: vi.fn(),
     saveProject: vi.fn(),
   };
@@ -124,13 +128,15 @@ describe("DebuggerPanel critical path", () => {
       />,
     );
 
-    expect(await screen.findByRole("heading", { name: "Debugger" })).toBeVisible();
-    await waitFor(() => expect(projects.listProjects).toHaveBeenCalled());
     expect(
-      screen.getByText(/Host needs enable-debugger/),
-    ).toBeInTheDocument();
+      await screen.findByRole("heading", { name: "Debugger" }),
+    ).toBeVisible();
+    await waitFor(() => expect(projects.listProjects).toHaveBeenCalled());
+    expect(screen.getByText(/Host needs enable-debugger/)).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText("Breakpoints (comma-separated node IDs)"));
+    await user.clear(
+      screen.getByLabelText("Breakpoints (comma-separated node IDs)"),
+    );
     await user.type(
       screen.getByLabelText("Breakpoints (comma-separated node IDs)"),
       "wait",
@@ -154,10 +160,14 @@ describe("DebuggerPanel critical path", () => {
       await screen.findByText(/Started debug session sess-1/),
     ).toBeInTheDocument();
     expect(screen.getByText(/Runtime/)).toBeInTheDocument();
-    expect(screen.getByText("paused", { selector: "strong" })).toBeInTheDocument();
+    expect(
+      screen.getByText("paused", { selector: "strong" }),
+    ).toBeInTheDocument();
 
     const controls = screen.getByLabelText("Runtime controls");
-    await user.click(within(controls).getByRole("button", { name: "Step over" }));
+    await user.click(
+      within(controls).getByRole("button", { name: "Step over" }),
+    );
     await waitFor(() =>
       expect(client.sendCommand).toHaveBeenCalledWith(
         "welcome",
@@ -170,9 +180,7 @@ describe("DebuggerPanel critical path", () => {
       ),
     );
 
-    await user.click(
-      screen.getByRole("button", { name: "Workflow inputs" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Workflow inputs" }));
     await waitFor(() => expect(client.inspectInputs).toHaveBeenCalled());
     expect(await screen.findByText(/"public": "visible"/)).toBeInTheDocument();
     expect(screen.getByText(/Redacted paths: private/)).toBeInTheDocument();
@@ -181,9 +189,7 @@ describe("DebuggerPanel critical path", () => {
   it("surfaces forbidden when the debugger provider is denied", async () => {
     const { ProjectApiError } = await import("../src/project-api");
     const client = mockDebugger({
-      startSession: vi
-        .fn()
-        .mockRejectedValue(new ProjectApiError("forbidden")),
+      startSession: vi.fn().mockRejectedValue(new ProjectApiError("forbidden")),
     });
     const user = userEvent.setup();
     render(
@@ -197,13 +203,15 @@ describe("DebuggerPanel critical path", () => {
       />,
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Start debug session" })).toBeEnabled(),
+      expect(
+        screen.getByRole("button", { name: "Start debug session" }),
+      ).toBeEnabled(),
     );
     await user.click(
       screen.getByRole("button", { name: "Start debug session" }),
     );
-    expect(
-      await screen.findByRole("alert"),
-    ).toHaveTextContent(/Dev-only for the session owner/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Dev-only for the session owner/,
+    );
   });
 });

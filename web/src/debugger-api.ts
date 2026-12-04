@@ -600,7 +600,8 @@ export function createDebuggerClient(
     },
 
     async getStatus(projectId, sessionId) {
-      if (!isIdentifier(sessionId)) throw new ProjectApiError("invalid_request");
+      if (!isIdentifier(sessionId))
+        throw new ProjectApiError("invalid_request");
       const value = await request(sessionsPath(projectId, `/${sessionId}`));
       try {
         if (!isObject(value)) throw new Error();
@@ -614,7 +615,8 @@ export function createDebuggerClient(
     },
 
     async reconnect(projectId, sessionId) {
-      if (!isIdentifier(sessionId)) throw new ProjectApiError("invalid_request");
+      if (!isIdentifier(sessionId))
+        throw new ProjectApiError("invalid_request");
       const value = await request(
         sessionsPath(projectId, `/${sessionId}/reconnect`),
       );
@@ -731,7 +733,8 @@ export function createDebuggerClient(
     },
 
     async getBreakpoints(projectId, sessionId) {
-      if (!isIdentifier(sessionId)) throw new ProjectApiError("invalid_request");
+      if (!isIdentifier(sessionId))
+        throw new ProjectApiError("invalid_request");
       const value = await request(
         sessionsPath(projectId, `/${sessionId}/breakpoints`),
       );
@@ -781,7 +784,8 @@ export function createDebuggerClient(
     },
 
     async inspectInputs(projectId, sessionId) {
-      if (!isIdentifier(sessionId)) throw new ProjectApiError("invalid_request");
+      if (!isIdentifier(sessionId))
+        throw new ProjectApiError("invalid_request");
       const value = await request(
         sessionsPath(projectId, `/${sessionId}/inputs`),
       );
@@ -802,7 +806,11 @@ export function createDebuggerClient(
       try {
         if (!isObject(value) || value.node_id !== nodeId) throw new Error();
         const base = parseInspectionBase(value);
-        return { ...base, node_id: nodeId, activity_ref: parseActivityRef(value.activity_ref) };
+        return {
+          ...base,
+          node_id: nodeId,
+          activity_ref: parseActivityRef(value.activity_ref),
+        };
       } catch {
         throw new ProjectApiError("invalid_response");
       }
@@ -818,14 +826,19 @@ export function createDebuggerClient(
       try {
         if (!isObject(value) || value.node_id !== nodeId) throw new Error();
         const base = parseInspectionBase(value);
-        return { ...base, node_id: nodeId, activity_ref: parseActivityRef(value.activity_ref) };
+        return {
+          ...base,
+          node_id: nodeId,
+          activity_ref: parseActivityRef(value.activity_ref),
+        };
       } catch {
         throw new ProjectApiError("invalid_response");
       }
     },
 
     async rerun(projectId, sessionId, start) {
-      if (!isIdentifier(sessionId)) throw new ProjectApiError("invalid_request");
+      if (!isIdentifier(sessionId))
+        throw new ProjectApiError("invalid_request");
       if (
         !isIdentifier(start.operation_id) ||
         !positive(start.source_revision) ||

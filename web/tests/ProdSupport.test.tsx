@@ -161,9 +161,7 @@ describe("Prod support critical path", () => {
       expect(deployment.listActivations).toHaveBeenCalledWith("welcome", 50),
     );
     expect(screen.getByRole("heading", { name: "Prod support" })).toBeVisible();
-    expect(
-      screen.getByText(/production_support grant/i),
-    ).toBeVisible();
+    expect(screen.getByText(/production_support grant/i)).toBeVisible();
     expect(
       screen.getByRole("button", { name: /prod-deploy-1/i }),
     ).toBeVisible();

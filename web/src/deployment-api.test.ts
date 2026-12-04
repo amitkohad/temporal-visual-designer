@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createDeploymentClient,
-  DeploymentApiError,
-} from "./deployment-api";
+import { createDeploymentClient, DeploymentApiError } from "./deployment-api";
 import type { ProjectConnection } from "./project-api";
 
 const connection: ProjectConnection = {
@@ -78,9 +75,9 @@ describe("deployment API critical path", () => {
     expect(
       await client.getActivationOperation("welcome", "prod-deploy-1"),
     ).toEqual(summary);
-    expect(
-      await client.listAttachments("welcome", "prod-deploy-1"),
-    ).toEqual([attachment]);
+    expect(await client.listAttachments("welcome", "prod-deploy-1")).toEqual([
+      attachment,
+    ]);
     expect(
       await client.uploadAttachment(
         "welcome",

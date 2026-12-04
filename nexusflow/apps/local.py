@@ -6,10 +6,10 @@ import json
 import os
 import socket
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import uvicorn
 
@@ -141,7 +141,9 @@ async def serve_local(
             except OSError:
                 raise LocalCommandError("The local API port is unavailable") from None
 
-            async def run_gateway(live_http_activities: list | None = None) -> None:
+            async def run_gateway(
+                live_http_activities: list[Callable[..., Any]] | None = None,
+            ) -> None:
                 async with local_runtime(
                     directory,
                     placement,
@@ -399,14 +401,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         elif args.command == "enable-live-email":
             with installation_lock(directory):
-                live_profile = enable_live_email(directory)
+                live_email_profile = enable_live_email(directory)
             print(
                 json.dumps(
                     {
                         "profile": "local-demo",
                         "live_email": "enabled",
-                        "organization_id": live_profile.scope.organization_id,
-                        "environment_id": live_profile.scope.environment_id,
+                        "organization_id": live_email_profile.scope.organization_id,
+                        "environment_id": live_email_profile.scope.environment_id,
                     }
                 )
             )
@@ -452,14 +454,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "put-secret":
             with installation_lock(directory):
                 settings = load_settings(directory)
-                live_profile = load_live_http_profile(directory, settings)
-                if live_profile is None:
+                http_secret_profile = load_live_http_profile(directory, settings)
+                if http_secret_profile is None:
                     raise LocalCommandError(
                         "Enable live HTTP before storing local secret references"
                     )
-                LocalSecretStore(directory / live_profile.secrets_file, live_profile.scope).put(
-                    args.reference, scheme="Bearer", token=args.bearer_token
-                )
+                LocalSecretStore(
+                    directory / http_secret_profile.secrets_file, http_secret_profile.scope
+                ).put(args.reference, scheme="Bearer", token=args.bearer_token)
             print(
                 json.dumps(
                     {
@@ -472,13 +474,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "put-smtp-secret":
             with installation_lock(directory):
                 settings = load_settings(directory)
-                live_profile = load_live_email_profile(directory, settings)
-                if live_profile is None:
+                smtp_secret_profile = load_live_email_profile(directory, settings)
+                if smtp_secret_profile is None:
                     raise LocalCommandError(
                         "Enable live email before storing local SMTP secret references"
                     )
                 LocalEmailSecretStore(
-                    directory / live_profile.secrets_file, live_profile.scope
+                    directory / smtp_secret_profile.secrets_file, smtp_secret_profile.scope
                 ).put(
                     args.reference,
                     scheme="login",

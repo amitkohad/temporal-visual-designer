@@ -74,7 +74,10 @@ describe("createDebuggerClient", () => {
     const fetcher = vi.fn<typeof fetch>(async (url, init) => {
       const path = String(url);
       const method = init?.method ?? "GET";
-      if (path.endsWith("/projects/welcome/debug-sessions") && method === "POST") {
+      if (
+        path.endsWith("/projects/welcome/debug-sessions") &&
+        method === "POST"
+      ) {
         return jsonResponse(sessionBody, 202);
       }
       if (

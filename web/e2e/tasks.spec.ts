@@ -194,7 +194,9 @@ test("mock HTTP stale revision recovers then reject routes the outcome", async (
   await page.getByLabel("Access token", { exact: true }).fill(TOKEN);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.getByRole("button", { name: "Open task task-1" }).click();
-  await expect(page.getByText("No managed form is bound")).toBeVisible();
+  await expect(
+    page.getByText("No managed form is bound to this task.", { exact: true }),
+  ).toBeVisible();
   revision = 3;
   await page.getByRole("button", { name: "Reject", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("changed to revision 3");

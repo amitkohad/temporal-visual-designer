@@ -1,6 +1,7 @@
 """Trusted worker metadata and prepared email text calls for live dispatch."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal, Protocol, get_args
 
 from nexusflow.contracts.models import Scope
@@ -34,7 +35,7 @@ class EmailTextActivityAdapter(Protocol):
         operation_id: str,
         inputs: EmailTextActivityInput | dict[str, object],
         *,
-        message_time,
+        message_time: datetime,
     ) -> EmailTextActivityOutput: ...
 
 
