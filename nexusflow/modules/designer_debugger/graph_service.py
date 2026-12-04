@@ -10,7 +10,6 @@ from nexusflow.contracts.graph import (
     HTTP_JSON_ACTIVITY_REF,
     DecisionRouteInspection,
     GraphDebugEvent,
-    GraphDebugEvents,
     GraphDebugEventState,
     GraphDebugFrontier,
     GraphPlan,
@@ -21,6 +20,7 @@ from nexusflow.contracts.graph import (
 )
 from nexusflow.contracts.models import DataSchema, WorkflowDefinition
 from nexusflow.modules.connectors.activity_descriptor import http_json_activity_descriptor
+from nexusflow.modules.designer_debugger.graph_types import GraphDebugEventPage
 from nexusflow.modules.designer_debugger.inspection import MAX_RESPONSE_BYTES
 from nexusflow.modules.designer_debugger.types import DebugError, DebugRecord
 from nexusflow.modules.durable_runtime.graph_debug import (
@@ -93,7 +93,7 @@ def frontier(plan: GraphPlan, state: object, snapshot: Snapshot) -> GraphDebugFr
 
 def event_page(
     record: DebugRecord, plan: GraphPlan, batch: object, after: int, limit: int
-) -> GraphDebugEvents:
+) -> GraphDebugEventPage:
     if (
         not isinstance(batch, GraphDebugEventBatch)
         or not isinstance(batch.snapshot, Snapshot)
@@ -157,7 +157,7 @@ def event_page(
     next_after = events[-1].sequence if events else after
     if batch.next_after != next_after or batch.has_more != (next_after < latest):
         raise DebugError("unavailable", "Debug event continuation is invalid")
-    result = GraphDebugEvents(
+    result = GraphDebugEventPage(
         session_id=record.session.session_id,
         events=tuple(events),
         earliest_sequence=earliest,

@@ -4,38 +4,38 @@ from typing import Annotated, Protocol
 
 from pydantic import Field
 
-from nexusflow.contracts.graph import GraphDebugFrontier
-from nexusflow.contracts.models import Contract, Identifier
-from nexusflow.modules.designer_debugger.event_types import Sequence
-from nexusflow.modules.designer_debugger.types import DebugSession
+from nexusflow.contracts.graph import GraphDebugEvent, GraphDebugFrontier
+from nexusflow.modules.designer_debugger.event_types import DebugEvents
+from nexusflow.modules.designer_debugger.reconnect_types import DebugReconnect
+from nexusflow.modules.designer_debugger.types import DebugStatus
 from nexusflow.modules.durable_runtime.graph_debug import (
     GraphDebugEventBatch,
     GraphDebugReconnectState,
     GraphDebugStatusState,
     GraphDecisionRoute,
 )
-from nexusflow.modules.durable_runtime.types import DebugEventQuery, Snapshot
+from nexusflow.modules.durable_runtime.types import DebugEventQuery
 from nexusflow.modules.identity_environments.types import Environment
 
 
-class GraphDebugStatus(Contract):
+# Subclasses keep the existing route signatures valid; a host that declares the graph type as
+# its response model serializes the extra `graph.v1` fields, and an older host drops them.
+class GraphDebugStatus(DebugStatus):
     """`DebugStatus` plus the serialized frontier (ADR 0073 s6)."""
 
-    session: DebugSession
-    snapshot: Snapshot
     frontier: GraphDebugFrontier
 
 
-class GraphDebugReconnect(Contract):
+class GraphDebugReconnect(DebugReconnect):
     """`DebugReconnect` plus the serialized frontier read in the same query."""
 
-    session_id: Identifier
-    snapshot: Snapshot
-    breakpoints: Annotated[tuple[Identifier, ...], Field(max_length=100)]
-    earliest_sequence: Sequence
-    latest_sequence: Sequence
-    next_after: Sequence
     frontier: GraphDebugFrontier
+
+
+class GraphDebugEventPage(DebugEvents):
+    """Wire-identical to the frozen `GraphDebugEvents` contract."""
+
+    events: Annotated[tuple[GraphDebugEvent, ...], Field(max_length=25)]  # type: ignore[assignment]
 
 
 class GraphDebugRuntime(Protocol):

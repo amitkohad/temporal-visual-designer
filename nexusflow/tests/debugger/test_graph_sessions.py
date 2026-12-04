@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from nexusflow.contracts.graph import GRAPH_RUNTIME_VERSION, GraphPlan
+from nexusflow.contracts.graph import GRAPH_RUNTIME_VERSION, GraphDebugEvents, GraphPlan
 from nexusflow.modules.designer_debugger.graph_types import GraphDebugReconnect, GraphDebugStatus
 from nexusflow.modules.designer_debugger.repository import SQLiteDebugSessionRepository
 from nexusflow.modules.designer_debugger.service import DebugSessionService
@@ -160,6 +160,8 @@ async def test_graph_session_persists_a_graph_plan_and_serves_frontier_reads(set
     assert isinstance(reconnect, GraphDebugReconnect) and reconnect.next_after == 17
     page = await service.list_events(SCOPE, PROJECT, session.session_id)
     assert [event.model_dump(mode="json") for event in page.events] == GOLDEN["events"][:17]
+    frozen = GraphDebugEvents.model_validate_json(page.model_dump_json())
+    assert frozen.model_dump(mode="json") == page.model_dump(mode="json")
     route = await service.inspect_route(SCOPE, PROJECT, session.session_id, "route")
     assert (route.port, route.rule_index) == ("review", 1)
     output = await service.inspect_output(SCOPE, PROJECT, session.session_id, "fetch")

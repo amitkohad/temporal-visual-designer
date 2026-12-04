@@ -14,7 +14,6 @@ from nexusflow.contracts.graph import (
     GRAPH_RUNTIME_VERSION,
     PROOF_RUNTIME_VERSION,
     DecisionRouteInspection,
-    GraphDebugEvents,
     GraphPlan,
 )
 from nexusflow.contracts.models import (
@@ -338,9 +337,7 @@ class DebugSessionService:
         ):
             raise DebugError("unavailable", "Debug runtime binding does not match")
 
-    async def status(
-        self, scope: Scope, project_id: str, session_id: str
-    ) -> DebugStatus | GraphDebugStatus:
+    async def status(self, scope: Scope, project_id: str, session_id: str) -> DebugStatus:
         try:
             record = self._record(scope, project_id, session_id)
             assert record.session.temporal_run_id is not None
@@ -448,9 +445,7 @@ class DebugSessionService:
             raise DebugError("unavailable", "Debug source binding is unavailable")
         return workflow
 
-    async def reconnect(
-        self, scope: Scope, project_id: str, session_id: str
-    ) -> DebugReconnect | GraphDebugReconnect:
+    async def reconnect(self, scope: Scope, project_id: str, session_id: str) -> DebugReconnect:
         """Read one atomic metadata baseline and resume cursor from the pinned run."""
         try:
             record = self._record(scope, project_id, session_id)
@@ -593,7 +588,7 @@ class DebugSessionService:
         *,
         after: int = 0,
         limit: int = DEBUG_EVENT_PAGE_LIMIT,
-    ) -> DebugEvents | GraphDebugEvents:
+    ) -> DebugEvents:
         """Read a bounded exact-run metadata page without consulting mutable sources."""
         try:
             record = self._record(scope, project_id, session_id)
