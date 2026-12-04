@@ -8,6 +8,10 @@
  * - configurationRevision — defaults to local-demo `local-v1`
  * - onActivated / onStarted — optional parent hooks after success
  * - onOpenTasks(runId) — deep-link affordance to task inbox by run_id
+ * - runtimeVersion — optional override; otherwise derived from the project head (graph.v1 for
+ *   decision/parallel/join/HTTP workflows, else proof.v1) and sent with activation
+ * - onProgress — optional hook for graph.v1 run progress; the Designer overlay also receives it
+ *   through publishRunProgress
  *
  * Do not call publish when validationOk is false. Parent owns validation UX;
  * this control only respects the gate.
@@ -16,10 +20,14 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { ProjectConnection } from "./project-api";
 import { ProjectApiError } from "./project-api";
+import type { ExecutionProgress } from "./graph-contract";
+import type { DesignerRuntimeVersion } from "./workflow-edit-wire";
 import {
   TERMINAL_EXECUTION_STATES,
   createReleaseClient,
   newIdempotencyKey,
+  publishRunProgress,
+  TERMINAL_RUN_STATES,
   type ExecutionStatus,
   type ProjectActivation,
   type ProjectRelease,
@@ -41,6 +49,8 @@ export type ReleaseControlsProps = {
   onActivated?: (activation: ProjectActivation) => void;
   onStarted?: (executionId: string) => void;
   onOpenTasks?: (runId: string) => void;
+  runtimeVersion?: DesignerRuntimeVersion;
+  onProgress?: (progress: ExecutionProgress) => void;
   /** Injected client for tests; production uses createReleaseClient(connection). */
   client?: ReleaseClient;
   /** Status poll interval ms (tests may lower). */
@@ -87,6 +97,8 @@ export default function ReleaseControls({
   onActivated,
   onStarted,
   onOpenTasks,
+  runtimeVersion: runtimeOverride,
+  onProgress,
   client: injected,
   pollIntervalMs = 2000,
 }: ReleaseControlsProps) {
@@ -103,6 +115,12 @@ export default function ReleaseControls({
   const [activation, setActivation] = useState<ProjectActivation | null>(null);
   const [executionId, setExecutionId] = useState("");
   const [status, setStatus] = useState<ExecutionStatus | null>(null);
+  const [releaseRuntime, setReleaseRuntime] =
+    useState<DesignerRuntimeVersion | null>(null);
+  const [progress, setProgress] = useState<ExecutionProgress | null>(null);
+  const [progressError, setProgressError] = useState("");
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
   const publishKey = useRef<string | null>(null);
   const activateKey = useRef<string | null>(null);
   const startKey = useRef<string | null>(null);
@@ -154,6 +172,44 @@ export default function ReleaseControls({
     };
   }, [client, projectId, executionId, pollIntervalMs]);
 
+  const graphRun =
+    executionId !== "" &&
+    (activation?.runtime_version ?? releaseRuntime) === "graph.v1" &&
+    typeof client.getProgress === "function";
+
+  useEffect(() => {
+    if (!executionId || !graphRun || !client.getProgress) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    publishRunProgress(projectId, null);
+    setProgress(null);
+    setProgressError("");
+
+    async function poll() {
+      if (cancelled) return;
+      try {
+        const next = await client.getProgress!(projectId, executionId);
+        if (cancelled) return;
+        setProgress(next);
+        setProgressError("");
+        publishRunProgress(projectId, next);
+        onProgressRef.current?.(next);
+        if (!TERMINAL_RUN_STATES.has(next.run_state))
+          timer = setTimeout(poll, pollIntervalMs);
+      } catch (err) {
+        if (cancelled) return;
+        setProgressError(failure(err));
+        timer = setTimeout(poll, pollIntervalMs);
+      }
+    }
+
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [client, projectId, executionId, graphRun, pollIntervalMs]);
+
   const locked = disabled || busy;
   const canPublish = !locked && validationOk && headRevision >= 1;
   const canActivate = !locked && release !== null;
@@ -185,10 +241,18 @@ export default function ReleaseControls({
   async function onPublish() {
     if (!canPublish) return;
     if (!publishKey.current) publishKey.current = newIdempotencyKey("pub");
-    const result = await run("Release published.", () =>
-      client.publish(projectId, headRevision, publishKey.current!),
-    );
+    let runtime: DesignerRuntimeVersion | null = null;
+    const result = await run("Release published.", async () => {
+      runtime =
+        runtimeOverride ??
+        (client.resolveRuntime
+          ? (await client.resolveRuntime(projectId, workflowId, headRevision))
+              .runtimeVersion
+          : "proof.v1");
+      return client.publish(projectId, headRevision, publishKey.current!);
+    });
     if (result) {
+      setReleaseRuntime(runtime);
       setRelease(result);
       publishKey.current = null;
       activateKey.current = null;
@@ -205,6 +269,7 @@ export default function ReleaseControls({
         configurationRevision,
         operationId: activateKey.current!,
         expectedRevision,
+        runtimeVersion: releaseRuntime ?? "proof.v1",
       }),
     );
     if (result) {
@@ -312,6 +377,10 @@ export default function ReleaseControls({
           </dd>
         </div>
         <div>
+          <dt>Runtime</dt>
+          <dd>{releaseRuntime ?? activation?.runtime_version ?? "—"}</dd>
+        </div>
+        <div>
           <dt>Execution</dt>
           <dd>{executionId || "—"}</dd>
         </div>
@@ -322,6 +391,20 @@ export default function ReleaseControls({
           </dd>
         </div>
       </dl>
+
+      {progress ? (
+        <p className="release-progress" role="status">
+          Run progress: {progress.run_state} ·{" "}
+          {progress.nodes.filter((node) => node.state === "completed").length}{" "}
+          of {progress.nodes.length} steps completed. Node states appear on the
+          Designer canvas.
+        </p>
+      ) : null}
+      {progressError ? (
+        <p className="release-error" role="alert">
+          Run progress: {progressError}
+        </p>
+      ) : null}
 
       {executionId && onOpenTasks ? (
         <p className="release-tasks-link">

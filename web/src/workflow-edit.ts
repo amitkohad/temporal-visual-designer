@@ -1,29 +1,46 @@
 /** MVP executable graph edits for the connected Designer subset. */
 import type {
   DecisionRoute,
-  DesignerDocument,
+  ProjectDocument,
   DesignerEdge,
-  DesignerNode,
-  NodeKind,
+  ProjectNode,
+  VisualKind,
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
+import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import {
+  BRANCH_PORT,
+  branchNumber,
+  decisionMappingFields,
+  decisionPorts,
+  httpMappingFields,
+} from "./workflow-edit-wire";
 
 const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));
 
-const visualToWire: Partial<Record<NodeKind, string>> = {
+const visualToWire: Partial<Record<VisualKind, string>> = {
   start: "start",
   end: "end",
   approval: "approval",
   decision: "decision",
   timer: "wait",
+  http: "activity",
+  parallel: "parallel",
+  join: "join",
   update: "set_data",
   subworkflow: "child_workflow",
 };
 
 export type InsertableKind = "approval" | "timer";
+export type AllocatableKind =
+  | InsertableKind
+  | "decision"
+  | "http"
+  | "parallel"
+  | "join";
 
 export function parseDecisionRoute(value: unknown): DecisionRoute | undefined {
   if (
@@ -40,54 +57,65 @@ export function parseDecisionRoute(value: unknown): DecisionRoute | undefined {
   };
 }
 
-export function topologyKey(document: DesignerDocument): string {
+export function topologyKey(document: ProjectDocument): string {
   return JSON.stringify({
     nodes: document.nodes.map((node) => [
       node.id,
       node.kind,
       node.decisionRoute ?? null,
+      node.http ?? null,
+      node.decisionConfig ?? null,
+      node.onReject ?? null,
     ]),
     edges: document.edges,
   });
 }
 
 export function sameTopology(
-  left: DesignerDocument,
-  right: DesignerDocument,
+  left: ProjectDocument,
+  right: ProjectDocument,
 ): boolean {
   return topologyKey(left) === topologyKey(right);
 }
 
-export function wireKindForVisual(kind: NodeKind): string | null {
+export function wireKindForVisual(kind: VisualKind): string | null {
   return Object.hasOwn(visualToWire, kind)
     ? (visualToWire[kind] ?? null)
     : null;
 }
 
 export function canInsertAfter(
-  document: DesignerDocument,
+  document: ProjectDocument,
   afterId: string,
 ): boolean {
   if (document.nodes.length >= NODE_LIMIT) return false;
   const source = document.nodes.find((node) => node.id === afterId);
-  if (!source || source.kind === "end" || source.kind === "decision")
+  if (
+    !source ||
+    source.kind === "end" ||
+    source.kind === "decision" ||
+    source.kind === "parallel"
+  )
     return false;
   return document.edges.filter((edge) => edge.source === afterId).length === 1;
 }
 
 export function canDeleteStep(
-  document: DesignerDocument,
+  document: ProjectDocument,
   nodeId: string,
 ): boolean {
   const node = document.nodes.find((item) => item.id === nodeId);
   if (!node || node.kind === "start" || node.kind === "end") return false;
   const incoming = document.edges.filter((edge) => edge.target === nodeId);
   const outgoing = document.edges.filter((edge) => edge.source === nodeId);
-  return incoming.length === 1 && outgoing.length === 1;
+  if (incoming.length !== 1 || outgoing.length !== 1) return false;
+  const before = document.nodes.find((item) => item.id === incoming[0].source);
+  const after = document.nodes.find((item) => item.id === outgoing[0].target);
+  return !(before?.kind === "parallel" && after?.kind === "join");
 }
 
 export function canReorderStep(
-  document: DesignerDocument,
+  document: ProjectDocument,
   nodeId: string,
   direction: "earlier" | "later",
 ): boolean {
@@ -120,9 +148,9 @@ export function canReorderStep(
 }
 
 export function deleteDesignerStep(
-  document: DesignerDocument,
+  document: ProjectDocument,
   nodeId: string,
-): DesignerDocument | null {
+): ProjectDocument | null {
   if (!canDeleteStep(document, nodeId)) return null;
   const incoming = document.edges.find((edge) => edge.target === nodeId)!;
   const outgoing = document.edges.find((edge) => edge.source === nodeId)!;
@@ -135,6 +163,9 @@ export function deleteDesignerStep(
       : outgoing.label !== undefined
         ? { label: outgoing.label }
         : {}),
+    ...(outgoing.targetPort !== undefined
+      ? { targetPort: outgoing.targetPort }
+      : {}),
   };
   return {
     nodes: document.nodes.filter((node) => node.id !== nodeId),
@@ -148,10 +179,10 @@ export function deleteDesignerStep(
 }
 
 export function reorderDesignerStep(
-  document: DesignerDocument,
+  document: ProjectDocument,
   nodeId: string,
   direction: "earlier" | "later",
-): DesignerDocument | null {
+): ProjectDocument | null {
   if (!canReorderStep(document, nodeId, direction)) return null;
   const node = document.nodes.find((item) => item.id === nodeId)!;
   if (direction === "earlier") {
@@ -164,10 +195,10 @@ export function reorderDesignerStep(
 }
 
 function swapAdjacent(
-  document: DesignerDocument,
+  document: ProjectDocument,
   leftId: string,
   rightId: string,
-): DesignerDocument | null {
+): ProjectDocument | null {
   const intoLeft = document.edges.find((edge) => edge.target === leftId);
   const leftToRight = document.edges.find(
     (edge) => edge.source === leftId && edge.target === rightId,
@@ -201,14 +232,17 @@ function swapAdjacent(
         source: leftId,
         target: outOfRight.target,
         ...(outOfRight.label !== undefined ? { label: outOfRight.label } : {}),
+        ...(outOfRight.targetPort !== undefined
+          ? { targetPort: outOfRight.targetPort }
+          : {}),
       },
     ]);
   return { nodes: document.nodes, edges: replaced };
 }
 
 export function allocateStepId(
-  document: DesignerDocument,
-  kind: InsertableKind | "decision",
+  document: ProjectDocument,
+  kind: AllocatableKind,
 ): string {
   let sequence = 1;
   while (
@@ -225,9 +259,9 @@ export function allocateStepId(
 
 /** Insert a decision that splits the single outgoing path into approved/rejected branches. */
 export function insertDecisionStep(
-  document: DesignerDocument,
+  document: ProjectDocument,
   afterId: string,
-): DesignerDocument | null {
+): ProjectDocument | null {
   if (!canInsertAfter(document, afterId)) return null;
   const source = document.nodes.find((node) => node.id === afterId);
   if (!source) return null;
@@ -242,7 +276,7 @@ export function insertDecisionStep(
     source.kind === "approval"
       ? source
       : document.nodes.find((node) => node.kind === "approval");
-  const node: DesignerNode = {
+  const node: ProjectNode = {
     id,
     kind: "decision",
     label: "Route result",
@@ -284,10 +318,10 @@ export function insertDecisionStep(
 }
 
 export function renameDecisionBranch(
-  document: DesignerDocument,
+  document: ProjectDocument,
   edgeId: string,
   port: string,
-): DesignerDocument | null {
+): ProjectDocument | null {
   const trimmed = port.trim();
   if (!isIdentifier(trimmed)) return null;
   const edge = document.edges.find((item) => item.id === edgeId);
@@ -310,10 +344,10 @@ export function renameDecisionBranch(
 }
 
 export function setDecisionRoute(
-  document: DesignerDocument,
+  document: ProjectDocument,
   nodeId: string,
   route: DecisionRoute | undefined,
-): DesignerDocument | null {
+): ProjectDocument | null {
   const node = document.nodes.find((item) => item.id === nodeId);
   if (!node || node.kind !== "decision") return null;
   if (route !== undefined) {
@@ -406,9 +440,107 @@ export function defaultWireNode(
   };
 }
 
+function priorMapping(existing: JsonObject | undefined): JsonObject {
+  return existing && isObject(existing.input_mapping)
+    ? { ...existing.input_mapping }
+    : {};
+}
+
+/** Wire node for graph.v1 kinds; null when the node follows the legacy path. */
+function graphWireNode(
+  node: ProjectNode,
+  existing: JsonObject | undefined,
+  document: ProjectDocument,
+): JsonObject | null {
+  const base: JsonObject = existing ? { ...existing } : {};
+  if (node.kind === "http") {
+    if (!node.http) throw new Error();
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "activity",
+      activity_ref: { ...HTTP_JSON_ACTIVITY_REF },
+      policy: isObject(base.policy)
+        ? base.policy
+        : { timeout_seconds: 30, maximum_attempts: 1 },
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: {
+        ...priorMapping(existing),
+        ...httpMappingFields(node.http),
+      },
+    };
+  }
+  if (node.kind === "decision" && node.decisionConfig) {
+    const mapping = priorMapping(existing);
+    delete mapping.route;
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "decision",
+      named_ports: {
+        inputs: ["in"],
+        outputs: decisionPorts(node.decisionConfig),
+      },
+      input_mapping: {
+        ...mapping,
+        ...decisionMappingFields(node.decisionConfig),
+      },
+    };
+  }
+  if (node.kind === "parallel") {
+    const outputs = document.edges
+      .filter((edge) => edge.source === node.id)
+      .map((edge) => edge.label)
+      .filter(
+        (label): label is string =>
+          typeof label === "string" && BRANCH_PORT.test(label),
+      )
+      .sort((left, right) => branchNumber(left) - branchNumber(right));
+    if (
+      outputs.length < 2 ||
+      new Set(outputs).size !== outputs.length ||
+      outputs.length !==
+        document.edges.filter((e) => e.source === node.id).length
+    )
+      throw new Error();
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "parallel",
+      named_ports: { inputs: ["in"], outputs },
+      input_mapping: priorMapping(existing),
+    };
+  }
+  if (node.kind === "join") {
+    const inputs = document.edges
+      .filter((edge) => edge.target === node.id)
+      .map((edge) => edge.targetPort)
+      .filter(
+        (port): port is string =>
+          typeof port === "string" && BRANCH_PORT.test(port),
+      )
+      .sort((left, right) => branchNumber(left) - branchNumber(right));
+    if (
+      inputs.length < 1 ||
+      new Set(inputs).size !== inputs.length ||
+      inputs.length !==
+        document.edges.filter((e) => e.target === node.id).length
+    )
+      throw new Error();
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "join",
+      named_ports: { inputs, outputs: ["out"] },
+      input_mapping: priorMapping(existing),
+    };
+  }
+  return null;
+}
+
 export function rebuildWorkflowFromDocument(
   workflow: JsonObject,
-  document: DesignerDocument,
+  document: ProjectDocument,
 ): JsonObject {
   if (
     !isObject(workflow) ||
@@ -427,7 +559,7 @@ export function rebuildWorkflowFromDocument(
   const ids = new Set<string>();
   const branchPorts = new Map<string, string[]>();
   for (const node of document.nodes) {
-    if (node.kind !== "decision") continue;
+    if (node.kind !== "decision" || node.decisionConfig) continue;
     const ports = document.edges
       .filter((edge) => edge.source === node.id)
       .map((edge) => edge.label)
@@ -446,22 +578,22 @@ export function rebuildWorkflowFromDocument(
     const wireKind = wireKindForVisual(node.kind);
     if (!wireKind) throw new Error();
     const existing = prior.get(node.id);
+    if (existing && existing.kind !== wireKind) throw new Error();
+    const graph = graphWireNode(node, existing, document);
+    if (graph) return graph;
     if (existing) {
-      if (existing.kind !== wireKind) throw new Error();
       if (wireKind === "decision") {
         const outputs = branchPorts.get(node.id);
         if (!outputs) throw new Error();
-        const priorMapping = isObject(existing.input_mapping)
-          ? { ...existing.input_mapping }
-          : {};
+        const mapping = priorMapping(existing);
         if (node.decisionRoute) {
-          priorMapping.route = {
+          mapping.route = {
             schema_version: "0.1",
             kind: "approval_outcome",
             source_node_id: node.decisionRoute.source_node_id,
           };
-        } else if (Object.hasOwn(priorMapping, "route")) {
-          delete priorMapping.route;
+        } else if (Object.hasOwn(mapping, "route")) {
+          delete mapping.route;
         }
         const named =
           isObject(existing.named_ports) &&
@@ -477,7 +609,18 @@ export function rebuildWorkflowFromDocument(
             inputs: named.inputs,
             outputs,
           },
-          input_mapping: priorMapping,
+          input_mapping: mapping,
+        };
+      }
+      if (wireKind === "approval" && node.onReject) {
+        return {
+          ...existing,
+          node_id: node.id,
+          kind: wireKind,
+          input_mapping: {
+            ...priorMapping(existing),
+            on_reject: node.onReject,
+          },
         };
       }
       return { ...existing, node_id: node.id, kind: wireKind };
@@ -501,7 +644,16 @@ export function rebuildWorkflowFromDocument(
         named_ports: { inputs: ["in"], outputs },
       };
     }
-    return defaultWireNode(wireKind, node.id, workflow);
+    const created = defaultWireNode(wireKind, node.id, workflow);
+    if (wireKind === "approval" && node.onReject)
+      return {
+        ...created,
+        input_mapping: {
+          ...(created.input_mapping as JsonObject),
+          on_reject: node.onReject,
+        },
+      };
+    return created;
   });
   const ports = new Map(
     nodes.map((node) => {
@@ -532,10 +684,10 @@ export function rebuildWorkflowFromDocument(
     const sourcePorts = ports.get(edge.source)!;
     const targetPorts = ports.get(edge.target)!;
     const sourcePort =
-      sourceNode.kind === "decision"
+      sourceNode.kind === "decision" || sourceNode.kind === "parallel"
         ? (edge.label ?? sourcePorts.outputs[0])
         : sourcePorts.outputs[0];
-    const targetPort = targetPorts.inputs[0];
+    const targetPort = edge.targetPort ?? targetPorts.inputs[0];
     if (
       !isIdentifier(sourcePort) ||
       !isIdentifier(targetPort) ||
@@ -561,14 +713,14 @@ export function rebuildWorkflowFromDocument(
 }
 
 export function commitDocument(
-  past: DesignerDocument[],
-  current: DesignerDocument,
-  next: DesignerDocument,
+  past: ProjectDocument[],
+  current: ProjectDocument,
+  next: ProjectDocument,
   selectedId: string,
 ): {
-  document: DesignerDocument;
-  past: DesignerDocument[];
-  future: DesignerDocument[];
+  document: ProjectDocument;
+  past: ProjectDocument[];
+  future: ProjectDocument[];
   selectedId: string;
 } {
   const selection = next.nodes.some((node) => node.id === selectedId)
@@ -583,10 +735,10 @@ export function commitDocument(
 }
 
 export function layoutDefaultsForInsert(
-  source: DesignerNode,
+  source: ProjectNode,
   kind: InsertableKind,
   id: string,
-): DesignerNode {
+): ProjectNode {
   return {
     id,
     kind,

@@ -9,6 +9,9 @@ export type NodeKind =
   | "end"
   | "timer";
 
+/** Kinds that exist only in connected projects (wire activity, parallel and join). */
+export type VisualKind = NodeKind | "http" | "parallel" | "join";
+
 /** Minimal decision route subset — approval outcome only; not a general expression language. */
 export type DecisionRoute = {
   schema_version: "0.1";
@@ -16,15 +19,70 @@ export type DecisionRoute = {
   source_node_id: string;
 };
 
-export interface DesignerNode {
+export type HttpMethod =
+  | "GET"
+  | "HEAD"
+  | "POST"
+  | "PUT"
+  | "PATCH"
+  | "DELETE"
+  | "OPTIONS";
+
+/** Literal request fields for a graph.v1 HTTP JSON activity in mock mode. */
+export interface HttpNodeConfig {
+  connectionId: string;
+  connectionRevision: string;
+  fixtureDigest: string;
+  method: HttpMethod;
+  path: string;
+  jsonBody: Record<string, unknown> | null;
+}
+
+export type ConditionLiteral = string | number | boolean;
+export type ConditionOperator =
+  | "eq"
+  | "ne"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "in";
+
+export type ConditionOperand =
+  | { kind: "input"; pointer: string }
+  | { kind: "status_code"; nodeId: string }
+  | { kind: "approval_outcome"; nodeId: string };
+
+export interface DecisionRule {
+  port: string;
+  left: ConditionOperand;
+  op: ConditionOperator;
+  right: ConditionLiteral | ConditionLiteral[];
+}
+
+/** graph.v1 decision: ordered rules plus a mandatory default port. */
+export interface DecisionConfig {
+  rules: DecisionRule[];
+  defaultPort: string;
+}
+
+export type ApprovalOnReject = "fail" | "continue";
+
+export interface DesignerNode<K extends string = NodeKind> {
   id: string;
-  kind: NodeKind;
+  kind: K;
   label: string;
   description: string;
   x: number;
   y: number;
   /** Present on decision nodes when an approval-outcome route is authored. */
   decisionRoute?: DecisionRoute;
+  /** Present on http nodes (wire kind activity). */
+  http?: HttpNodeConfig;
+  /** Present on graph.v1 decision nodes; distinct from the legacy decisionRoute. */
+  decisionConfig?: DecisionConfig;
+  /** Present on approval nodes whose wire input_mapping declares on_reject. */
+  onReject?: ApprovalOnReject;
 }
 
 export interface DesignerEdge {
@@ -32,19 +90,25 @@ export interface DesignerEdge {
   source: string;
   target: string;
   label?: string;
+  /** Target port; only recorded for join targets (branch_<n>). */
+  targetPort?: string;
 }
 
-export interface DesignerDocument {
-  nodes: DesignerNode[];
+export interface DesignerDocument<K extends string = NodeKind> {
+  nodes: DesignerNode<K>[];
   edges: DesignerEdge[];
 }
 
-export interface EditorState {
-  document: DesignerDocument;
-  past: DesignerDocument[];
-  future: DesignerDocument[];
+export interface EditorState<K extends string = NodeKind> {
+  document: DesignerDocument<K>;
+  past: DesignerDocument<K>[];
+  future: DesignerDocument<K>[];
   selectedId: string;
 }
+
+export type ProjectNode = DesignerNode<VisualKind>;
+export type ProjectDocument = DesignerDocument<VisualKind>;
+export type ProjectEditorState = EditorState<VisualKind>;
 
 export type EditorAction =
   | { type: "select"; id: string }
@@ -153,7 +217,10 @@ export function initialState(): EditorState {
   };
 }
 
-function selection(document: DesignerDocument, selectedId: string): string {
+function selection<K extends string>(
+  document: DesignerDocument<K>,
+  selectedId: string,
+): string {
   return document.nodes.some((node) => node.id === selectedId)
     ? selectedId
     : (document.nodes.find((node) => node.id === "decision")?.id ??
@@ -161,11 +228,11 @@ function selection(document: DesignerDocument, selectedId: string): string {
         "");
 }
 
-function commit(
-  state: EditorState,
-  document: DesignerDocument,
+function commit<K extends string>(
+  state: EditorState<K>,
+  document: DesignerDocument<K>,
   selectedId = state.selectedId,
-): EditorState {
+): EditorState<K> {
   return {
     document,
     past: [...state.past, state.document].slice(-HISTORY_LIMIT),
@@ -175,10 +242,10 @@ function commit(
 }
 
 /** All edits are immutable and invalid/empty operations preserve state identity. */
-export function editorReducer(
-  state: EditorState,
+export function editorReducer<K extends string = NodeKind>(
+  state: EditorState<K>,
   action: EditorAction,
-): EditorState {
+): EditorState<K> {
   if (typeof action !== "object" || action === null || Array.isArray(action))
     return state;
   if (action.type === "undo") {
@@ -228,9 +295,9 @@ export function editorReducer(
     )
       sequence += 1;
     const id = `${action.kind}-${sequence}`;
-    const node: DesignerNode = {
+    const node: DesignerNode<K> = {
       id,
-      kind: action.kind,
+      kind: action.kind as K,
       label: action.kind === "approval" ? "New approval" : "Wait timer",
       description:
         action.kind === "approval"
@@ -239,15 +306,21 @@ export function editorReducer(
       x: clamp(source.x + 120, 80, 1090),
       y: clamp(source.y + 96, 40, 740),
     };
+    const { targetPort, ...retargeted } = edge;
     return commit(
       state,
       {
         nodes: [...state.document.nodes, node],
         edges: [
           ...state.document.edges.map((item) =>
-            item.id === edge.id ? { ...item, target: id } : item,
+            item.id === edge.id ? { ...retargeted, target: id } : item,
           ),
-          { id: `${id}-next`, source: id, target: edge.target },
+          {
+            id: `${id}-next`,
+            source: id,
+            target: edge.target,
+            ...(targetPort ? { targetPort } : {}),
+          },
         ],
       },
       id,
@@ -261,7 +334,7 @@ export function editorReducer(
       ? state
       : { ...state, selectedId: node.id };
   }
-  let updated: DesignerNode;
+  let updated: DesignerNode<K>;
   switch (action.type) {
     case "edit": {
       if (

@@ -1,24 +1,35 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type {
-  DesignerDocument,
   DesignerEdge,
-  DesignerNode,
-  NodeKind,
+  ProjectDocument,
+  ProjectNode,
+  VisualKind,
 } from "./model";
+import type { NodeProgressState } from "./graph-contract";
 import "./canvas.css";
+
+/** Read-only run overlay for one node; rendered as plain React text. */
+export interface CanvasNodeState {
+  state: NodeProgressState;
+  routePort?: string | null;
+  skipReason?: string | null;
+}
 
 interface CanvasProps {
   title?: string;
   contextLabel?: string;
-  document: DesignerDocument;
+  document: ProjectDocument;
   selectedId: string;
   onSelect: (id: string) => void;
   onMove: (id: string, dx: number, dy: number) => void;
+  nodeStates?: Record<string, CanvasNodeState>;
+  /** Node ids with validation issues, mapped to issue counts. */
+  issueNodes?: Record<string, number>;
 }
 
 const WIDTH = 1170;
 const HEIGHT = 824;
-const ASSETS: Partial<Record<NodeKind, string>> = {
+const ASSETS: Partial<Record<VisualKind, string>> = {
   start: new URL("./assets/start.svg", import.meta.url).href,
   approval: new URL("./assets/approval.svg", import.meta.url).href,
   decision: new URL("./assets/decision.svg", import.meta.url).href,
@@ -27,7 +38,7 @@ const ASSETS: Partial<Record<NodeKind, string>> = {
   subworkflow: new URL("./assets/subworkflow.svg", import.meta.url).href,
 };
 
-function radius(node: DesignerNode) {
+function radius(node: ProjectNode) {
   return node.kind === "decision"
     ? 44
     : node.kind === "start" || node.kind === "end"
@@ -37,10 +48,24 @@ function radius(node: DesignerNode) {
 
 // Labels sit below their nodes. Vertical lines pause through that label band,
 // rather than crossing text; horizontal decision routes remain explicit.
-function connection(source: DesignerNode, target: DesignerNode): string {
+function curved(source: ProjectNode, target: ProjectNode): boolean {
+  return (
+    source.kind === "parallel" ||
+    target.kind === "join" ||
+    (source.kind === "join" && Math.abs(source.x - target.x) > 16)
+  );
+}
+
+function connection(source: ProjectNode, target: ProjectNode): string {
   const from = radius(source);
   const to = radius(target);
   const direction = target.x >= source.x ? 1 : -1;
+  if (curved(source, target)) {
+    const y1 = source.y + from;
+    const y2 = target.y - to;
+    const bend = Math.max(24, (y2 - y1) / 2);
+    return `M ${source.x} ${y1} C ${source.x} ${y1 + bend} ${target.x} ${y2 - bend} ${target.x} ${y2}`;
+  }
   if (source.kind === "decision" && Math.abs(source.y - target.y) < 100) {
     return `M ${source.x + from * direction} ${source.y} L ${target.x - to * direction} ${target.y}`;
   }
@@ -85,6 +110,45 @@ function TimerIcon() {
   );
 }
 
+function HttpIcon() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+      <circle
+        cx="15"
+        cy="15"
+        r="11"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <path
+        d="M4 15h22M15 4c4 3.5 4 18.5 0 22M15 4c-4 3.5-4 18.5 0 22"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
+}
+
+function BarIcon({ fork }: { fork: boolean }) {
+  return (
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+      <path
+        d={
+          fork
+            ? "M15 4v7M15 11L7 21M15 11l8 10M5 26h20"
+            : "M5 4h20M7 9l8 10M23 9L15 19M15 19v7"
+        }
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function WorkflowCanvas({
   title = "PURCHASE REQUISITION",
   contextLabel = "Local sample",
@@ -92,6 +156,8 @@ export default function WorkflowCanvas({
   selectedId,
   onSelect,
   onMove,
+  nodeStates,
+  issueNodes,
 }: CanvasProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -121,6 +187,8 @@ export default function WorkflowCanvas({
     return () => window.removeEventListener("resize", fit);
   }, [fit]);
 
+  const stateOf = (id: string): CanvasNodeState | undefined =>
+    nodeStates && Object.hasOwn(nodeStates, id) ? nodeStates[id] : undefined;
   const edges = document.edges.flatMap((edge: DesignerEdge) => {
     const source = document.nodes.find((node) => node.id === edge.source);
     const target = document.nodes.find((node) => node.id === edge.target);
@@ -176,44 +244,67 @@ export default function WorkflowCanvas({
                   />
                 </marker>
               </defs>
-              {edges.map(({ edge, source, target }) => (
-                <g key={edge.id} data-edge-id={edge.id}>
-                  <path
-                    d={connection(source, target)}
-                    fill="none"
-                    stroke="#a9bfc7"
-                    strokeWidth="2"
-                    markerEnd={`url(#${markerId})`}
-                  />
-                  <title>
-                    {source.label} → {target.label}
-                    {edge.label ? `: ${edge.label}` : ""}
-                  </title>
-                </g>
-              ))}
+              {edges.map(({ edge, source, target }) => {
+                const taken =
+                  source.kind === "decision" &&
+                  edge.label !== undefined &&
+                  stateOf(source.id)?.routePort === edge.label;
+                return (
+                  <g
+                    key={edge.id}
+                    data-edge-id={edge.id}
+                    data-route-taken={taken ? "true" : undefined}
+                  >
+                    <path
+                      d={connection(source, target)}
+                      fill="none"
+                      stroke={taken ? "#087f89" : "#a9bfc7"}
+                      strokeWidth={taken ? 4 : 2}
+                      markerEnd={`url(#${markerId})`}
+                    />
+                    <title>
+                      {source.label} → {target.label}
+                      {edge.label ? `: ${edge.label}` : ""}
+                    </title>
+                  </g>
+                );
+              })}
             </svg>
             {edges
               .filter(({ edge }) => edge.label)
-              .map(({ edge, source, target }) => (
-                <span
-                  key={edge.id}
-                  className={`canvas-branch-label ${edge.label === "Rejected" ? "canvas-branch-rejected" : ""}`}
-                  style={{
-                    left: (source.x + target.x) / 2,
-                    top: Math.min(source.y, target.y) - 38,
-                  }}
-                >
-                  {edge.label}
-                </span>
-              ))}
+              .map(({ edge, source, target }) => {
+                const taken =
+                  source.kind === "decision" &&
+                  stateOf(source.id)?.routePort === edge.label;
+                return (
+                  <span
+                    key={edge.id}
+                    className={`canvas-branch-label ${edge.label === "Rejected" ? "canvas-branch-rejected" : ""} ${taken ? "canvas-branch-taken" : ""}`}
+                    data-route-taken={taken ? "true" : undefined}
+                    style={{
+                      left: (source.x + target.x) / 2,
+                      top: curved(source, target)
+                        ? (source.y + target.y) / 2 - 24
+                        : Math.min(source.y, target.y) - 38,
+                    }}
+                  >
+                    {edge.label}
+                    {taken ? " · taken" : ""}
+                  </span>
+                );
+              })}
             {document.nodes.map((node) => {
               const event = node.kind === "start" || node.kind === "end";
               const size = radius(node) * 2;
+              const run = stateOf(node.id);
+              const issues = issueNodes?.[node.id] ?? 0;
               return (
                 <div className="canvas-node-group" key={node.id}>
                   <button
                     type="button"
-                    className={`canvas-node canvas-node-${node.kind} ${selectedId === node.id ? "canvas-node-selected" : ""}`}
+                    className={`canvas-node canvas-node-${node.kind} ${selectedId === node.id ? "canvas-node-selected" : ""} ${run ? `canvas-run-${run.state}` : ""} ${issues ? "canvas-node-issue" : ""}`}
+                    data-run-state={run?.state}
+                    data-issue-count={issues || undefined}
                     style={{
                       left: node.x,
                       top: node.y,
@@ -268,6 +359,10 @@ export default function WorkflowCanvas({
                       />
                     ) : node.kind === "end" ? (
                       <span className="canvas-end-square" />
+                    ) : node.kind === "http" ? (
+                      <HttpIcon />
+                    ) : node.kind === "parallel" || node.kind === "join" ? (
+                      <BarIcon fork={node.kind === "parallel"} />
                     ) : (
                       <TimerIcon />
                     )}
@@ -284,6 +379,22 @@ export default function WorkflowCanvas({
                     <span title={node.label}>{node.label}</span>
                     {!event && node.description && (
                       <small title={node.description}>{node.description}</small>
+                    )}
+                    {run && (
+                      <em
+                        className={`canvas-run-badge canvas-run-badge-${run.state}`}
+                      >
+                        {run.state.replace("_", " ")}
+                        {run.routePort ? ` · ${run.routePort}` : ""}
+                        {run.skipReason
+                          ? ` · ${run.skipReason.replace(/_/g, " ")}`
+                          : ""}
+                      </em>
+                    )}
+                    {issues > 0 && (
+                      <em className="canvas-issue-badge">
+                        {issues} validation issue{issues === 1 ? "" : "s"}
+                      </em>
                     )}
                   </div>
                 </div>

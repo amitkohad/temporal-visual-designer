@@ -1,5 +1,6 @@
 /** Project content projection: layout-only and MVP executable writeback. */
-import type { DesignerDocument, DesignerNode, NodeKind } from "./model";
+import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import type { ProjectDocument, ProjectNode, VisualKind } from "./model";
 import { isIdentifier, isObject, ProjectApiError } from "./project-api";
 import type { JsonObject, JsonValue, ProjectRevision } from "./project-api";
 import {
@@ -8,8 +9,14 @@ import {
   sameTopology,
   wireKindForVisual,
 } from "./workflow-edit";
+import {
+  isHttpActivityRef,
+  parseDecisionConfig,
+  parseHttpConfig,
+  parseOnReject,
+} from "./workflow-edit-wire";
 
-const kinds: Record<string, NodeKind> = {
+const kinds: Record<string, VisualKind> = {
   start: "start",
   end: "end",
   approval: "approval",
@@ -17,6 +24,9 @@ const kinds: Record<string, NodeKind> = {
   wait: "timer",
   set_data: "update",
   child_workflow: "subworkflow",
+  activity: "http",
+  parallel: "parallel",
+  join: "join",
 };
 function own(object: JsonObject, key: string): JsonValue | undefined {
   return Object.hasOwn(object, key) ? object[key] : undefined;
@@ -126,7 +136,7 @@ function metadata(content: JsonObject): {
 function project(
   revision: ProjectRevision,
   workflowId: string,
-): DesignerDocument {
+): ProjectDocument {
   if (!isIdentifier(workflowId)) throw new Error();
   const workflow = workflows(revision).find(
     (value) => value.workflow_id === workflowId,
@@ -161,7 +171,7 @@ function project(
     throw new Error();
   const ids = new Set<string>();
   const ports = new Map<string, { inputs: string[]; outputs: string[] }>();
-  const nodes: DesignerNode[] = nodeValues.map((value, index) => {
+  const nodes: ProjectNode[] = nodeValues.map((value, index) => {
     if (
       !isObject(value) ||
       !isIdentifier(value.node_id) ||
@@ -183,9 +193,27 @@ function project(
     });
     const nodeLayout = own(nodesLayout, value.node_id);
     if (nodeLayout !== undefined && !layoutNode(nodeLayout)) throw new Error();
+    if (value.kind === "activity" && !isHttpActivityRef(value.activity_ref))
+      throw new Error();
     const route =
       value.kind === "decision" && isObject(value.input_mapping)
         ? parseDecisionRoute(value.input_mapping.route)
+        : undefined;
+    const decisionConfig =
+      value.kind === "decision" && !route
+        ? parseDecisionConfig(value.input_mapping)
+        : null;
+    if (
+      value.kind === "decision" &&
+      !route &&
+      !decisionConfig &&
+      (Object.hasOwn(value.input_mapping, "rules") ||
+        Object.hasOwn(value.input_mapping, "default_port"))
+    )
+      throw new Error();
+    const onReject =
+      value.kind === "approval"
+        ? parseOnReject(value.input_mapping)
         : undefined;
     return {
       id: value.node_id,
@@ -211,6 +239,11 @@ function project(
             : 160 + Math.floor(index / 4) * 160
           : ((nodeLayout as JsonObject).y as number),
       ...(route ? { decisionRoute: route } : {}),
+      ...(value.kind === "activity"
+        ? { http: parseHttpConfig(value.input_mapping) }
+        : {}),
+      ...(decisionConfig ? { decisionConfig } : {}),
+      ...(onReject ? { onReject } : {}),
     };
   });
   const edges = workflow.edges.map((value, index) => {
@@ -227,11 +260,15 @@ function project(
     )
       throw new Error();
     const source = nodes.find((node) => node.id === value.source_node_id)!;
+    const target = nodes.find((node) => node.id === value.target_node_id)!;
     return {
       id: `edge-${index}`,
       source: value.source_node_id,
       target: value.target_node_id,
-      ...(source.kind === "decision" ? { label: value.source_port } : {}),
+      ...(source.kind === "decision" || source.kind === "parallel"
+        ? { label: value.source_port }
+        : {}),
+      ...(target.kind === "join" ? { targetPort: value.target_port } : {}),
     };
   });
   return { nodes, edges };
@@ -249,7 +286,7 @@ export function listWorkflows(revision: ProjectRevision): { id: string }[] {
 export function projectDocument(
   revision: ProjectRevision,
   workflowId: string,
-): DesignerDocument {
+): ProjectDocument {
   try {
     return project(revision, workflowId);
   } catch {
@@ -259,7 +296,7 @@ export function projectDocument(
 function writeLayoutNodes(
   content: JsonObject,
   workflowId: string,
-  document: DesignerDocument,
+  document: ProjectDocument,
   removeMissing: boolean,
 ): JsonObject {
   const stored = metadata(content);
@@ -301,7 +338,7 @@ function writeLayoutNodes(
 export function withDesignerLayout(
   revision: ProjectRevision,
   workflowId: string,
-  document: DesignerDocument,
+  document: ProjectDocument,
 ): JsonObject {
   try {
     const expected = project(revision, workflowId);
@@ -336,11 +373,39 @@ export function withDesignerLayout(
   }
 }
 
+/** The project must declare the built-in HTTP activity once any workflow uses it. */
+function withHttpActivityRef(content: JsonObject): JsonObject {
+  const used = (content.workflows as JsonObject[]).some(
+    (workflow) =>
+      Array.isArray(workflow.nodes) &&
+      workflow.nodes.some(
+        (node) =>
+          isObject(node) &&
+          isObject(node.activity_ref) &&
+          node.activity_ref.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id,
+      ),
+  );
+  if (!used) return content;
+  const refs = Array.isArray(content.activity_refs)
+    ? content.activity_refs
+    : [];
+  const declared = refs.some(
+    (ref) =>
+      isObject(ref) &&
+      ref.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id &&
+      ref.version === HTTP_JSON_ACTIVITY_REF.version &&
+      ref.artifact_digest === HTTP_JSON_ACTIVITY_REF.artifact_digest,
+  );
+  return declared
+    ? content
+    : { ...content, activity_refs: [...refs, { ...HTTP_JSON_ACTIVITY_REF }] };
+}
+
 /** Rewrite one workflow's executable graph and preserve layout for other workflows. */
 export function withExecutableWorkflow(
   revision: ProjectRevision,
   workflowId: string,
-  document: DesignerDocument,
+  document: ProjectDocument,
 ): JsonObject {
   try {
     if (!isIdentifier(workflowId) || !isObject(document)) throw new Error();
@@ -355,10 +420,10 @@ export function withExecutableWorkflow(
     const nextWorkflows = listed.map((value, current) =>
       current === index ? rebuilt : value,
     );
-    const withWorkflows: JsonObject = {
+    const withWorkflows: JsonObject = withHttpActivityRef({
       ...content,
       workflows: nextWorkflows,
-    };
+    });
     const withLayout = writeLayoutNodes(
       withWorkflows,
       workflowId,
@@ -376,8 +441,8 @@ export function withExecutableWorkflow(
 export function projectContentForSave(
   revision: ProjectRevision,
   workflowId: string,
-  document: DesignerDocument,
-  baseline: DesignerDocument,
+  document: ProjectDocument,
+  baseline: ProjectDocument,
 ): { content: JsonObject; executable: boolean } {
   if (sameTopology(baseline, document)) {
     return {

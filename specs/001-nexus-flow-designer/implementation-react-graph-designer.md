@@ -1,0 +1,72 @@
+# React graph.v1 Designer (MVP thin slice: F03-T004d/e, F03-T007e, F03-T008e)
+
+Status: implemented and verified against **fake HTTP only** (Vitest + jsdom component tests and
+Playwright Chromium with `page.route`). Nothing here is evidence of a real backend, real Temporal
+execution, Entra sign-in or production providers. Contract source: ADR 0073 and the frozen
+`web/src/graph-contract.ts`; golden fixtures: `nexusflow/tests/fixtures/mvp_slice/`.
+
+## What was built
+
+| Task | Slice | Code |
+| --- | --- | --- |
+| F03-T004d | HTTP activity node: insert, `ConnectionPicker` + Dev mock-fixture list, fixture digest, method, path, JSON body; no secrets or live mode accepted | `web/src/ProjectsGraphEditors.tsx` (`HttpStepEditor`), `web/src/workflow-edit-wire.ts`, `web/src/workflow-edit-graph.ts` |
+| F03-T004e | Rule decision editor (1-8 rules, mandatory default branch, retarget), parallel fork/join insertion with 2-8 branches, approval `on_reject`, branch layout | `ProjectsGraphEditors.tsx`, `workflow-edit-graph.ts`, `workflow-edit.ts`, `project-projection.ts`, `Canvas.tsx` |
+| F03-T007e | Component and mocked-HTTP Chromium acceptance | `web/src/workflow-edit-graph.test.ts`, `web/tests/ProjectsGraph.test.tsx`, `web/e2e/graph-designer.spec.ts` |
+| F03-T008e | Runtime resolution (`graph.v1` vs `proof.v1`), activation with the resolved runtime, run deep-link, per-node progress overlay from `GET .../executions/{id}/progress` | `web/src/release-api.ts`, `web/src/ReleaseControls.tsx`, `web/src/Projects.tsx`, `web/src/Canvas.tsx` |
+
+Design notes:
+
+- `graph.v1` wire kinds map to visual kinds `http`, `decision`, `parallel`, `join`, `approval`.
+  Edge `label` is the wire `source_port` for decision/parallel sources; `targetPort` is used only for
+  join targets. `rebuildWorkflowFromDocument` preserves unknown `input_mapping` keys, so content the
+  backend should reject (for example an extra `headers` key) is still flagged by validation rather
+  than silently dropped.
+- Executable saves also declare the built-in `nexus.http.json` in `content.activity_refs` when a
+  workflow uses it, matching the golden project.
+- Content the Designer cannot represent (custom activity refs, `loop`, non-empty `error_routes`)
+  fails closed with `invalid_response`; authoring mistakes the backend owns (bad pointer, scalar `in`,
+  missing default branch, unpaired join, live mode) still open so validation can point at them.
+- `ReleaseControls` derives the runtime from the project head before publishing and blocks with a
+  conflict if the head moved. It sends the runtime on activation and polls progress for `graph.v1`
+  runs, handing the latest snapshot to the Designer through `publishRunProgress` /
+  `subscribeRunProgress`. This needs no `App.tsx` change.
+- Validation issues with `/workflows/i/nodes/j/...` paths get a "Show <step>" jump and an issue badge
+  on the canvas node. Selecting a node no longer clears the issue list.
+- All labels, descriptions, ports, pointers and literals are rendered as React text; node state
+  badges and the run overlay are text as well.
+
+## Verification (fake HTTP)
+
+Run from `web/`:
+
+- `npx tsc --noEmit` and `npm run build`
+- `npx vitest run`: 30 files, 287 tests (new: `workflow-edit-graph.test.ts`,
+  `tests/ProjectsGraph.test.tsx`, additions to `release-api.test.ts` and
+  `tests/ReleaseControls.test.tsx`)
+- `npx playwright test e2e/graph-designer.spec.ts e2e/release-controls.spec.ts`
+
+Evidence mapping:
+
+- F03-A01 subset: golden `mvp-slice` workflow round-trips unchanged through projection and rebuild
+  (`workflow-edit-graph.test.ts`); insert HTTP / decision / fork-join, save, reload keeps node ids
+  (`tests/ProjectsGraph.test.tsx`, `e2e/graph-designer.spec.ts`).
+- F03-A05 subset: hostile labels, descriptions and rule pointers render inertly
+  (`tests/ProjectsGraph.test.tsx` "malicious content renders inert", `e2e/graph-designer.spec.ts`).
+- F03-A06 subset: 409 and 503 saves keep edits and retry with the identical body
+  (`tests/ProjectsGraph.test.tsx` "conflict and retry keep graph edits").
+- F02-A02/A03 on the browser path, fake client only: lost publish response retried with the same
+  key yields one release; conflict and retry behavior of the pre-existing publish/activate flow is retained
+  (`tests/ReleaseControls.test.tsx`, `src/release-api.test.ts`).
+- Validate, publish, activate with `graph.v1`, start, progress overlay and Tasks deep link through
+  fake routes: `e2e/graph-designer.spec.ts`. Walkthrough video of that test:
+  `graph-designer-author-publish-run-overlay.webm` (PR attachment).
+
+## Not verified / remaining
+
+- Real backend: located graph validation errors (F03-T002c), activation capability preflight and the
+  progress route (RT-T03q/r) are consumed from the frozen contract and golden `api_responses.json`
+  only. Unpaired join and missing default branch are blocked client-side and flagged by the located
+  issues the fake returns, not by the real validator.
+- Real-Temporal browser end-to-end stays under NF-T016d.
+- ADR 0073 says the browser sends `graph.v1` for decision/parallel/join. This implementation also
+  sends `graph.v1` for any workflow with an HTTP activity node, because `proof.v1` cannot execute it.

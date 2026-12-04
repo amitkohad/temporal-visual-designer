@@ -1,0 +1,606 @@
+/** graph.v1 property editors for the connected Designer: HTTP step, decision rules, fork/join. */
+import { useState } from "react";
+import ConnectionPicker from "./ConnectionPicker";
+import type { ConnectionPickOption } from "./connection-api";
+import type {
+  ConditionOperand,
+  ConditionOperator,
+  HttpMethod,
+  ProjectDocument,
+  ProjectNode,
+} from "./model";
+import {
+  addDecisionRule,
+  addParallelBranch,
+  parallelRegions,
+  parallelScope,
+  removeDecisionRule,
+  removeParallelBranch,
+  retargetDecisionBranch,
+  setApprovalOnReject,
+  setDecisionDefaultPort,
+  setHttpConfig,
+  updateDecisionRule,
+  type GraphEditResult,
+  type RulePatch,
+} from "./workflow-edit-graph";
+import {
+  CONDITION_OPERATORS,
+  formatRight,
+  HTTP_METHODS,
+  MAX_BRANCHES,
+  MAX_RULES,
+  MIN_BRANCHES,
+  parseRightText,
+} from "./workflow-edit-wire";
+
+export type GraphRun = (
+  operation: (document: ProjectDocument) => GraphEditResult,
+  notice: string,
+) => void;
+
+const OPERATOR_LABELS: Record<ConditionOperator, string> = {
+  eq: "equals",
+  ne: "does not equal",
+  gt: "greater than",
+  gte: "at least",
+  lt: "less than",
+  lte: "at most",
+  in: "is one of",
+};
+
+export function HttpStepEditor({
+  node,
+  options,
+  disabled,
+  run,
+}: {
+  node: ProjectNode;
+  options: ConnectionPickOption[];
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const http = node.http!;
+  const [connectionId, setConnectionId] = useState(http.connectionId);
+  const [revision, setRevision] = useState(http.connectionRevision);
+  const [digest, setDigest] = useState(http.fixtureDigest);
+  const [method, setMethod] = useState<HttpMethod>(http.method);
+  const [path, setPath] = useState(http.path);
+  const [body, setBody] = useState(
+    http.jsonBody === null ? "" : JSON.stringify(http.jsonBody, null, 2),
+  );
+  const [problem, setProblem] = useState("");
+  const bodyBlocked = method === "GET" || method === "HEAD";
+
+  function pick(id: string, nextRevision: string) {
+    setConnectionId(id);
+    setRevision(nextRevision);
+    const match = options.find(
+      (item) =>
+        item.connection_id === id &&
+        item.connection_revision === nextRevision &&
+        item.fixture_digest,
+    );
+    if (match?.fixture_digest) setDigest(match.fixture_digest);
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    let jsonBody: Record<string, unknown> | null = null;
+    if (!bodyBlocked && body.trim() !== "") {
+      try {
+        const parsed: unknown = JSON.parse(body);
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
+          setProblem("JSON body must be an object.");
+          return;
+        }
+        jsonBody = parsed as Record<string, unknown>;
+      } catch {
+        setProblem("JSON body is not valid JSON.");
+        return;
+      }
+    }
+    if (bodyBlocked && body.trim() !== "") {
+      setProblem(`${method} requests cannot include a JSON body.`);
+      return;
+    }
+    setProblem("");
+    run(
+      (document) =>
+        setHttpConfig(document, node.id, {
+          connectionId: connectionId.trim(),
+          connectionRevision: revision.trim(),
+          fixtureDigest: digest.trim(),
+          method,
+          path,
+          jsonBody,
+        }),
+      "HTTP step updated locally. Save project to update the executable workflow.",
+    );
+  }
+
+  return (
+    <form
+      className="graph-editor http-authoring"
+      aria-label="HTTP step settings"
+      onSubmit={submit}
+    >
+      <h4>HTTP request (mock fixture)</h4>
+      <p className="decision-limit">
+        Runs the built-in HTTP JSON activity against a Dev mock fixture. Live
+        destinations and secrets are not configured here.
+      </p>
+      <fieldset disabled={disabled}>
+        <ConnectionPicker
+          connectionId={connectionId}
+          connectionRevision={revision}
+          options={options}
+          onChange={pick}
+          idPrefix={`http-${node.id}`}
+          label="Connection and mock fixture"
+        />
+        <label htmlFor={`http-${node.id}-digest`}>Fixture digest</label>
+        <input
+          id={`http-${node.id}-digest`}
+          value={digest}
+          onChange={(event) => setDigest(event.target.value)}
+          placeholder="sha256:…"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={71}
+        />
+        <label htmlFor={`http-${node.id}-method`}>Method</label>
+        <select
+          id={`http-${node.id}-method`}
+          value={method}
+          onChange={(event) => setMethod(event.target.value as HttpMethod)}
+        >
+          {HTTP_METHODS.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+        <label htmlFor={`http-${node.id}-path`}>Path</label>
+        <input
+          id={`http-${node.id}-path`}
+          value={path}
+          onChange={(event) => setPath(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={4096}
+        />
+        <label htmlFor={`http-${node.id}-body`}>JSON body (object)</label>
+        <textarea
+          id={`http-${node.id}-body`}
+          value={body}
+          disabled={bodyBlocked}
+          onChange={(event) => setBody(event.target.value)}
+          spellCheck={false}
+          rows={4}
+        />
+        {problem && (
+          <p className="project-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit">Apply HTTP settings</button>
+      </fieldset>
+    </form>
+  );
+}
+
+function operandNodes(document: ProjectDocument, kind: "http" | "approval") {
+  return document.nodes.filter((node) => node.kind === kind);
+}
+
+export function DecisionRulesEditor({
+  document,
+  node,
+  disabled,
+  run,
+}: {
+  document: ProjectDocument;
+  node: ProjectNode;
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const config = node.decisionConfig!;
+  const [nonce, setNonce] = useState(0);
+  const httpNodes = operandNodes(document, "http");
+  const approvals = operandNodes(document, "approval");
+  const scope = parallelScope(document);
+  const targets = document.nodes.filter(
+    (item) =>
+      item.id !== node.id &&
+      item.kind !== "start" &&
+      item.kind !== "join" &&
+      !scope.has(item.id),
+  );
+  const edgeFor = (port: string) =>
+    document.edges.find(
+      (edge) => edge.source === node.id && edge.label === port,
+    );
+
+  function patch(index: number, change: RulePatch, notice = "Rule updated.") {
+    setNonce((value) => value + 1);
+    run(
+      (current) => updateDecisionRule(current, node.id, index, change),
+      notice,
+    );
+  }
+
+  function changeOperand(index: number, kind: ConditionOperand["kind"]) {
+    const rule = config.rules[index];
+    if (!rule || rule.left.kind === kind) return;
+    if (kind === "input")
+      return patch(index, { left: { kind, pointer: "/value" } });
+    if (kind === "status_code")
+      return patch(index, {
+        left: { kind, nodeId: httpNodes[0]?.id ?? "" },
+        right: 200,
+        op: rule.op === "in" ? "eq" : rule.op,
+      });
+    patch(index, {
+      left: { kind, nodeId: approvals[0]?.id ?? "" },
+      right: "approved",
+      op: "eq",
+    });
+  }
+
+  return (
+    <section
+      className="graph-editor decision-rules"
+      aria-label="Decision rules"
+      key={nonce}
+    >
+      <h4>Decision rules</h4>
+      <p className="decision-limit">
+        Rules run in order; the first match wins. A default branch is required
+        and is taken when no rule matches.
+      </p>
+      <fieldset disabled={disabled}>
+        {config.rules.map((rule, index) => {
+          const idBase = `${node.id}-rule-${index}`;
+          const edge = edgeFor(rule.port);
+          return (
+            <fieldset
+              className="decision-rule"
+              key={`${index}:${rule.port}`}
+              aria-label={`Rule ${index + 1}`}
+            >
+              <legend>Rule {index + 1}</legend>
+              <label htmlFor={`${idBase}-port`}>Branch name</label>
+              <input
+                id={`${idBase}-port`}
+                defaultValue={rule.port}
+                maxLength={128}
+                onBlur={(event) => {
+                  const next = event.target.value.trim();
+                  if (next !== rule.port) patch(index, { port: next });
+                }}
+              />
+              <label htmlFor={`${idBase}-operand`}>When</label>
+              <select
+                id={`${idBase}-operand`}
+                value={rule.left.kind}
+                onChange={(event) =>
+                  changeOperand(
+                    index,
+                    event.target.value as ConditionOperand["kind"],
+                  )
+                }
+              >
+                <option value="input">Input value</option>
+                <option value="status_code" disabled={!httpNodes.length}>
+                  HTTP status code
+                </option>
+                <option value="approval_outcome" disabled={!approvals.length}>
+                  Approval outcome
+                </option>
+              </select>
+              {rule.left.kind === "input" ? (
+                <>
+                  <label htmlFor={`${idBase}-pointer`}>
+                    Input JSON Pointer
+                  </label>
+                  <input
+                    id={`${idBase}-pointer`}
+                    defaultValue={rule.left.pointer}
+                    spellCheck={false}
+                    onBlur={(event) => {
+                      const next = event.target.value.trim();
+                      if (
+                        rule.left.kind === "input" &&
+                        next !== rule.left.pointer
+                      )
+                        patch(index, {
+                          left: { kind: "input", pointer: next },
+                        });
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  <label htmlFor={`${idBase}-step`}>
+                    {rule.left.kind === "status_code"
+                      ? "HTTP step"
+                      : "Approval step"}
+                  </label>
+                  <select
+                    id={`${idBase}-step`}
+                    value={rule.left.nodeId}
+                    onChange={(event) =>
+                      patch(index, {
+                        left: {
+                          kind: rule.left.kind as "status_code",
+                          nodeId: event.target.value,
+                        },
+                      })
+                    }
+                  >
+                    {rule.left.nodeId === "" && (
+                      <option value="">Choose…</option>
+                    )}
+                    {(rule.left.kind === "status_code"
+                      ? httpNodes
+                      : approvals
+                    ).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label} ({item.id})
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <label htmlFor={`${idBase}-op`}>Operator</label>
+              <select
+                id={`${idBase}-op`}
+                value={rule.op}
+                onChange={(event) =>
+                  patch(index, { op: event.target.value as ConditionOperator })
+                }
+              >
+                {CONDITION_OPERATORS.map((op) => (
+                  <option key={op} value={op}>
+                    {OPERATOR_LABELS[op]}
+                  </option>
+                ))}
+              </select>
+              {rule.left.kind === "approval_outcome" && rule.op !== "in" ? (
+                <>
+                  <label htmlFor={`${idBase}-right`}>Outcome</label>
+                  <select
+                    id={`${idBase}-right`}
+                    value={String(rule.right)}
+                    onChange={(event) =>
+                      patch(index, { right: event.target.value })
+                    }
+                  >
+                    <option value="approved">approved</option>
+                    <option value="rejected">rejected</option>
+                  </select>
+                </>
+              ) : (
+                <>
+                  <label htmlFor={`${idBase}-right`}>
+                    {rule.op === "in" ? "Values (comma separated)" : "Value"}
+                  </label>
+                  <input
+                    id={`${idBase}-right`}
+                    defaultValue={formatRight(rule.right)}
+                    maxLength={1024}
+                    onBlur={(event) => {
+                      const next = parseRightText(rule.op, event.target.value);
+                      if (formatRight(next) !== formatRight(rule.right))
+                        patch(index, { right: next });
+                    }}
+                  />
+                </>
+              )}
+              <label htmlFor={`${idBase}-target`}>Go to</label>
+              <select
+                id={`${idBase}-target`}
+                value={edge?.target ?? ""}
+                onChange={(event) => {
+                  setNonce((value) => value + 1);
+                  run(
+                    (current) =>
+                      retargetDecisionBranch(
+                        current,
+                        node.id,
+                        rule.port,
+                        event.target.value,
+                      ),
+                    "Branch target updated.",
+                  );
+                }}
+              >
+                {targets.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label} ({item.id})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={config.rules.length <= 1}
+                onClick={() =>
+                  run(
+                    (current) => removeDecisionRule(current, node.id, index),
+                    `Rule ${rule.port} removed.`,
+                  )
+                }
+              >
+                Remove rule {index + 1}
+              </button>
+            </fieldset>
+          );
+        })}
+        <button
+          type="button"
+          disabled={config.rules.length >= MAX_RULES}
+          onClick={() =>
+            run((current) => addDecisionRule(current, node.id), "Rule added.")
+          }
+        >
+          Add rule
+        </button>
+        <fieldset className="decision-rule decision-default">
+          <legend>Default branch (required)</legend>
+          <label htmlFor={`${node.id}-default-port`}>Default branch name</label>
+          <input
+            id={`${node.id}-default-port`}
+            defaultValue={config.defaultPort}
+            maxLength={128}
+            required
+            onBlur={(event) => {
+              const next = event.target.value.trim();
+              if (next !== config.defaultPort) {
+                setNonce((value) => value + 1);
+                run(
+                  (current) => setDecisionDefaultPort(current, node.id, next),
+                  "Default branch renamed.",
+                );
+              }
+            }}
+          />
+          <label htmlFor={`${node.id}-default-target`}>Go to</label>
+          <select
+            id={`${node.id}-default-target`}
+            value={edgeFor(config.defaultPort)?.target ?? ""}
+            onChange={(event) => {
+              setNonce((value) => value + 1);
+              run(
+                (current) =>
+                  retargetDecisionBranch(
+                    current,
+                    node.id,
+                    config.defaultPort,
+                    event.target.value,
+                  ),
+                "Default branch target updated.",
+              );
+            }}
+          >
+            {targets.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label} ({item.id})
+              </option>
+            ))}
+          </select>
+        </fieldset>
+      </fieldset>
+    </section>
+  );
+}
+
+export function ParallelEditor({
+  document,
+  node,
+  disabled,
+  run,
+}: {
+  document: ProjectDocument;
+  node: ProjectNode;
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const region = parallelRegions(document).find(
+    (item) => item.forkId === node.id,
+  );
+  if (!region) return null;
+  return (
+    <section
+      className="graph-editor parallel-authoring"
+      aria-label="Parallel branches"
+    >
+      <h4>Parallel branches</h4>
+      <p className="decision-limit">
+        Every branch runs, and the join waits for all of them. Branches hold
+        linear approval or HTTP steps; fork/join blocks cannot be nested.
+        {region.joinId ? "" : " This fork has no matching join yet."}
+      </p>
+      <ul className="decision-branches">
+        {region.branches.map((branch) => (
+          <li key={branch.port}>
+            <span>
+              {branch.port}:{" "}
+              {branch.nodeIds
+                .map(
+                  (id) => document.nodes.find((item) => item.id === id)?.label,
+                )
+                .join(" → ") || "empty"}
+            </span>
+            <button
+              type="button"
+              disabled={disabled || region.branches.length <= MIN_BRANCHES}
+              onClick={() =>
+                run(
+                  (current) =>
+                    removeParallelBranch(current, node.id, branch.port),
+                  `Branch ${branch.port} removed.`,
+                )
+              }
+            >
+              Remove {branch.port}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        disabled={
+          disabled || !region.joinId || region.branches.length >= MAX_BRANCHES
+        }
+        onClick={() =>
+          run((current) => addParallelBranch(current, node.id), "Branch added.")
+        }
+      >
+        Add branch
+      </button>
+    </section>
+  );
+}
+
+export function ApprovalOnRejectEditor({
+  node,
+  disabled,
+  run,
+}: {
+  node: ProjectNode;
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  return (
+    <section
+      className="graph-editor approval-authoring"
+      aria-label="Approval rejection"
+    >
+      <label htmlFor={`${node.id}-on-reject`}>When rejected</label>
+      <select
+        id={`${node.id}-on-reject`}
+        disabled={disabled}
+        value={node.onReject ?? ""}
+        onChange={(event) => {
+          const value = event.target.value;
+          if (value === "fail" || value === "continue")
+            run(
+              (current) => setApprovalOnReject(current, node.id, value),
+              "Rejection handling updated.",
+            );
+        }}
+      >
+        {node.onReject === undefined && (
+          <option value="">Not set (proof.v1 default)</option>
+        )}
+        <option value="fail">Fail the run</option>
+        <option value="continue">Continue (outcome becomes rejected)</option>
+      </select>
+    </section>
+  );
+}
