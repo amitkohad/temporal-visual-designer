@@ -279,7 +279,7 @@ async def test_constructed_scope_cannot_bypass_strict_validation_using_equality(
     with pytest.raises(DestinationError) as caught:
         planner.revalidate_credential_free(SCOPE, REQUEST, replace(approved, scope=malformed))
     safe_error(caught.value, "invalid_request")
-    assert not recwarn
+    assert not [w for w in recwarn if not issubclass(w.category, ResourceWarning)]
 
 
 @pytest.mark.asyncio

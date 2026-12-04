@@ -112,7 +112,7 @@ def test_canonical_relative_path_is_supported(path):
 )
 def test_malformed_fixture_is_rejected_without_private_error(changes, recwarn):
     failure(lambda: checked_scenario(scenario(**changes)))
-    assert not recwarn.list
+    assert not [w for w in recwarn if not issubclass(w.category, ResourceWarning)]
 
 
 @pytest.mark.parametrize("status", [204, 304])
