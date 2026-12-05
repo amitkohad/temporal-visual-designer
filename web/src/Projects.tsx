@@ -26,6 +26,8 @@ import {
   type GraphRun,
 } from "./ProjectsGraphEditors";
 import { RetryPolicyEditor } from "./RetryPolicyEditor";
+import VariablesEditor from "./VariablesEditor";
+import { insertSetDataStep } from "./variables-edit";
 import {
   insertGraphDecision,
   insertHttpStep,
@@ -724,6 +726,22 @@ export default function Projects({
             : "Wait step inserted locally with a 60-second proof.v1 timer. Save project to update the executable workflow.",
     );
   }
+  function insertVariables(fromPalette = false) {
+    if (!selected) return;
+    if (graphRuntime) {
+      setError(
+        "Variables (set_data) is proof-authoring only (ADR 0073 rejects set_data in graph.v1). Remove Decision, parallel, and join before inserting a variable assign.",
+      );
+      return;
+    }
+    runGraph(
+      (doc) => insertSetDataStep(doc, selected.id),
+      fromPalette
+        ? "Variables assign inserted from the Activity palette. Declare the schema-typed name and assign from a literal or prior input/step."
+        : "Variables assign inserted locally. Save project to update the executable workflow.",
+    );
+    if (fromPalette) setPaletteOpen(false);
+  }
   function insertFromPalette(kind: DesignerPaletteKind) {
     if (kind === "http") {
       insertGraph("http", true);
@@ -731,6 +749,7 @@ export default function Projects({
     } else if (kind === "decision") insertGraph("decision", true);
     else if (kind === "wait") insertStep("timer", true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
+    else if (kind === "variables") insertVariables(true);
     else if (kind === "retry") {
       if (!selected || selected.kind !== "http") {
         setError(
@@ -1417,6 +1436,18 @@ export default function Projects({
                     </button>
                     <button
                       type="button"
+                      aria-label="Browse variables"
+                      title="Variables"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("variable");
+                      }}
+                    >
+                      <span aria-hidden="true">𝑥</span>
+                    </button>
+                    <button
+                      type="button"
                       aria-label="Browse retry policies"
                       title="Retry policy"
                       disabled={busy}
@@ -1544,6 +1575,16 @@ export default function Projects({
                           (item) => item.id,
                         )}
                         currentWorkflowId={workflowId}
+                        disabled={busy}
+                        graphRuntime={graphRuntime}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "update" && (
+                      <VariablesEditor
+                        key={`${selected.id}:${JSON.stringify(selected.variable ?? null)}`}
+                        document={editor.document}
+                        node={selected}
                         disabled={busy}
                         graphRuntime={graphRuntime}
                         run={runGraph}

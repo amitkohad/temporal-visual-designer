@@ -714,6 +714,86 @@ it("inserts and configures HTTP from the Activity palette (mock-first)", async (
   );
 });
 
+it("inserts and configures Variables from the Activity palette (proof authoring)", async () => {
+  const store: Store = {
+    projectId: "flow",
+    revision: 1,
+    content: linearContent(),
+  };
+  const { puts } = server(store);
+  render(<Projects onClose={vi.fn()} />);
+  const user = await open(store, "start");
+
+  await user.click(screen.getByRole("button", { name: "Activities" }));
+  const catalog = await screen.findByRole("region", {
+    name: "Activity catalog",
+  });
+  expect(
+    within(catalog).getByRole("button", { name: "Add Variables" }),
+  ).toBeEnabled();
+  await user.type(
+    within(catalog).getByRole("searchbox", { name: "Search activities" }),
+    "assign",
+  );
+  await user.click(
+    within(catalog).getByRole("button", { name: "Add Variables" }),
+  );
+  expect(screen.queryByRole("region", { name: "Activity catalog" })).toBeNull();
+  const editor = await screen.findByRole("region", {
+    name: "Workflow variable",
+  });
+  const name = within(editor).getByLabelText("Variable name");
+  await user.clear(name);
+  await user.type(name, "request_status");
+  await user.selectOptions(
+    within(editor).getByLabelText("Schema type"),
+    "string",
+  );
+  const literal = within(editor).getByLabelText("Literal value");
+  await user.clear(literal);
+  await user.type(literal, "Rejected");
+  await user.click(
+    within(editor).getByRole("button", { name: "Apply variable" }),
+  );
+  expect(
+    await screen.findByText(/Variable “request_status” \(string\) assigned/i),
+  ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Save project" }));
+  await waitFor(() => expect(puts).toHaveLength(1));
+  const setData = (
+    (puts[0].content.workflows as JsonObject[])[0].nodes as JsonObject[]
+  ).find((node) => node.kind === "set_data")!;
+  expect(setData.input_mapping).toEqual({
+    schema_version: "0.1",
+    name: "request_status",
+    value_type: "string",
+    source: { kind: "literal", value: "Rejected" },
+  });
+});
+
+it("blocks Variables on the Activity palette once graph.v1 control nodes exist", async () => {
+  const store: Store = {
+    projectId: "flow",
+    revision: 1,
+    content: linearContent(),
+  };
+  server(store);
+  render(<Projects onClose={vi.fn()} />);
+  const user = await open(store, "start");
+  await user.click(screen.getByRole("button", { name: "Insert Decision" }));
+  await screen.findByRole("region", { name: "Decision rules" });
+  await select(user, "start");
+  await user.click(screen.getByRole("button", { name: "Activities" }));
+  const catalog = await screen.findByRole("region", {
+    name: "Activity catalog",
+  });
+  expect(
+    within(catalog).getByRole("button", { name: "Add Variables" }),
+  ).toBeDisabled();
+  expect(within(catalog).getByText(/set_data.*graph\.v1/i)).toBeInTheDocument();
+});
+
 describe("keyboard insertion", () => {
   it("inserts HTTP, decision and parallel steps with Enter and Space only", async () => {
     const store: Store = {

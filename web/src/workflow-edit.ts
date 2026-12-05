@@ -17,6 +17,7 @@ import {
   httpMappingFields,
 } from "./workflow-edit-wire";
 import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
+import { defaultVariableAssign, variableMappingFields } from "./variables-edit";
 
 const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
@@ -42,7 +43,8 @@ export type AllocatableKind =
   | "decision"
   | "http"
   | "parallel"
-  | "join";
+  | "join"
+  | "update";
 
 export function parseDecisionRoute(value: unknown): DecisionRoute | undefined {
   if (
@@ -71,6 +73,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.wait ?? null,
       node.childWorkflow ?? null,
       node.policy ?? null,
+      node.variable ?? null,
     ]),
     edges: document.edges,
   });
@@ -424,7 +427,7 @@ export function setDecisionRoute(
 
 /** Default wire payload for an inserted MVP step. Preserves template assignment shape when available. */
 export function defaultWireNode(
-  kind: "approval" | "wait" | "decision",
+  kind: "approval" | "wait" | "decision" | "set_data",
   nodeId: string,
   workflow?: JsonObject,
   route?: DecisionRoute,
@@ -436,6 +439,14 @@ export function defaultWireNode(
       kind: "wait",
       named_ports: { inputs: ["in"], outputs: ["out"] },
       input_mapping: { seconds: 60 },
+    };
+  }
+  if (kind === "set_data") {
+    return {
+      node_id: nodeId,
+      kind: "set_data",
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: variableMappingFields(defaultVariableAssign()),
     };
   }
   if (kind === "decision") {
@@ -695,13 +706,23 @@ export function rebuildWorkflowFromDocument(
       if (wireKind === "child_workflow") {
         return childWorkflowWireNode(node, existing);
       }
+      if (wireKind === "set_data") {
+        const variable = node.variable ?? defaultVariableAssign();
+        return {
+          ...existing,
+          node_id: node.id,
+          kind: wireKind,
+          input_mapping: variableMappingFields(variable),
+        };
+      }
       return { ...existing, node_id: node.id, kind: wireKind };
     }
     if (
       wireKind !== "approval" &&
       wireKind !== "wait" &&
       wireKind !== "decision" &&
-      wireKind !== "child_workflow"
+      wireKind !== "child_workflow" &&
+      wireKind !== "set_data"
     )
       throw new Error();
     if (wireKind === "decision") {
@@ -729,6 +750,13 @@ export function rebuildWorkflowFromDocument(
           ...(created.input_mapping as JsonObject),
           seconds,
         },
+      };
+    }
+    if (wireKind === "set_data") {
+      const variable = node.variable ?? defaultVariableAssign();
+      return {
+        ...created,
+        input_mapping: variableMappingFields(variable),
       };
     }
     if (wireKind === "approval" && node.onReject)
