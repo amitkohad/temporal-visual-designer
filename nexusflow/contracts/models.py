@@ -1,15 +1,38 @@
 """Foundation v0.1 contracts; validation does not establish authentication."""
 
+import math
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from jsonschema import Draft202012Validator, SchemaError
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    PlainSerializer,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 Identifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")]
 Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
 Version = Literal["0.1"]
 DataSchema = dict[str, JsonValue]
+
+
+def _wire_number(value: float) -> int | float:
+    """Emit whole floats as ints so project JSON stays JS-canonical (no `1.0` tokens)."""
+    if math.isfinite(value) and value == int(value) and abs(value) < 2**53:
+        return int(value)
+    return value
+
+
+# Strict float fields that serialize whole values as JSON integers.
+WireFloat = Annotated[
+    float, PlainSerializer(_wire_number, return_type=int | float, when_used="json")
+]
 
 
 class Contract(BaseModel):
@@ -63,13 +86,16 @@ class ExecutionPolicy(Contract):
     `timeout_seconds` maps to start-to-close; the remaining fields map to
     `temporalio.common.RetryPolicy`. Defaults match Temporal SDK defaults for
     interval/backoff; `maximum_attempts` stays bounded for designer safety.
+
+    JSON dumps stay compact: additive retry fields are omitted when default, and
+    whole-number floats serialize as ints (project clients reject `1.0` tokens).
     """
 
     timeout_seconds: Annotated[int, Field(gt=0, le=86400)]
     maximum_attempts: Annotated[int, Field(ge=1, le=100)]
-    initial_interval_seconds: Annotated[float, Field(gt=0, le=3600)] = 1.0
-    backoff_coefficient: Annotated[float, Field(ge=1.0, le=100.0)] = 2.0
-    maximum_interval_seconds: Annotated[float, Field(gt=0, le=86400)] | None = None
+    initial_interval_seconds: Annotated[WireFloat, Field(gt=0, le=3600)] = 1.0
+    backoff_coefficient: Annotated[WireFloat, Field(ge=1.0, le=100.0)] = 2.0
+    maximum_interval_seconds: Annotated[WireFloat, Field(gt=0, le=86400)] | None = None
     non_retryable_error_types: Annotated[
         tuple[
             Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")],
@@ -93,6 +119,19 @@ class ExecutionPolicy(Contract):
                 "when maximum_attempts is greater than 1"
             )
         return self
+
+    @model_serializer(mode="wrap", when_used="json")
+    def compact_wire(self, serializer: Any) -> dict[str, Any]:
+        data = dict(serializer(self))
+        if data.get("initial_interval_seconds") == _wire_number(1.0):
+            data.pop("initial_interval_seconds", None)
+        if data.get("backoff_coefficient") == _wire_number(2.0):
+            data.pop("backoff_coefficient", None)
+        if data.get("maximum_interval_seconds") is None:
+            data.pop("maximum_interval_seconds", None)
+        if data.get("non_retryable_error_types") == []:
+            data.pop("non_retryable_error_types", None)
+        return data
 
 
 class ActivityDescriptor(Contract):
