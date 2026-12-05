@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import WorkflowCanvas from "./Canvas";
+import ActivityPalette from "./ActivityPalette";
 import { editorReducer } from "./model";
 import type {
   DecisionRoute,
@@ -69,6 +70,8 @@ import {
   type BrowserAuthConfig,
 } from "./entra-auth";
 import "./projects.css";
+
+const decisionAsset = new URL("./assets/decision.svg", import.meta.url).href;
 
 type Client = ReturnType<typeof createProjectClient>;
 type Draft = { label: string; description: string };
@@ -197,6 +200,8 @@ export default function Projects({
     options: ConnectionPickOption[];
     failed: boolean;
   }>({ session: null, options: [], failed: false });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteSearch, setPaletteSearch] = useState("");
   const editor = own(editors, workflowId);
   const selected = editor?.document.nodes.find(
     (node) => node.id === editor.selectedId,
@@ -710,12 +715,13 @@ export default function Projects({
         (doc) => insertHttpStep(doc, selected.id),
         "HTTP step inserted.",
       );
-    else if (kind === "decision")
+    else if (kind === "decision") {
       runGraph(
         (doc) => insertGraphDecision(doc, selected.id),
-        "Rule decision inserted with a match branch and a default branch.",
+        "Decision inserted from the Activity palette with a match branch and a required default branch.",
       );
-    else
+      setPaletteOpen(false);
+    } else
       runGraph(
         (doc) => insertParallelBlock(doc, selected.id),
         "Parallel fork and join inserted with two branches.",
@@ -737,7 +743,7 @@ export default function Projects({
     );
     replaceDocument(next, created?.id ?? selected.id);
     setNotice(
-      "Approval-route decision inserted locally with approved/rejected branches (legacy authoring subset). Use Insert rule decision for rules that graph.v1 can run. Save to update the executable workflow.",
+      "Approval-route decision inserted locally with approved/rejected branches (legacy authoring subset). Add Decision from the Activity palette for rules that graph.v1 can run. Save to update the executable workflow.",
     );
   }
   function applyBranchLabel(edgeId: string, port: string) {
@@ -1307,6 +1313,30 @@ export default function Projects({
                   </p>
                 )}
                 <div className="connected-workspace">
+                  <aside className="activity-rail" aria-label="Activity tools">
+                    <button
+                      type="button"
+                      aria-label="Activities"
+                      aria-expanded={paletteOpen}
+                      title="Activities"
+                      disabled={busy}
+                      onClick={() => setPaletteOpen((open) => !open)}
+                    >
+                      <span aria-hidden="true">⌕</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Browse decisions"
+                      title="Decision"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("decision");
+                      }}
+                    >
+                      <img src={decisionAsset} alt="" />
+                    </button>
+                  </aside>
                   <div className="connected-canvas" inert={busy}>
                     <WorkflowCanvas
                       title={workflowId}
@@ -1323,6 +1353,18 @@ export default function Projects({
                       }
                       nodeStates={nodeStates}
                       issueNodes={issueNodes}
+                    />
+                    <ActivityPalette
+                      open={paletteOpen}
+                      search={paletteSearch}
+                      onSearchChange={setPaletteSearch}
+                      onClose={() => setPaletteOpen(false)}
+                      canInsert={canInsert}
+                      inParallel={inParallel}
+                      disabled={busy}
+                      onAdd={(kind) => {
+                        if (kind === "decision") insertGraph("decision");
+                      }}
                     />
                   </div>
                   <aside
@@ -1410,8 +1452,8 @@ export default function Projects({
                           <p className="decision-limit">
                             Legacy approval-route subset: rename branch ports
                             and optionally bind the split to one prior approval
-                            outcome. graph.v1 runs rule decisions instead;
-                            insert one with Insert rule decision.
+                            outcome. graph.v1 runs rule decisions instead; add
+                            Decision from the Activity palette.
                           </p>
                           <label htmlFor="decision-route-source">
                             Route on approval outcome from
@@ -1497,7 +1539,7 @@ export default function Projects({
                         disabled={!canInsert || inParallel}
                         onClick={() => insertGraph("decision")}
                       >
-                        Insert rule decision
+                        Insert Decision
                       </button>
                       <button
                         type="button"

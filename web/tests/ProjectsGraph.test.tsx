@@ -190,9 +190,7 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     );
     await screen.findByText(/HTTP step updated locally/);
 
-    await user.click(
-      screen.getByRole("button", { name: "Insert rule decision" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Insert Decision" }));
     const rules = await screen.findByRole("region", { name: "Decision rules" });
     expect(
       within(rules).getByRole("group", { name: /Default branch/ }),
@@ -289,7 +287,7 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     ).toBeNull();
     await select(user, "Branch approval");
     expect(
-      screen.getByRole("button", { name: "Insert rule decision" }),
+      screen.getByRole("button", { name: "Insert Decision" }),
     ).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Save project" }));
     await waitFor(() => expect(puts).toHaveLength(1));
@@ -313,15 +311,62 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     server(store);
     render(<Projects onClose={vi.fn()} />);
     const user = await open(store, "start");
-    await user.click(
-      screen.getByRole("button", { name: "Insert rule decision" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Insert Decision" }));
     const rules = await screen.findByRole("region", { name: "Decision rules" });
     const field = within(rules).getByLabelText("Default branch name");
     await user.clear(field);
     await user.tab();
     expect(await screen.findByRole("alert")).toHaveTextContent(/default/i);
     expect(screen.queryByText(/Default branch renamed/)).toBeNull();
+  });
+
+  it("inserts and configures Decision from the Activity palette", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    const { puts } = server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    const catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    expect(
+      within(catalog).getByRole("button", { name: "Add Decision" }),
+    ).toBeEnabled();
+    await user.type(
+      within(catalog).getByRole("searchbox", { name: "Search activities" }),
+      "route",
+    );
+    await user.click(
+      within(catalog).getByRole("button", { name: "Add Decision" }),
+    );
+    expect(
+      screen.queryByRole("region", { name: "Activity catalog" }),
+    ).toBeNull();
+    const rules = await screen.findByRole("region", { name: "Decision rules" });
+    expect(
+      within(rules).getByRole("group", { name: /Default branch/ }),
+    ).toBeInTheDocument();
+    await user.click(within(rules).getByRole("button", { name: "Add rule" }));
+    expect(
+      within(rules).getByRole("group", { name: "Rule 2" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const decision = (
+      (puts[0].content.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.kind === "decision")!;
+    expect(
+      (decision.input_mapping as { default_port: string }).default_port,
+    ).toBe("default");
+    expect(
+      (decision.named_ports as { outputs: string[] }).outputs,
+    ).toHaveLength(3);
   });
 });
 
@@ -338,7 +383,7 @@ describe("keyboard insertion", () => {
     screen.getByRole("button", { name: "Insert HTTP step" }).focus();
     await user.keyboard("{Enter}");
     await screen.findByRole("form", { name: "HTTP step settings" });
-    screen.getByRole("button", { name: "Insert rule decision" }).focus();
+    screen.getByRole("button", { name: "Insert Decision" }).focus();
     await user.keyboard(" ");
     await screen.findByRole("region", { name: "Decision rules" });
     await select(user, "start");

@@ -286,7 +286,14 @@ test("author graph, validate, publish, activate graph.v1, start and watch progre
 
   await click(
     page,
-    page.getByRole("button", { name: "Insert rule decision", exact: true }),
+    page.getByRole("button", { name: "Activities", exact: true }),
+  );
+  const catalog = page.getByRole("region", { name: "Activity catalog" });
+  await expect(catalog).toBeVisible();
+  await catalog.getByLabel("Search activities").fill("decision");
+  await click(
+    page,
+    catalog.getByRole("button", { name: "Add Decision", exact: true }),
   );
   const rules = page.getByRole("region", { name: "Decision rules" });
   await expect(rules).toBeVisible();

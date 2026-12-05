@@ -369,9 +369,14 @@
 }
 .connected-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
+  grid-template-columns: 56px minmax(0, 1fr) 270px;
+}
+.connected-workspace .activity-rail {
+  border-right: 1px solid var(--border);
+  min-height: 680px;
 }
 .connected-canvas {
+  position: relative;
   min-width: 0;
   height: 680px;
 }
@@ -466,11 +471,14 @@
     gap: 12px;
   }
   .connected-workspace {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 56px minmax(0, 1fr);
   }
   .connected-properties {
     border-left: 0;
     border-top: 1px solid var(--border);
+  }
+  .connected-workspace .activity-rail {
+    min-height: 0;
   }
   .connected-outline ol {
     display: flex;
