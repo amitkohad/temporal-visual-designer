@@ -200,7 +200,8 @@
   color: #006c78;
 }
 .canvas-controls button:focus-visible,
-.canvas-minimap:focus-visible {
+.canvas-minimap-surface:focus-visible,
+.canvas-minimap-fit:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -219,23 +220,56 @@
   border-left: 1px solid var(--border);
   margin-inline: 8px;
 }
+.canvas-viewport-pan {
+  cursor: grab;
+}
+.canvas-viewport-panning,
+.canvas-viewport-panning * {
+  cursor: grabbing !important;
+}
 .canvas-minimap {
   position: absolute;
   right: 28px;
   bottom: 28px;
+  z-index: 4;
+  display: grid;
+  gap: 4px;
+  justify-items: stretch;
   width: 138px;
-  height: 116px;
+  padding: 8px;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: #fff;
-  padding: 8px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  z-index: 4;
+  box-shadow: 0 2px 4px rgb(26 51 64 / 2%);
 }
 .canvas-minimap:hover {
   border-color: var(--teal);
+}
+.canvas-minimap-surface {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+  display: grid;
+  place-items: center;
+}
+.canvas-minimap-fit {
+  appearance: none;
+  margin: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #46616c;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.canvas-minimap-fit:hover {
+  background: #e8f6f7;
+  color: #006c78;
 }
 .canvas-sr-only {
   position: absolute;
@@ -265,7 +299,6 @@
 @media (max-width: 900px) {
   .canvas-minimap {
     width: 102px;
-    height: 80px;
     right: 14px;
     bottom: 14px;
   }
