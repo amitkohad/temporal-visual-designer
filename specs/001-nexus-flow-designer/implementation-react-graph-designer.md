@@ -21,6 +21,7 @@ execution, Entra sign-in or production providers. Contract source: ADR 0073 and 
 | TVD-31 / canvas connectors | Port-to-port draw, auto-connect near valid neighbors, rewire, delete; decision/fork/join rules | `canvas-connect.ts`, `CanvasConnectLayer.tsx`, [implementation-react-canvas-connectors.md](./implementation-react-canvas-connectors.md) |
 | TVD-29 / canvas free move | Shift-click/marquee multi-select, drag reposition with live edge preview, keyboard nudge | `canvas-selection.ts`, `Canvas.tsx`, [implementation-canvas-free-move.md](./implementation-canvas-free-move.md) |
 | TVD-32 / pan zoom minimap | Space/middle pan, wheel zoom, fit-to-content, interactive minimap | `canvas-viewport.ts`, `CanvasMinimap.tsx`, [implementation-canvas-pan-zoom.md](./implementation-canvas-pan-zoom.md) |
+| TVD-30 / canvas align | Align left/center/right and top/middle/bottom; horizontal/vertical distribute; optional snap-to-grid | `canvas-align.ts`, `CanvasAlignControls.tsx`, `placeMany`, [implementation-canvas-align-distribute.md](./implementation-canvas-align-distribute.md) |
 | F03-T007e | Component and mocked-HTTP Chromium acceptance | `web/src/workflow-edit-graph.test.ts`, `web/tests/ProjectsGraph.test.tsx`, `web/e2e/graph-designer.spec.ts` |
 | F03-T008e | Runtime resolution (`graph.v1` vs `proof.v1`), activation with the resolved runtime, run deep-link, per-node progress overlay from `GET .../executions/{id}/progress` | `web/src/release-api.ts`, `web/src/ReleaseControls.tsx`, `web/src/Projects.tsx`, `web/src/Canvas.tsx` |
 

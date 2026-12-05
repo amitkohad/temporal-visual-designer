@@ -177,6 +177,11 @@ export type EditorAction =
   | { type: "edit"; id: string; label: string; description: string }
   | { type: "move"; id: string; dx: number; dy: number }
   | { type: "moveMany"; ids: string[]; dx: number; dy: number }
+  /** Absolute layout placement for align/distribute/snap (TVD-30). */
+  | {
+      type: "placeMany";
+      positions: { id: string; x: number; y: number }[];
+    }
   | {
       type: "insert";
       kind: "approval" | "timer" | "subworkflow";
@@ -494,6 +499,43 @@ export function editorReducer<K extends string = NodeKind>(
         ? uniqueIds([...state.selectedIds, ...ids])
         : state.selectedIds,
 
+    );
+  }
+  if (action.type === "placeMany") {
+    if (!Array.isArray(action.positions) || action.positions.length === 0)
+      return state;
+    const updates = new Map<string, { x: number; y: number }>();
+    for (const position of action.positions) {
+      if (
+        !position ||
+        typeof position.id !== "string" ||
+        typeof position.x !== "number" ||
+        typeof position.y !== "number" ||
+        !Number.isFinite(position.x) ||
+        !Number.isFinite(position.y)
+      )
+        continue;
+      if (!state.document.nodes.some((node) => node.id === position.id))
+        continue;
+      updates.set(position.id, {
+        x: clamp(position.x, LAYOUT_BOUNDS.xMin, LAYOUT_BOUNDS.xMax),
+        y: clamp(position.y, LAYOUT_BOUNDS.yMin, LAYOUT_BOUNDS.yMax),
+      });
+    }
+    if (updates.size === 0) return state;
+    let changed = false;
+    const nodes = state.document.nodes.map((node) => {
+      const next = updates.get(node.id);
+      if (!next || (next.x === node.x && next.y === node.y)) return node;
+      changed = true;
+      return { ...node, x: next.x, y: next.y };
+    });
+    if (!changed) return state;
+    return commit(
+      state,
+      { nodes, edges: state.document.edges },
+      state.selectedId,
+      state.selectedIds,
     );
   }
   if (action.type === "insert") {

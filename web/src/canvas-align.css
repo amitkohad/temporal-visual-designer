@@ -1,0 +1,36 @@
+.canvas-align-controls {
+  margin-top: 18px;
+}
+
+.canvas-align-controls legend {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.canvas-align-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.canvas-align-controls button {
+  margin: 0;
+  padding: 6px 10px;
+  width: auto;
+  font-size: 12px;
+  background: #e8f6f7;
+  color: var(--teal, #087f89);
+}
+
+.canvas-align-controls button:disabled {
+  opacity: 0.45;
+}
+
+.canvas-align-controls .support-copy {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted, #5d727c);
+  line-height: 1.4;
+}
