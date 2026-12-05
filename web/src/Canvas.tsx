@@ -309,6 +309,13 @@ export default function WorkflowCanvas({
         }
         return;
       }
+      // Dragging an unselected node builds a temporary id list; sync selection
+      // so later nudge/move targets the nodes that just moved.
+      if (active.ids.length > 1) {
+        onSelectMany?.(active.ids, anchor);
+      } else if (anchor) {
+        onSelect(anchor);
+      }
       commitMove(
         active.ids,
         active.current.x - active.origin.x,

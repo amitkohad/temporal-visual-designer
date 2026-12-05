@@ -4,6 +4,7 @@ import {
   canDeleteStep,
   canInsertAfter,
   canReorderStep,
+  commitDocument,
   defaultWireNode,
   deleteDesignerStep,
   insertDecisionStep,
@@ -304,5 +305,15 @@ describe("workflow edit helpers", () => {
         },
       },
     });
+  });
+
+  it("resets multi-select when commitDocument is given a sole primary", () => {
+    const document = linear();
+    const next = deleteDesignerStep(document, "manager")!;
+    // Projects replaceDocument passes [selectedId] so sibling graph edits do
+    // not keep a stale multi-selection.
+    const committed = commitDocument([], document, next, "hr", ["hr"]);
+    expect(committed.selectedId).toBe("hr");
+    expect(committed.selectedIds).toEqual(["hr"]);
   });
 });

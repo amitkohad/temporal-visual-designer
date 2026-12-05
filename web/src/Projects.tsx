@@ -657,7 +657,8 @@ export default function Projects({
           current.document,
           next,
           selectedId,
-          current.selectedIds,
+          // Graph sibling mutations (insert/delete/configure) select one node.
+          [selectedId],
         ),
       };
     });
