@@ -78,7 +78,7 @@ export interface WaitConfig {
 export interface ChildWorkflowConfig {
   workflowId: string;
   completion: "await" | "abandon";
-  input: Record<string, unknown>;
+  input: import("./project-api").JsonObject;
 }
 
 /** Activity Node.policy / Temporal RetryPolicy fields (camelCase visual form). */

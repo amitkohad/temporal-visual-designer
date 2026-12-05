@@ -161,17 +161,31 @@ export function parseRetryPolicy(value: unknown): ActivityRetryPolicy {
   return policy;
 }
 
-export function retryPolicyWire(policy: ActivityRetryPolicy): Record<
-  string,
-  unknown
-> {
+/** Wire `Node.policy` with SDK defaults omitted (matches Pydantic exclude_defaults). */
+export function retryPolicyWire(policy: ActivityRetryPolicy): {
+  timeout_seconds: number;
+  maximum_attempts: number;
+  initial_interval_seconds?: number;
+  backoff_coefficient?: number;
+  maximum_interval_seconds?: number;
+  non_retryable_error_types?: string[];
+} {
   return {
     timeout_seconds: policy.timeoutSeconds,
     maximum_attempts: policy.maximumAttempts,
-    initial_interval_seconds: policy.initialIntervalSeconds,
-    backoff_coefficient: policy.backoffCoefficient,
-    maximum_interval_seconds: policy.maximumIntervalSeconds,
-    non_retryable_error_types: [...policy.nonRetryableErrorTypes],
+    ...(policy.initialIntervalSeconds !==
+    DESCRIPTOR_RETRY_POLICY.initialIntervalSeconds
+      ? { initial_interval_seconds: policy.initialIntervalSeconds }
+      : {}),
+    ...(policy.backoffCoefficient !== DESCRIPTOR_RETRY_POLICY.backoffCoefficient
+      ? { backoff_coefficient: policy.backoffCoefficient }
+      : {}),
+    ...(policy.maximumIntervalSeconds !== null
+      ? { maximum_interval_seconds: policy.maximumIntervalSeconds }
+      : {}),
+    ...(policy.nonRetryableErrorTypes.length > 0
+      ? { non_retryable_error_types: [...policy.nonRetryableErrorTypes] }
+      : {}),
   };
 }
 

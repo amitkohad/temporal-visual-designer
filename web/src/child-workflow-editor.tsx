@@ -8,6 +8,7 @@ import {
   type ChildWorkflowConfig,
 } from "./child-workflow";
 import type { ProjectNode } from "./model";
+import type { JsonObject } from "./project-api";
 import type { GraphRun } from "./ProjectsGraphEditors";
 
 export function ChildWorkflowEditor({
@@ -38,7 +39,7 @@ export function ChildWorkflowEditor({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    let input: Record<string, unknown> = {};
+    let input: JsonObject = {};
     if (inputText.trim() !== "") {
       try {
         const parsed: unknown = JSON.parse(inputText);
@@ -50,7 +51,7 @@ export function ChildWorkflowEditor({
           setProblem("Child input must be a JSON object.");
           return;
         }
-        input = parsed as Record<string, unknown>;
+        input = parsed as JsonObject;
       } catch {
         setProblem("Child input is not valid JSON.");
         return;

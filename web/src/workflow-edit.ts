@@ -508,7 +508,7 @@ function graphWireNode(
       kind: "activity",
       activity_ref: { ...HTTP_JSON_ACTIVITY_REF },
       policy: node.policy
-        ? retryPolicyWire(node.policy)
+        ? { ...retryPolicyWire(node.policy) }
         : isObject(base.policy)
           ? base.policy
           : { timeout_seconds: 30, maximum_attempts: 1 },

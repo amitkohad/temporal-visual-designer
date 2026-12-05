@@ -129,6 +129,13 @@ describe("retry policy attach helpers", () => {
     });
   });
 
+  it("omits Temporal SDK defaults from wire policy", () => {
+    expect(retryPolicyWire(DESCRIPTOR_RETRY_POLICY)).toEqual({
+      timeout_seconds: 30,
+      maximum_attempts: 1,
+    });
+  });
+
   it("blocks non-descriptor policy under graph.v1", () => {
     const result = setActivityRetryPolicy(
       httpDoc(),
