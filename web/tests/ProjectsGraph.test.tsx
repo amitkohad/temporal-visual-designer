@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Projects from "../src/Projects";
@@ -369,6 +376,109 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     ).toHaveLength(3);
   });
 
+  it("drags Decision from the Activity palette onto the canvas and cancels on Escape", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    const catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    const card = within(catalog).getByRole("button", { name: "Add Decision" });
+    expect(card).toHaveAttribute("data-palette-draggable", "true");
+
+    const viewport = screen.getByTestId("canvas-viewport");
+    Object.defineProperty(viewport, "scrollLeft", { value: 0, writable: true });
+    Object.defineProperty(viewport, "scrollTop", { value: 0, writable: true });
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      bottom: 800,
+      right: 1200,
+      width: 1200,
+      height: 800,
+      toJSON() {
+        return {};
+      },
+    });
+
+    fireEvent.pointerDown(card, {
+      pointerId: 1,
+      button: 0,
+      clientX: 40,
+      clientY: 40,
+    });
+    await act(async () => {
+      fireEvent.pointerMove(window, {
+        pointerId: 1,
+        clientX: 40,
+        clientY: 80,
+      });
+    });
+    const ghostCancel = document.querySelector(
+      '[data-palette-drag-kind="decision"]',
+    );
+    expect(ghostCancel).not.toBeNull();
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "Escape" });
+    });
+    expect(
+      document.querySelector('[data-palette-drag-kind="decision"]'),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Decision rules" }),
+    ).toBeNull();
+
+    fireEvent.pointerDown(card, {
+      pointerId: 2,
+      button: 0,
+      clientX: 40,
+      clientY: 40,
+    });
+    await act(async () => {
+      fireEvent.pointerMove(window, {
+        pointerId: 2,
+        clientX: 570,
+        clientY: 140,
+      });
+    });
+    const ghost = document.querySelector(
+      '[data-palette-drag-kind="decision"]',
+    );
+    expect(ghost).toHaveAttribute("data-palette-drag-valid", "true");
+    expect(
+      screen.getByRole("button", { name: "Select start" }),
+    ).toHaveAttribute("data-palette-drop-target", "true");
+
+    await act(async () => {
+      fireEvent.pointerUp(window, {
+        pointerId: 2,
+        clientX: 570,
+        clientY: 140,
+      });
+    });
+    expect(
+      screen.queryByRole("region", { name: "Activity catalog" }),
+    ).toBeNull();
+    expect(
+      await screen.findByRole("region", { name: "Decision rules" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Decision inserted from the Activity palette at the drop point/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("inserts and configures Wait from the Activity palette (proof.v1)", async () => {
     const store: Store = {
       projectId: "flow",
@@ -562,9 +672,16 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     let catalog = await screen.findByRole("region", {
       name: "Activity catalog",
     });
+    const retryCard = within(catalog).getByRole("button", {
+      name: "Configure Retry policy",
+    });
+    // Enabled for drag-onto-HTTP; click still no-ops until an HTTP step is selected.
+    expect(retryCard).toBeEnabled();
+    expect(retryCard).toHaveAttribute("data-palette-draggable", "true");
+    await user.click(retryCard);
     expect(
-      within(catalog).getByRole("button", { name: "Configure Retry policy" }),
-    ).toBeDisabled();
+      screen.getByRole("region", { name: "Activity catalog" }),
+    ).toBeInTheDocument();
     await user.click(
       within(catalog).getByRole("button", { name: "Close activities" }),
     );

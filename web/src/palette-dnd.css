@@ -1,0 +1,75 @@
+.palette-drag-ghost {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+  min-width: 160px;
+  max-width: 260px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #c5d5db);
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(32 48 54 / 18%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0.92;
+}
+
+.palette-drag-ghost strong {
+  font-size: 13px;
+  color: var(--ink, #1a3340);
+}
+
+.palette-drag-ghost span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted, #5d727c);
+}
+
+.palette-drag-ghost-valid {
+  border-color: var(--teal, #087f89);
+  box-shadow: 0 10px 28px rgb(8 127 137 / 22%);
+}
+
+.palette-drag-ghost-valid strong {
+  color: var(--teal, #087f89);
+}
+
+.palette-drag-ghost-invalid {
+  border-color: #b42318;
+  background: #fff8f7;
+}
+
+.palette-drag-ghost-invalid strong,
+.palette-drag-ghost-invalid span {
+  color: #b42318;
+}
+
+.activity-card[data-palette-draggable="true"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.activity-card[data-palette-dragging="true"] {
+  cursor: grabbing;
+  opacity: 0.55;
+}
+
+.canvas-node-drop-valid {
+  border-color: var(--teal, #087f89) !important;
+  box-shadow: 0 0 0 3px rgb(8 127 137 / 28%) !important;
+}
+
+.canvas-node-drop-invalid {
+  border-color: #b42318 !important;
+  box-shadow: 0 0 0 3px rgb(180 35 24 / 22%) !important;
+}
+
+.workflow-canvas[data-palette-drop-active="true"] {
+  cursor: copy;
+}
+
+.workflow-canvas[data-palette-drop-active="true"][data-palette-drop-valid="false"] {
+  cursor: not-allowed;
+}
