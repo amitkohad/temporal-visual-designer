@@ -11,6 +11,10 @@ import {
 } from "./workflow-edit";
 import { parseChildWorkflowConfig } from "./child-workflow";
 import {
+  defaultVariableAssign,
+  parseVariableAssign,
+} from "./variables-edit";
+import {
   isHttpActivityRef,
   parseDecisionConfig,
   parseHttpConfig,
@@ -255,6 +259,18 @@ function project(
         : {}),
       ...(value.kind === "child_workflow"
         ? { childWorkflow: parseChildWorkflowConfig(value.input_mapping) }
+        : {}),
+      ...(value.kind === "set_data"
+        ? {
+            variable: (() => {
+              try {
+                return parseVariableAssign(value.input_mapping);
+              } catch {
+                // Legacy empty set_data nodes still project; authoring fills the envelope.
+                return defaultVariableAssign();
+              }
+            })(),
+          }
         : {}),
     };
   });

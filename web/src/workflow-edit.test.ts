@@ -222,6 +222,43 @@ describe("workflow edit helpers", () => {
     ).toEqual({ seconds: 15 });
   });
 
+  it("rebuilds executable workflow JSON for inserted set_data Variables steps", () => {
+    const document = linear();
+    document.nodes.push({
+      id: "update-1",
+      kind: "update",
+      label: "Set variable",
+      description: "",
+      x: 520,
+      y: 300,
+      variable: {
+        name: "request_status",
+        valueType: "string",
+        source: { kind: "literal", value: "Rejected" },
+      },
+    });
+    document.edges = [
+      { id: "e0", source: "start", target: "manager" },
+      { id: "e1", source: "manager", target: "update-1" },
+      { id: "update-1-next", source: "update-1", target: "hr" },
+      { id: "e2", source: "hr", target: "end" },
+    ];
+    const rebuilt = rebuildWorkflowFromDocument(wire(), document);
+    const inserted = (rebuilt.nodes as JsonObject[]).find(
+      (node) => node.node_id === "update-1",
+    );
+    expect(inserted).toMatchObject({
+      kind: "set_data",
+      input_mapping: {
+        schema_version: "0.1",
+        name: "request_status",
+        value_type: "string",
+        source: { kind: "literal", value: "Rejected" },
+      },
+    });
+    expect(defaultWireNode("set_data", "update-9").kind).toBe("set_data");
+  });
+
   it("inserts a decision with branch labels and approval_outcome route writeback", () => {
     const document = linear();
     const withDecision = insertDecisionStep(document, "manager")!;

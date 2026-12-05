@@ -7,7 +7,8 @@
  * Retry policy attaches to a selected HTTP activity via Node.policy (configure
  * pattern, not a wrapper). HTTP is the built-in `nexus.http.json` activity
  * (mock-first Dev; auth-header/OAuth connection kinds are connection metadata —
- * live stays opt-in, not production Entra).
+ * live stays opt-in, not production Entra). Variables inserts proof-authoring
+ * `set_data` (visual update); ADR 0073 rejects set_data in graph.v1.
  */
 
 import { RETRY_PALETTE_ENTRY } from "./retry-palette";
@@ -17,7 +18,8 @@ export type DesignerPaletteKind =
   | "wait"
   | "http"
   | "child_workflow"
-  | "retry";
+  | "retry"
+  | "variables";
 
 export type DesignerPaletteEntry = {
   kind: DesignerPaletteKind;
@@ -28,8 +30,8 @@ export type DesignerPaletteEntry = {
   /** Decision/fork cannot be placed inside a parallel branch body. */
   outsideParallel: boolean;
   /**
-   * Wait / child workflow (and future proof-only blocks) cannot run under
-   * graph.v1. Disabled when the workflow already has decision/parallel/join.
+   * Wait / child workflow / Variables (and future proof-only blocks) cannot run
+   * under graph.v1. Disabled when the workflow already has decision/parallel/join.
    */
   proofOnly: boolean;
   /**
@@ -83,6 +85,23 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     detail:
       "Start a same-project workflow as a Temporal child (proof.v1; await or abandon).",
     keywords: ["child", "subworkflow", "nested", "invoke", "await", "abandon"],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "variables",
+    label: "Variables",
+    detail:
+      "Declare a schema-typed workflow variable and assign from a literal or prior input/step (set_data; proof authoring).",
+    keywords: [
+      "variable",
+      "assign",
+      "set_data",
+      "set data",
+      "update",
+      "binding",
+      "literal",
+    ],
     outsideParallel: false,
     proofOnly: true,
   },

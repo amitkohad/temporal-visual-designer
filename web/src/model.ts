@@ -81,6 +81,21 @@ export interface ChildWorkflowConfig {
   input: import("./project-api").JsonObject;
 }
 
+/**
+ * Schema-typed workflow variable assign (wire kind `set_data` / visual `update`).
+ * ADR 0073 rejects `set_data` in graph.v1; proof.v1 also does not execute it yet.
+ */
+export type VariableValueType = "string" | "number" | "integer" | "boolean";
+export type VariableValueSource =
+  | { kind: "literal"; value: string | number | boolean }
+  | { kind: "input"; path: string }
+  | { kind: "step"; nodeId: string; path: string };
+export interface VariableAssignConfig {
+  name: string;
+  valueType: VariableValueType;
+  source: VariableValueSource;
+}
+
 /** Activity Node.policy / Temporal RetryPolicy fields (camelCase visual form). */
 export interface ActivityRetryPolicy {
   timeoutSeconds: number;
@@ -113,6 +128,8 @@ export interface DesignerNode<K extends string = NodeKind> {
   childWorkflow?: ChildWorkflowConfig;
   /** Present on http activity nodes; maps to wire Node.policy. */
   policy?: ActivityRetryPolicy;
+  /** Present on update nodes (wire kind set_data); Variables assign. */
+  variable?: VariableAssignConfig;
 }
 
 export interface DesignerEdge {

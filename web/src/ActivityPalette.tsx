@@ -65,10 +65,10 @@ export default function ActivityPalette({
       <p className="support-copy">
         Select a step with one outgoing path to insert after it. HTTP uses Dev
         mock fixtures by default (auth connection kinds are configured under
-        Connections). Decision uses graph.v1 rules. Wait and Invoke Child
-        Workflow use proof.v1 Temporal semantics (not available once Decision or
-        parallel is on the canvas). Retry policy attaches to a selected HTTP
-        activity (not a new node).
+        Connections). Decision uses graph.v1 rules. Wait, Invoke Child Workflow,
+        and Variables use proof.v1 / proof-authoring semantics (not available once
+        Decision or parallel is on the canvas). Retry policy attaches to a selected
+        HTTP activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -106,6 +106,11 @@ export default function ActivityPalette({
               {entry.kind === "child_workflow" && (
                 <img src={childAsset} alt="" width={18} height={18} />
               )}
+              {entry.kind === "variables" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  𝑥
+                </span>
+              )}
               {entry.kind === "retry" && (
                 <span aria-hidden="true" className="activity-card-glyph">
                   ↻
@@ -136,6 +141,13 @@ export default function ActivityPalette({
                 to use a child workflow on a linear proof path.
               </span>
             )}
+            {blockedByGraph && entry.kind === "variables" && (
+              <span>
+                Variables is proof authoring only (ADR 0073 rejects set_data in
+                graph.v1). Remove Decision, parallel, and join to declare
+                variables on a linear proof workflow.
+              </span>
+            )}
             {blockedConfigure && (
               <span>
                 Select an HTTP activity step to attach a retry policy (attempts,
@@ -148,7 +160,8 @@ export default function ActivityPalette({
       {visible.length === 0 && <p>No activities match your search.</p>}
       {!canInsert && (
         <p className="support-copy">
-          Choose a step with one outgoing path to insert Decision, Wait, or
+          Choose a step with one outgoing path to insert Decision, Wait,
+          Variables, or
           Child Workflow. Limit: 50 steps. Retry policy needs a selected HTTP
           activity.
         </p>
