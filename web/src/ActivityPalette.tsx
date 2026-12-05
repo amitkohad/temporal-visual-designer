@@ -8,6 +8,7 @@ import {
 } from "./activity-palette";
 
 const decisionAsset = new URL("./assets/decision.svg", import.meta.url).href;
+const childAsset = new URL("./assets/subworkflow.svg", import.meta.url).href;
 
 export type ActivityPaletteProps = {
   open: boolean;
@@ -16,7 +17,7 @@ export type ActivityPaletteProps = {
   onClose: () => void;
   canInsert: boolean;
   inParallel: boolean;
-  /** True when decision/parallel/join force graph.v1 (blocks proof-only Wait). */
+  /** True when decision/parallel/join force graph.v1 (blocks proof-only entries). */
   graphRuntime: boolean;
   disabled?: boolean;
   onAdd: (kind: DesignerPaletteKind) => void;
@@ -60,8 +61,8 @@ export default function ActivityPalette({
       />
       <p className="support-copy">
         Select a step with one outgoing path to insert after it. Decision uses
-        graph.v1 rules. Wait uses proof.v1 Temporal timers (not available once
-        Decision or parallel is on the canvas).
+        graph.v1 rules. Wait and Invoke Child Workflow use proof.v1 Temporal
+        semantics (not available once Decision or parallel is on the canvas).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -85,6 +86,9 @@ export default function ActivityPalette({
                 <span aria-hidden="true" className="activity-card-glyph">
                   ◷
                 </span>
+              )}
+              {entry.kind === "child_workflow" && (
+                <img src={childAsset} alt="" width={18} height={18} />
               )}{" "}
               Add {entry.label}
             </strong>
@@ -95,11 +99,18 @@ export default function ActivityPalette({
                 before the fork or after the join.
               </span>
             )}
-            {blockedByGraph && (
+            {blockedByGraph && entry.kind === "wait" && (
               <span>
                 Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1).
                 Remove Decision, parallel, and join to use a durable timer, or
                 keep Wait on a linear proof workflow.
+              </span>
+            )}
+            {blockedByGraph && entry.kind === "child_workflow" && (
+              <span>
+                Invoke Child Workflow is proof.v1 only (ADR 0073 rejects
+                child_workflow in graph.v1). Remove Decision, parallel, and join
+                to use a child workflow on a linear proof path.
               </span>
             )}
           </button>

@@ -430,6 +430,159 @@ test("malicious labels and rule values stay inert in the browser", async ({
   expect(await page.evaluate(() => (window as any).__pwned)).toBeUndefined();
 });
 
+test("inserts and configures Invoke Child Workflow from the Activity palette on proof.v1", async ({
+  page,
+}) => {
+  // proof.v1 path only — graph.v1 rejects child_workflow (ADR 0073). Fake HTTP, not Temporal.
+  await addCursor(page);
+  const content = initialContent() as any;
+  content.workflows.push({
+    schema_version: "0.1",
+    workflow_id: "helper",
+    input_schema: { type: "object" },
+    output_schema: { type: "object" },
+    start_definitions: [
+      { start_id: "manual", node_id: "start", kind: "manual" },
+    ],
+    nodes: [
+      {
+        node_id: "start",
+        kind: "start",
+        named_ports: { inputs: [], outputs: ["out"] },
+        input_mapping: {},
+      },
+      {
+        node_id: "pause",
+        kind: "wait",
+        named_ports: { inputs: ["in"], outputs: ["out"] },
+        input_mapping: { seconds: 0 },
+      },
+      {
+        node_id: "end",
+        kind: "end",
+        named_ports: { inputs: ["in"], outputs: [] },
+        input_mapping: {},
+      },
+    ],
+    edges: [
+      {
+        source_node_id: "start",
+        source_port: "out",
+        target_node_id: "pause",
+        target_port: "in",
+      },
+      {
+        source_node_id: "pause",
+        source_port: "out",
+        target_node_id: "end",
+        target_port: "in",
+      },
+    ],
+    error_routes: [],
+  });
+  const store = { revision: 1, content };
+  const writes: any[] = [];
+  await page.route(API, async (route) => {
+    const request = route.request();
+    const url = request.url();
+    const method = request.method();
+    if (url.includes("/project-templates"))
+      return route.fulfill({ json: templateList() });
+    if (url.includes("/mock-fixtures"))
+      return route.fulfill({
+        json: {
+          items: [],
+          next_after_connection_id: null,
+          next_after_connection_revision: null,
+        },
+      });
+    if (url.endsWith("/validation")) return route.fulfill({ json: [] });
+    if (url.includes("/projects?"))
+      return route.fulfill({
+        json: [
+          {
+            scope: { organization_id: "acme", environment_id: "dev" },
+            project_id: "flow",
+            name: "Child workflow palette",
+            head_revision: store.revision,
+          },
+        ],
+      });
+    if (method === "PUT" && url.endsWith("/projects/flow")) {
+      const body = request.postDataJSON();
+      writes.push(body);
+      store.revision += 1;
+      store.content = body.content;
+      return route.fulfill({ json: revisionOf(store) });
+    }
+    if (method === "GET" && url.endsWith("/projects/flow"))
+      return route.fulfill({ json: revisionOf(store) });
+    if (method === "GET" && url.endsWith("/activation"))
+      return route.fulfill({ json: { revision: 0, release_id: null } });
+    return route.fulfill({ status: 404, json: { code: "not_found" } });
+  });
+
+  await page.goto("/");
+  await click(
+    page,
+    page.getByRole("button", { name: "Projects", exact: true }),
+  );
+  await page.getByLabel("Organization ID", { exact: true }).fill("acme");
+  await page.getByLabel("Environment ID", { exact: true }).fill("dev");
+  await page.getByLabel("Access token", { exact: true }).fill(TOKEN);
+  await click(page, page.getByRole("button", { name: "Connect", exact: true }));
+  await click(
+    page,
+    page.getByRole("button", { name: "Open flow", exact: true }),
+  );
+  await click(
+    page,
+    page.getByRole("button", { name: "Select start", exact: true }).first(),
+  );
+  await click(
+    page,
+    page.getByRole("button", { name: "Activities", exact: true }),
+  );
+  const catalog = page.getByRole("region", { name: "Activity catalog" });
+  await catalog.getByLabel("Search activities").fill("child");
+  await click(
+    page,
+    catalog.getByRole("button", {
+      name: "Add Invoke Child Workflow",
+      exact: true,
+    }),
+  );
+  const editor = page.getByRole("region", { name: "Child workflow settings" });
+  await expect(editor).toBeVisible();
+  await editor.getByLabel("Target workflow").selectOption("helper");
+  await editor.getByLabel("Completion").selectOption("await");
+  await editor.getByLabel(/Child input/).fill('{"flag":true}');
+  await click(
+    page,
+    editor.getByRole("button", { name: "Apply child workflow", exact: true }),
+  );
+  await expect(
+    page.getByText(/Child workflow bound to helper \(await/),
+  ).toBeVisible();
+  await click(page, page.getByRole("button", { name: "Save project" }));
+  await expect(page.getByText("Saved project revision 2.")).toBeVisible();
+  expect(writes).toHaveLength(1);
+  const child = (writes[0].content.workflows[0].nodes as WireNode[]).find(
+    (node) => node.kind === "child_workflow",
+  ) as WireNode & {
+    input_mapping: {
+      workflow_id: string;
+      completion: string;
+      input: { flag: boolean };
+    };
+  };
+  expect(child.input_mapping).toEqual({
+    workflow_id: "helper",
+    completion: "await",
+    input: { flag: true },
+  });
+});
+
 test("inserts and configures Wait from the Activity palette on proof.v1", async ({
   page,
 }) => {

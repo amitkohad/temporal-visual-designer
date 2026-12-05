@@ -104,9 +104,7 @@ def test_breakpoints_require_debug_and_executable_node(definition, binding, scop
     assert plan.breakpoints == ("approval", "notify")
 
 
-@pytest.mark.parametrize(
-    "kind", ["decision", "parallel", "join", "loop", "set_data", "child_workflow"]
-)
+@pytest.mark.parametrize("kind", ["decision", "parallel", "join", "loop", "set_data"])
 def test_rejects_unimplemented_kinds(definition, binding, scope, kind):
     definition["nodes"][1]["kind"] = kind
     if kind == "loop":

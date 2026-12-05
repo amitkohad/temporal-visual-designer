@@ -74,6 +74,13 @@ export interface WaitConfig {
   seconds: number;
 }
 
+/** proof.v1 child_workflow binding. ADR 0073 rejects child_workflow in graph.v1. */
+export interface ChildWorkflowConfig {
+  workflowId: string;
+  completion: "await" | "abandon";
+  input: Record<string, unknown>;
+}
+
 export interface DesignerNode<K extends string = NodeKind> {
   id: string;
   kind: K;
@@ -91,6 +98,8 @@ export interface DesignerNode<K extends string = NodeKind> {
   onReject?: ApprovalOnReject;
   /** Present on timer nodes (wire kind wait); proof.v1 only. */
   wait?: WaitConfig;
+  /** Present on subworkflow nodes (wire kind child_workflow); proof.v1 only. */
+  childWorkflow?: ChildWorkflowConfig;
 }
 
 export interface DesignerEdge {
@@ -124,7 +133,11 @@ export type EditorAction =
   | { type: "describe"; id: string; description: string }
   | { type: "edit"; id: string; label: string; description: string }
   | { type: "move"; id: string; dx: number; dy: number }
-  | { type: "insert"; kind: "approval" | "timer"; afterId: string }
+  | {
+      type: "insert";
+      kind: "approval" | "timer" | "subworkflow";
+      afterId: string;
+    }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -278,7 +291,9 @@ export function editorReducer<K extends string = NodeKind>(
   }
   if (action.type === "insert") {
     if (
-      (action.kind !== "approval" && action.kind !== "timer") ||
+      (action.kind !== "approval" &&
+        action.kind !== "timer" &&
+        action.kind !== "subworkflow") ||
       typeof action.afterId !== "string" ||
       state.document.nodes.length >= NODE_LIMIT
     )
@@ -303,17 +318,39 @@ export function editorReducer<K extends string = NodeKind>(
     )
       sequence += 1;
     const id = `${action.kind}-${sequence}`;
+    const labels =
+      action.kind === "approval"
+        ? {
+            label: "New approval",
+            description: "Approvers not configured",
+          }
+        : action.kind === "timer"
+          ? {
+              label: "Wait timer",
+              description: "Durable delay · 60 seconds (proof.v1)",
+            }
+          : {
+              label: "Invoke child workflow",
+              description:
+                "Same-project Temporal child · await (proof.v1)",
+            };
     const node: DesignerNode<K> = {
       id,
       kind: action.kind as K,
-      label: action.kind === "approval" ? "New approval" : "Wait timer",
-      description:
-        action.kind === "approval"
-          ? "Approvers not configured"
-          : "Durable delay · 60 seconds (proof.v1)",
+      label: labels.label,
+      description: labels.description,
       x: clamp(source.x + 120, 80, 1090),
       y: clamp(source.y + 96, 40, 740),
       ...(action.kind === "timer" ? { wait: { seconds: 60 } } : {}),
+      ...(action.kind === "subworkflow"
+        ? {
+            childWorkflow: {
+              workflowId: "",
+              completion: "await" as const,
+              input: {},
+            },
+          }
+        : {}),
     };
     const { targetPort, ...retargeted } = edge;
     return commit(

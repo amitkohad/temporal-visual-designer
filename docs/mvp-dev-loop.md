@@ -24,7 +24,7 @@ nodes, at most 200 edges, and no `error_routes`. Supported wire kinds:
 | `decision` | `decision` | Labels; rename branch `source_port` labels; optional `input_mapping.route` approval_outcome subset (authoring only; proof.v1 cannot execute decisions) |
 | `wait` | `timer` | Insert, delete, reorder, labels |
 | `set_data` | `update` | Present / relabel in MVP |
-| `child_workflow` | `subworkflow` | Present / relabel in MVP |
+| `child_workflow` | `subworkflow` | Insert/configure from Activity palette (proof.v1; await/abandon); graph.v1 rejected (ADR 0073) |
 
 Other kinds fail closed. More than 16 nodes require complete existing designer
 positions. Reject `.` / `..` identifiers and JSON numbers that JavaScript cannot

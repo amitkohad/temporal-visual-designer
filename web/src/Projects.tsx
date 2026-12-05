@@ -16,6 +16,7 @@ import {
 import type { CanvasNodeState } from "./Canvas";
 import type { ExecutionProgress } from "./graph-contract";
 import { subscribeRunProgress } from "./release-api";
+import { ChildWorkflowEditor } from "./child-workflow-editor";
 import {
   ApprovalOnRejectEditor,
   DecisionRulesEditor,
@@ -74,6 +75,10 @@ import {
 import "./projects.css";
 
 const decisionAsset = new URL("./assets/decision.svg", import.meta.url).href;
+const childWorkflowAsset = new URL(
+  "./assets/subworkflow.svg",
+  import.meta.url,
+).href;
 
 type Client = ReturnType<typeof createProjectClient>;
 type Draft = { label: string; description: string };
@@ -686,7 +691,10 @@ export default function Projects({
         : "Presentation updated locally. Save project to create a revision.",
     );
   }
-  function insertStep(kind: "approval" | "timer", fromPalette = false) {
+  function insertStep(
+    kind: "approval" | "timer" | "subworkflow",
+    fromPalette = false,
+  ) {
     if (!selected || !canInsertAfter(editor!.document, selected.id)) {
       setError(
         "Select a step with exactly one outgoing path to insert after it. Decision and end steps cannot be insertion points.",
@@ -699,19 +707,28 @@ export default function Projects({
       );
       return;
     }
+    if (kind === "subworkflow" && graphRuntime) {
+      setError(
+        "Invoke Child Workflow is proof.v1 only (ADR 0073 rejects child_workflow in graph.v1). Remove Decision, parallel, and join before inserting a child workflow.",
+      );
+      return;
+    }
     edit({ type: "insert", kind, afterId: selected.id });
     if (fromPalette) setPaletteOpen(false);
     setNotice(
       kind === "approval"
         ? "Approval step inserted locally. Save project to update the executable workflow."
-        : fromPalette
-          ? "Wait inserted from the Activity palette with a 60-second proof.v1 timer. Configure the duration in step properties."
-          : "Wait step inserted locally with a 60-second proof.v1 timer. Save project to update the executable workflow.",
+        : kind === "subworkflow"
+          ? "Invoke Child Workflow inserted from the Activity palette (proof.v1). Bind a same-project workflow and choose await or abandon in step properties."
+          : fromPalette
+            ? "Wait inserted from the Activity palette with a 60-second proof.v1 timer. Configure the duration in step properties."
+            : "Wait step inserted locally with a 60-second proof.v1 timer. Save project to update the executable workflow.",
     );
   }
   function insertFromPalette(kind: DesignerPaletteKind) {
     if (kind === "decision") insertGraph("decision");
     else if (kind === "wait") insertStep("timer", true);
+    else if (kind === "child_workflow") insertStep("subworkflow", true);
   }
   const runGraph: GraphRun = (operation, text) => {
     if (!editor || busyRef.current) return;
@@ -1363,6 +1380,18 @@ export default function Projects({
                     >
                       <span aria-hidden="true">◷</span>
                     </button>
+                    <button
+                      type="button"
+                      aria-label="Browse child workflows"
+                      title="Invoke Child Workflow"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("child");
+                      }}
+                    >
+                      <img src={childWorkflowAsset} alt="" />
+                    </button>
                   </aside>
                   <div className="connected-canvas" inert={busy}>
                     <WorkflowCanvas
@@ -1447,6 +1476,19 @@ export default function Projects({
                       <WaitDurationEditor
                         key={`${selected.id}:${selected.wait?.seconds ?? 60}`}
                         node={selected}
+                        disabled={busy}
+                        graphRuntime={graphRuntime}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "subworkflow" && (
+                      <ChildWorkflowEditor
+                        key={`${selected.id}:${JSON.stringify(selected.childWorkflow ?? null)}`}
+                        node={selected}
+                        workflowIds={listWorkflows(snapshot!).map(
+                          (item) => item.id,
+                        )}
+                        currentWorkflowId={workflowId}
                         disabled={busy}
                         graphRuntime={graphRuntime}
                         run={runGraph}

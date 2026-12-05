@@ -1,12 +1,12 @@
 /**
  * Designer Activity palette entries that are first-class insertable blocks.
  * Decision is a graph.v1 control node (ADR 0073 closed rule subset + mandatory
- * default port). Wait is a proof.v1 timer (Temporal sleep via `wait` /
- * `seconds`); ADR 0073 rejects `wait` in graph.v1 — keep it on the proof path
- * with honest UX rather than widening the graph contract.
+ * default port). Wait and Invoke Child Workflow are proof.v1 Temporal primitives
+ * (timer sleep / child workflow); ADR 0073 rejects both in graph.v1 — keep them
+ * on the proof path with honest UX rather than widening the graph contract.
  */
 
-export type DesignerPaletteKind = "decision" | "wait";
+export type DesignerPaletteKind = "decision" | "wait" | "child_workflow";
 
 export type DesignerPaletteEntry = {
   kind: DesignerPaletteKind;
@@ -17,8 +17,8 @@ export type DesignerPaletteEntry = {
   /** Decision/fork cannot be placed inside a parallel branch body. */
   outsideParallel: boolean;
   /**
-   * Wait (and future proof-only blocks) cannot run under graph.v1. Disabled when
-   * the workflow already has decision/parallel/join.
+   * Wait / child workflow (and future proof-only blocks) cannot run under
+   * graph.v1. Disabled when the workflow already has decision/parallel/join.
    */
   proofOnly: boolean;
 };
@@ -39,6 +39,22 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     detail:
       "Durable delay with Temporal timer semantics (proof.v1; duration in seconds).",
     keywords: ["timer", "delay", "sleep", "duration", "seconds"],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "child_workflow",
+    label: "Invoke Child Workflow",
+    detail:
+      "Start a same-project workflow as a Temporal child (proof.v1; await or abandon).",
+    keywords: [
+      "child",
+      "subworkflow",
+      "nested",
+      "invoke",
+      "await",
+      "abandon",
+    ],
     outsideParallel: false,
     proofOnly: true,
   },

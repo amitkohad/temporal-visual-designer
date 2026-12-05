@@ -1,11 +1,13 @@
 """A versioned, sandboxed Temporal proof interpreter with durable control updates."""
 
 import asyncio
+import json
 from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
+from temporalio.workflow import ParentClosePolicy
 
 from nexusflow.modules.durable_runtime.types import (
     DEBUG_EVENT_PAGE_LIMIT,
@@ -24,8 +26,10 @@ from nexusflow.modules.durable_runtime.types import (
     ExecutionPlan,
     ExecutionResult,
     Snapshot,
+    Step,
     TaskCompletionCommand,
     TaskCreationCall,
+    decode_child_plan,
 )
 
 
@@ -64,7 +68,14 @@ class ProofWorkflow:
         try:
             for step in plan.steps:
                 self.node_id = step.node_id
-                if step.kind not in {"start", "end", "activity", "approval", "wait"}:
+                if step.kind not in {
+                    "start",
+                    "end",
+                    "activity",
+                    "approval",
+                    "wait",
+                    "child_workflow",
+                }:
                     raise ApplicationError("Unsupported step", non_retryable=True)
                 if (
                     plan.debug
@@ -147,6 +158,8 @@ class ProofWorkflow:
                     self.state = "waiting_timer"
                     self._event("waiting")
                     await workflow.sleep(timedelta(seconds=step.delay_seconds))
+                elif step.kind == "child_workflow":
+                    await self._run_child(step, outputs)
                 if self.cancellation_requested:
                     # A timer may finish after cancel acceptance but before the
                     # adapter's separate cancellation RPC. Keep its original
@@ -167,6 +180,72 @@ class ProofWorkflow:
             self.state = "failed"
             self._event("failed")
             raise
+
+    async def _run_child(self, step: Step, outputs: dict[str, str]) -> None:
+        """Invoke a nested NexusFlowProofV1 plan as a Temporal child workflow.
+
+        await: execute_child_workflow — child failure fails the parent; parent
+        cancellation uses the default REQUEST_CANCEL close policy.
+        abandon: start_child_workflow with ParentClosePolicy.ABANDON — fire and
+        forget; parent does not wait and does not cancel the child on close.
+        Result binding into set_data/variables is out of this thin slice; awaited
+        child ExecutionResult is stored as a bounded JSON summary in outputs.
+        """
+        if not step.child_plan_json:
+            raise ApplicationError("Child workflow plan is missing", non_retryable=True)
+        try:
+            mapping = json.loads(step.input_json)
+            completion = mapping.get("completion", "await") if isinstance(mapping, dict) else None
+            child_plan = decode_child_plan(step.child_plan_json)
+        except (TypeError, ValueError, KeyError, UnicodeError) as error:
+            raise ApplicationError(
+                "Invalid child workflow plan", non_retryable=True
+            ) from error
+        if completion not in {"await", "abandon"}:
+            raise ApplicationError("Invalid child completion mode", non_retryable=True)
+        child_id = f"{workflow.info().workflow_id}:{step.node_id}"
+        self.state = "running"
+        self._event("waiting")
+        if completion == "abandon":
+            await workflow.start_child_workflow(
+                ProofWorkflow.run,
+                child_plan,
+                id=child_id,
+                parent_close_policy=ParentClosePolicy.ABANDON,
+            )
+            summary = json.dumps(
+                {
+                    "workflow_id": child_plan.workflow_id,
+                    "completion": "abandon",
+                    "child_workflow_id": child_id,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        else:
+            result = await workflow.execute_child_workflow(
+                ProofWorkflow.run,
+                child_plan,
+                id=child_id,
+                # Explicit: Temporal's unset default is TERMINATE; REQUEST_CANCEL
+                # matches documented await semantics so child CancelledError runs.
+                parent_close_policy=ParentClosePolicy.REQUEST_CANCEL,
+            )
+            summary = json.dumps(
+                {
+                    "workflow_id": child_plan.workflow_id,
+                    "completion": "await",
+                    "child_workflow_id": child_id,
+                    "completed_nodes": list(result.completed_nodes),
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        if len(summary.encode()) > 65536:
+            raise ApplicationError("Child workflow output exceeds proof limit", non_retryable=True)
+        outputs[step.node_id] = summary
+        if sum(len(value.encode()) for value in outputs.values()) > 131072:
+            raise ApplicationError("Combined outputs exceed proof limit", non_retryable=True)
 
     def _duplicate(
         self, command: ApprovalCommand | DebugCommand | DebugBreakpointCommand
@@ -321,7 +400,9 @@ class ProofWorkflow:
         ):
             raise ApplicationError("Breakpoint change requires a paused Dev step", type="Conflict")
         executable = {
-            step.node_id for step in plan.steps if step.kind in {"activity", "approval", "wait"}
+            step.node_id
+            for step in plan.steps
+            if step.kind in {"activity", "approval", "wait", "child_workflow"}
         }
         targets = command.breakpoints
         if (
