@@ -142,12 +142,8 @@ export default function CanvasConnectLayer({
           AUTO_CONNECT_RADIUS,
           current.replaceEdgeId,
         );
-      if (!snap) {
-        onConnectError(
-          "Drop on a valid input port (or near a valid neighbor) to connect.",
-        );
-        return;
-      }
+      // Release away from a valid neighbor cancels quietly (not an error).
+      if (!snap) return;
       const targetPort =
         snap.port ||
         defaultTargetPort(
