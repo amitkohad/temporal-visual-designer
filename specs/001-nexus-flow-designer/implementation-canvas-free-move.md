@@ -13,6 +13,6 @@ Disjoint from palette drag-drop (TVD-28) and connector drawing (TVD-31). Shared 
 
 ## Verification
 
-- Vitest: model multi-select/`moveMany`, canvas geometry helpers, layout-only save of moved positions, App component suite
-- Playwright Chromium: shift-click multi-select, drag group move, edge ids retained, arrow nudge
+- Vitest: **347 passed** (includes model multi-select/`moveMany`, canvas geometry helpers, layout-only save of moved positions, App suite)
+- Playwright Chromium designer suite: **6 passed** (shift-click multi-select, drag group move, edge ids retained, arrow nudge, prior authoring cases)
 - Does **not** claim full WCAG/AT certification, snap/align (TVD-30), or connector authoring
