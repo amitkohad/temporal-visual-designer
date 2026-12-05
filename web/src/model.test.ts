@@ -163,6 +163,33 @@ describe("local designer document", () => {
     },
   );
 
+  it("replaces the document for connector edits while preserving undo", () => {
+    const original = freeze(initialState());
+    const next = {
+      nodes: original.document.nodes,
+      edges: original.document.edges.map((edge) =>
+        edge.id === "decision-approved"
+          ? { ...edge, target: "status" }
+          : edge,
+      ),
+    };
+    const replaced = editorReducer(original, {
+      type: "replace",
+      document: next,
+      selectedId: "decision",
+    });
+    expect(
+      replaced.document.edges.find((edge) => edge.id === "decision-approved")
+        ?.target,
+    ).toBe("status");
+    expect(replaced.past).toHaveLength(1);
+    const undone = editorReducer(replaced, { type: "undo" });
+    expect(
+      undone.document.edges.find((edge) => edge.id === "decision-approved")
+        ?.target,
+    ).toBe("reference");
+  });
+
   it("moves a node within bounds without changing its identity or edges", () => {
     const original = freeze(initialState());
     const moved = editorReducer(original, {

@@ -168,6 +168,11 @@ export type EditorAction =
       kind: "approval" | "timer" | "subworkflow";
       afterId: string;
     }
+  | {
+      type: "replace";
+      document: DesignerDocument<string>;
+      selectedId?: string;
+    }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -318,6 +323,22 @@ export function editorReducer<K extends string = NodeKind>(
       future: state.future.slice(1),
       selectedId: selection(document, state.selectedId),
     };
+  }
+  if (action.type === "replace") {
+    if (
+      !action.document ||
+      !Array.isArray(action.document.nodes) ||
+      !Array.isArray(action.document.edges) ||
+      action.document.nodes.length < 1 ||
+      action.document.nodes.length > NODE_LIMIT ||
+      action.document.edges.length > 200
+    )
+      return state;
+    return commit(
+      state,
+      action.document as DesignerDocument<K>,
+      action.selectedId ?? state.selectedId,
+    );
   }
   if (action.type === "insert") {
     if (
