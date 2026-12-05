@@ -1,9 +1,10 @@
 """Built-in activity descriptors served beside the scoped catalog (ADR 0073, F08-T05s).
 
-The built-in HTTP JSON descriptor is metadata only: it has no Python artifact, no publish
-operation and no worker capability of its own. It is visible and pinnable in Dev, resolves to
-itself without a source bundle, and never widens what the scoped catalog serves for any other
-reference. Live HTTP, email and custom activities are not registered here.
+Built-in HTTP JSON and blob get/put descriptors are metadata only: they have no Python
+artifact, no publish operation and no worker capability of their own. They are visible and
+pinnable in Dev, resolve to themselves without a source bundle, and never widen what the
+scoped catalog serves for any other reference. Live HTTP/blob, email and custom activities
+are not registered here.
 """
 
 from collections.abc import Callable
@@ -12,11 +13,19 @@ from typing import Protocol
 
 from nexusflow.contracts.models import ActivityDescriptor, ActivityRef, Scope
 from nexusflow.modules.connectors.activity_descriptor import http_json_activity_descriptor
+from nexusflow.modules.connectors.blob_descriptor import (
+    blob_get_activity_descriptor,
+    blob_put_activity_descriptor,
+)
 from nexusflow.modules.project_versioning.types import ResolvedArtifact
 
 BUILTIN_PALETTE_ENVIRONMENTS: frozenset[str] = frozenset({"dev"})
 
-_FACTORIES: tuple[Callable[[], ActivityDescriptor], ...] = (http_json_activity_descriptor,)
+_FACTORIES: tuple[Callable[[], ActivityDescriptor], ...] = (
+    http_json_activity_descriptor,
+    blob_get_activity_descriptor,
+    blob_put_activity_descriptor,
+)
 
 
 class PinnedCatalog(Protocol):
