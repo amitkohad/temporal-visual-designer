@@ -16,7 +16,7 @@ import {
   decisionPorts,
   httpMappingFields,
 } from "./workflow-edit-wire";
-import { retryPolicyWire } from "./retry-policy";
+import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
 
 const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
@@ -502,16 +502,22 @@ function graphWireNode(
     : { activity_ref: null, maximum_iterations: null, policy: null };
   if (node.kind === "http") {
     if (!node.http) throw new Error();
+    const authored = node.policy ? retryPolicyWire(node.policy) : null;
+    // Prefer the stored wire object when compact authored policy matches, so
+    // projection defaults do not expand `{timeout_seconds, maximum_attempts}`.
+    const policy =
+      authored && isObject(base.policy) && sameRetryPolicyWire(authored, base.policy)
+        ? base.policy
+        : (authored ??
+          (isObject(base.policy)
+            ? base.policy
+            : { timeout_seconds: 30, maximum_attempts: 1 }));
     return {
       ...base,
       node_id: node.id,
       kind: "activity",
       activity_ref: { ...HTTP_JSON_ACTIVITY_REF },
-      policy: node.policy
-        ? { ...retryPolicyWire(node.policy) }
-        : isObject(base.policy)
-          ? base.policy
-          : { timeout_seconds: 30, maximum_attempts: 1 },
+      policy,
       named_ports: { inputs: ["in"], outputs: ["out"] },
       input_mapping: {
         ...priorMapping(existing),
