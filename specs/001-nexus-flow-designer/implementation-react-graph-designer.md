@@ -19,6 +19,7 @@ execution, Entra sign-in or production providers. Contract source: ADR 0073 and 
 | TVD-19 / F03-T004e palette | Variables as Activity palette entry (`set_data` / schema-typed assign; graph.v1 rejected honestly) | `variables-edit.ts`, `VariablesEditor.tsx`, [implementation-variables-palette.md](./implementation-variables-palette.md) |
 | TVD-28 / F03-T004e canvas | Drag Activity palette cards onto the custom canvas (ghost, valid/invalid targets, Escape cancel, click fallback) | `palette-dnd.ts`, `PaletteDragLayer.tsx`, [implementation-palette-drag-drop.md](./implementation-palette-drag-drop.md) |
 | TVD-31 / canvas connectors | Port-to-port draw, auto-connect near valid neighbors, rewire, delete; decision/fork/join rules | `canvas-connect.ts`, `CanvasConnectLayer.tsx`, [implementation-react-canvas-connectors.md](./implementation-react-canvas-connectors.md) |
+| TVD-29 / canvas free move | Shift-click/marquee multi-select, drag reposition with live edge preview, keyboard nudge | `canvas-selection.ts`, `Canvas.tsx`, [implementation-canvas-free-move.md](./implementation-canvas-free-move.md) |
 | F03-T007e | Component and mocked-HTTP Chromium acceptance | `web/src/workflow-edit-graph.test.ts`, `web/tests/ProjectsGraph.test.tsx`, `web/e2e/graph-designer.spec.ts` |
 | F03-T008e | Runtime resolution (`graph.v1` vs `proof.v1`), activation with the resolved runtime, run deep-link, per-node progress overlay from `GET .../executions/{id}/progress` | `web/src/release-api.ts`, `web/src/ReleaseControls.tsx`, `web/src/Projects.tsx`, `web/src/Canvas.tsx` |
 
