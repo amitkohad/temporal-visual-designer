@@ -180,11 +180,22 @@ def test_rejects_invalid_wait_duration(definition, binding, scope, delay):
 
 def test_compiles_wait_and_activity_policy(definition, binding, scope):
     definition["nodes"][1].update(kind="wait", input_mapping={"seconds": 1.5})
-    definition["nodes"][2]["policy"] = {"timeout_seconds": 60, "maximum_attempts": 3}
+    definition["nodes"][2]["policy"] = {
+        "timeout_seconds": 60,
+        "maximum_attempts": 3,
+        "initial_interval_seconds": 0.5,
+        "backoff_coefficient": 1.5,
+        "maximum_interval_seconds": 12,
+        "non_retryable_error_types": ["ValidationError"],
+    }
     plan = compile_plan(json.dumps(definition), binding, scope)
     assert plan.steps[1].delay_seconds == 1.5
     assert plan.steps[2].timeout_seconds == 60
     assert plan.steps[2].maximum_attempts == 3
+    assert plan.steps[2].initial_interval_seconds == 0.5
+    assert plan.steps[2].backoff_coefficient == 1.5
+    assert plan.steps[2].maximum_interval_seconds == 12
+    assert plan.steps[2].non_retryable_error_types == ("ValidationError",)
 
 
 def test_rejects_invalid_graph(definition, binding, scope):

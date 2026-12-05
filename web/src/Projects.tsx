@@ -25,6 +25,7 @@ import {
   WaitDurationEditor,
   type GraphRun,
 } from "./ProjectsGraphEditors";
+import { RetryPolicyEditor } from "./RetryPolicyEditor";
 import {
   insertGraphDecision,
   insertHttpStep,
@@ -729,6 +730,20 @@ export default function Projects({
     if (kind === "decision") insertGraph("decision");
     else if (kind === "wait") insertStep("timer", true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
+    else if (kind === "retry") {
+      if (!selected || selected.kind !== "http") {
+        setError(
+          "Select an HTTP activity step to attach a retry policy (attempts, backoff, non-retryable errors).",
+        );
+        return;
+      }
+      setPaletteOpen(false);
+      setNotice(
+        graphRuntime
+          ? "Retry policy editor opened. graph.v1 pins HTTP policy to descriptor defaults (ADR 0073); custom attempts require a proof.v1 workflow."
+          : "Retry policy editor opened on the selected HTTP activity. Configure attempts, backoff, and non-retryable errors, then save.",
+      );
+    }
   }
   const runGraph: GraphRun = (operation, text) => {
     if (!editor || busyRef.current) return;
@@ -1392,6 +1407,18 @@ export default function Projects({
                     >
                       <img src={childWorkflowAsset} alt="" />
                     </button>
+                    <button
+                      type="button"
+                      aria-label="Browse retry policies"
+                      title="Retry policy"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("retry");
+                      }}
+                    >
+                      <span aria-hidden="true">↻</span>
+                    </button>
                   </aside>
                   <div className="connected-canvas" inert={busy}>
                     <WorkflowCanvas
@@ -1418,6 +1445,7 @@ export default function Projects({
                       canInsert={canInsert}
                       inParallel={inParallel}
                       graphRuntime={graphRuntime}
+                      canConfigureRetry={selected?.kind === "http"}
                       disabled={busy}
                       onAdd={insertFromPalette}
                     />
@@ -1468,6 +1496,13 @@ export default function Projects({
                           node={selected}
                           options={fixtures.options}
                           disabled={busy}
+                          run={runGraph}
+                        />
+                        <RetryPolicyEditor
+                          key={`${selected.id}:retry:${JSON.stringify(selected.policy ?? null)}`}
+                          node={selected}
+                          disabled={busy}
+                          graphRuntime={graphRuntime}
                           run={runGraph}
                         />
                       </>

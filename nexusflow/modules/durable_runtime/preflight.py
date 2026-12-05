@@ -214,6 +214,12 @@ def _compile_plan(
                 artifact_digest=ref.artifact_digest if ref else "",
                 timeout_seconds=policy.timeout_seconds if policy else 30,
                 maximum_attempts=policy.maximum_attempts if policy else 1,
+                initial_interval_seconds=policy.initial_interval_seconds if policy else 1.0,
+                backoff_coefficient=policy.backoff_coefficient if policy else 2.0,
+                maximum_interval_seconds=policy.maximum_interval_seconds if policy else None,
+                non_retryable_error_types=(
+                    policy.non_retryable_error_types if policy else ()
+                ),
                 delay_seconds=delay_seconds,
                 task_approval_json=task_approval_json,
             )

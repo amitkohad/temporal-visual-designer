@@ -674,6 +674,128 @@ test("inserts and configures Wait from the Activity palette on proof.v1", async 
   expect(wait.input_mapping.seconds).toBe(90);
 });
 
+test("attaches Retry policy to an HTTP activity from the Activity palette", async ({
+  page,
+}) => {
+  // Configure/attach pattern on proof.v1 HTTP activity Node.policy. Fake HTTP only.
+  await addCursor(page);
+  const store = { revision: 1, content: initialContent() as any };
+  const writes: any[] = [];
+  await page.route(API, async (route) => {
+    const request = route.request();
+    const url = request.url();
+    const method = request.method();
+    if (url.includes("/project-templates"))
+      return route.fulfill({ json: templateList() });
+    if (url.includes("/mock-fixtures"))
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              scope: { organization_id: "acme", environment_id: "dev" },
+              connection_id: "hr-api",
+              connection_revision: "v1",
+              fixture_digest: digest,
+              stored_bytes: 12,
+            },
+          ],
+          next_after_connection_id: null,
+          next_after_connection_revision: null,
+        },
+      });
+    if (url.endsWith("/validation")) return route.fulfill({ json: [] });
+    if (url.includes("/projects?"))
+      return route.fulfill({
+        json: [
+          {
+            scope: { organization_id: "acme", environment_id: "dev" },
+            project_id: "flow",
+            name: "Retry palette",
+            head_revision: store.revision,
+          },
+        ],
+      });
+    if (method === "PUT" && url.endsWith("/projects/flow")) {
+      const body = request.postDataJSON();
+      writes.push(body);
+      store.revision += 1;
+      store.content = body.content;
+      return route.fulfill({ json: revisionOf(store) });
+    }
+    if (method === "GET" && url.endsWith("/projects/flow"))
+      return route.fulfill({ json: revisionOf(store) });
+    if (method === "GET" && url.endsWith("/activation"))
+      return route.fulfill({ json: { revision: 0, release_id: null } });
+    return route.fulfill({ status: 404, json: { code: "not_found" } });
+  });
+
+  await page.goto("/");
+  await click(
+    page,
+    page.getByRole("button", { name: "Projects", exact: true }),
+  );
+  await page.getByLabel("Organization ID", { exact: true }).fill("acme");
+  await page.getByLabel("Environment ID", { exact: true }).fill("dev");
+  await page.getByLabel("Access token", { exact: true }).fill(TOKEN);
+  await click(page, page.getByRole("button", { name: "Connect", exact: true }));
+  await click(
+    page,
+    page.getByRole("button", { name: "Open flow", exact: true }),
+  );
+  await click(
+    page,
+    page.getByRole("button", { name: "Select start", exact: true }).first(),
+  );
+  await click(
+    page,
+    page.getByRole("button", { name: "Insert HTTP step", exact: true }),
+  );
+  await expect(
+    page.getByRole("region", { name: "Retry policy" }),
+  ).toBeVisible();
+  await click(
+    page,
+    page.getByRole("button", { name: "Activities", exact: true }),
+  );
+  const catalog = page.getByRole("region", { name: "Activity catalog" });
+  await catalog.getByLabel("Search activities").fill("backoff");
+  await click(
+    page,
+    catalog.getByRole("button", {
+      name: "Configure Retry policy",
+      exact: true,
+    }),
+  );
+  const retry = page.getByRole("region", { name: "Retry policy" });
+  await retry.getByLabel("Maximum attempts").fill("3");
+  await retry.getByLabel("Backoff coefficient").fill("1.5");
+  await retry
+    .getByLabel(/Non-retryable error types/)
+    .fill("ValidationError");
+  await click(
+    page,
+    retry.getByRole("button", { name: "Apply retry policy", exact: true }),
+  );
+  await expect(page.getByText(/Retry policy updated \(3 attempts/)).toBeVisible();
+  await click(page, page.getByRole("button", { name: "Save project" }));
+  await expect(page.getByText("Saved project revision 2.")).toBeVisible();
+  expect(writes).toHaveLength(1);
+  const activity = (writes[0].content.workflows[0].nodes as WireNode[]).find(
+    (node) => node.kind === "activity",
+  ) as WireNode & {
+    policy: {
+      maximum_attempts: number;
+      backoff_coefficient: number;
+      non_retryable_error_types: string[];
+    };
+  };
+  expect(activity.policy.maximum_attempts).toBe(3);
+  expect(activity.policy.backoff_coefficient).toBe(1.5);
+  expect(activity.policy.non_retryable_error_types).toEqual([
+    "ValidationError",
+  ]);
+});
+
 function revisionOf(store: { revision: number; content: unknown }) {
   return {
     project_id: "flow",
