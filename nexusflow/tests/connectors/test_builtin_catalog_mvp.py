@@ -12,6 +12,10 @@ import pytest
 
 from nexusflow.contracts.graph import HTTP_JSON_ACTIVITY_REF
 from nexusflow.contracts.models import ActivityDescriptor, ActivityRef, Scope
+from nexusflow.modules.connectors.blob_descriptor import (
+    blob_get_activity_ref,
+    blob_put_activity_ref,
+)
 from nexusflow.modules.connectors.builtin_catalog import (
     BuiltinActivityCatalog,
     builtin_activity_descriptors,
@@ -49,17 +53,31 @@ class Inner:
         return ResolvedArtifact(reference) if reference == CUSTOM else None
 
 
-def test_descriptor_is_pinned_to_the_frozen_http_json_ref():
-    (descriptor,) = builtin_activity_descriptors()
-    assert descriptor.activity_ref == HTTP_JSON_ACTIVITY_REF
-    assert descriptor.activity_ref.activity_id == "nexus.http.json"
+def test_descriptors_include_http_and_blob_builtins():
+    descriptors = builtin_activity_descriptors()
+    assert len(descriptors) == 3
+    refs = [descriptor.activity_ref for descriptor in descriptors]
+    assert refs == [
+        HTTP_JSON_ACTIVITY_REF,
+        blob_get_activity_ref(),
+        blob_put_activity_ref(),
+    ]
+    assert refs[0].activity_id == "nexus.http.json"
+    assert refs[1].activity_id == "nexus.blob.get"
+    assert refs[2].activity_id == "nexus.blob.put"
 
 
-def test_palette_lists_the_node_for_dev_only():
+def test_palette_lists_all_three_builtins_for_dev_only():
     assert [d.activity_ref for d in BuiltinActivityCatalog(DEV).palette()] == [
-        HTTP_JSON_ACTIVITY_REF
+        HTTP_JSON_ACTIVITY_REF,
+        blob_get_activity_ref(),
+        blob_put_activity_ref(),
     ]
     assert BuiltinActivityCatalog(DEV).palette("http")
+    assert {d.activity_ref.activity_id for d in BuiltinActivityCatalog(DEV).palette("blob")} == {
+        "nexus.blob.get",
+        "nexus.blob.put",
+    }
     assert BuiltinActivityCatalog(DEV).palette("no-such-activity") == ()
     assert BuiltinActivityCatalog(STAGING).palette() == ()
 
@@ -84,6 +102,10 @@ def test_builtin_resolves_without_a_python_artifact():
     catalog = BuiltinActivityCatalog(DEV)
     assert catalog.resolve(HTTP_JSON_ACTIVITY_REF) == ResolvedArtifact(HTTP_JSON_ACTIVITY_REF)
     assert catalog.descriptor(HTTP_JSON_ACTIVITY_REF) is not None
+    assert catalog.resolve(blob_get_activity_ref()) == ResolvedArtifact(blob_get_activity_ref())
+    assert catalog.resolve(blob_put_activity_ref()) == ResolvedArtifact(blob_put_activity_ref())
+    assert catalog.descriptor(blob_get_activity_ref()) is not None
+    assert catalog.descriptor(blob_put_activity_ref()) is not None
 
 
 def test_non_matching_digest_and_other_scopes_fall_through_to_the_inner_catalog():
