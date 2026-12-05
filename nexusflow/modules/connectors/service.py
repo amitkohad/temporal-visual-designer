@@ -67,24 +67,24 @@ class ConnectionService:
     ) -> ConnectionMetadata:
         if not isinstance(value, ConnectionMetadata) or not isinstance(value.scope, Scope):
             raise ValueError("Invalid connection metadata")
-        parsed = ConnectionMetadata.model_validate(
-            {
-                "scope": {
-                    "organization_id": value.scope.organization_id,
-                    "environment_id": value.scope.environment_id,
-                },
-                "connection_id": value.connection_id,
-                "connection_revision": value.connection_revision,
-                "revision": value.revision,
-                "connector_type": value.connector_type,
-                "connector_version": value.connector_version,
-                "definition_digest": value.definition_digest,
-                "has_secret_reference": value.has_secret_reference,
-                "actor_id": value.actor_id,
-                "created_at": value.created_at,
+        document = {
+            "scope": {
+                "organization_id": value.scope.organization_id,
+                "environment_id": value.scope.environment_id,
             },
-            strict=True,
-        )
+            "connection_id": value.connection_id,
+            "connection_revision": value.connection_revision,
+            "revision": value.revision,
+            "connector_type": value.connector_type,
+            "connector_version": value.connector_version,
+            "definition_digest": value.definition_digest,
+            "has_secret_reference": value.has_secret_reference,
+            "actor_id": value.actor_id,
+            "created_at": value.created_at,
+        }
+        if value.auth_kind is not None:
+            document["auth_kind"] = value.auth_kind
+        parsed = ConnectionMetadata.model_validate(document, strict=True)
         timestamp = datetime.fromisoformat(parsed.created_at)
         if (
             parsed.scope != scope
@@ -103,16 +103,24 @@ class ConnectionService:
     ) -> ConnectionMetadata:
         actor = self._authorize(scope, connection_id, revision)
         try:
-            request = HTTPConnectionWrite.model_validate(
-                {
-                    "connector_type": request.connector_type,
-                    "connector_version": request.connector_version,
-                    "base_origin": request.base_origin,
-                    "allowed_origins": request.allowed_origins,
-                    "secret_reference": request.secret_reference,
-                },
-                strict=True,
-            )
+            payload = {
+                "connector_type": request.connector_type,
+                "connector_version": request.connector_version,
+                "base_origin": request.base_origin,
+                "allowed_origins": request.allowed_origins,
+                "secret_reference": request.secret_reference,
+            }
+            if request.connector_version == "1.1.0":
+                payload.update(
+                    {
+                        "auth_kind": request.auth_kind,
+                        "auth_header_name": request.auth_header_name,
+                        "oauth_token_url": request.oauth_token_url,
+                        "oauth_client_id": request.oauth_client_id,
+                        "oauth_scopes": request.oauth_scopes,
+                    }
+                )
+            request = HTTPConnectionWrite.model_validate(payload, strict=True)
             definition = canonical(request.model_dump(mode="json"))
             if len(definition.encode()) > 16384:
                 raise ValueError
@@ -126,9 +134,12 @@ class ConnectionService:
                 connection_id,
                 revision,
             )
-            if metadata.definition_digest != digest(
-                request.model_dump(mode="json")
-            ) or metadata.has_secret_reference != (request.secret_reference is not None):
+            if (
+                metadata.definition_digest != digest(request.model_dump(mode="json"))
+                or metadata.has_secret_reference != (request.secret_reference is not None)
+                or metadata.connector_version != request.connector_version
+                or metadata.auth_kind != request.auth_kind
+            ):
                 raise ValueError("Connection definition binding is invalid")
             return metadata
 

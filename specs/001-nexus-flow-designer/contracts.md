@@ -335,6 +335,14 @@ registration remains off until the live profile exists. Production secret provid
 public egress, durable live-effect recovery, palette publication and F04-T007 remain
 outside this subset.
 
+## C09 HTTP auth_kind / OAuth metadata subset
+
+[ADR 0074](../../docs/decisions/0074-http-auth-connection-kinds.md) freezes
+connector version 1.1.0 `auth_kind` (`none` / `auth_header` / `oauth`) with private
+OAuth token URL / client ID / scopes, public `auth_kind` on metadata, Basic beside
+Bearer in the local-demo secret map, and mock-first Designer palette HTTP authoring.
+Live token-endpoint exchange and production Entra remain outside this subset.
+
 ## MVP Dev-loop subset (UI coordination)
 
 Phase 0 freezes the business-user Dev closed loop for parallel React work

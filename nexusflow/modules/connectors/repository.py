@@ -206,10 +206,12 @@ class SQLiteConnectionRepository:
                         connection_id=connection_id,
                         connection_revision=connection_revision,
                         revision=highest + 1,
+                        connector_version=request.connector_version,
                         definition_digest=digest(request.model_dump(mode="json")),
                         has_secret_reference=request.secret_reference is not None,
                         actor_id=actor_id,
                         created_at=datetime.now(UTC).isoformat(),
+                        auth_kind=request.auth_kind,
                     )
                     self._db.execute(
                         "INSERT INTO http_connections VALUES(?,?,?,?,?,?,?,?)",

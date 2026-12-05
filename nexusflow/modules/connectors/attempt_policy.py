@@ -18,7 +18,10 @@ def checked_attempt(request: HTTPAttemptRequest, max_request_bytes: int) -> HTTP
             request.authorization is not None
             and (
                 type(request.authorization) is not str
-                or not request.authorization.startswith("Bearer ")
+                or not (
+                    request.authorization.startswith("Bearer ")
+                    or request.authorization.startswith("Basic ")
+                )
                 or not 8 <= len(request.authorization) <= 8200
                 or any(ord(char) < 32 or ord(char) == 127 for char in request.authorization)
             )

@@ -727,7 +727,10 @@ export default function Projects({
     );
   }
   function insertFromPalette(kind: DesignerPaletteKind) {
-    if (kind === "decision") insertGraph("decision");
+    if (kind === "http") {
+      insertGraph("http");
+      setPaletteOpen(false);
+    } else if (kind === "decision") insertGraph("decision");
     else if (kind === "wait") insertStep("timer", true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
     else if (kind === "retry") {
@@ -760,7 +763,7 @@ export default function Projects({
     if (kind === "http")
       runGraph(
         (doc) => insertHttpStep(doc, selected.id),
-        "HTTP step inserted.",
+        "HTTP step inserted from the Activity palette (mock fixture path). Configure connection and fixture in step properties; auth/OAuth labels live under Connections.",
       );
     else if (kind === "decision") {
       runGraph(
@@ -1418,6 +1421,18 @@ export default function Projects({
                       }}
                     >
                       <span aria-hidden="true">↻</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Browse HTTP"
+                      title="HTTP"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("http");
+                      }}
+                    >
+                      <span aria-hidden="true">⇄</span>
                     </button>
                   </aside>
                   <div className="connected-canvas" inert={busy}>

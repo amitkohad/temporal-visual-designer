@@ -5,7 +5,9 @@
  * (timer sleep / child workflow); ADR 0073 rejects both in graph.v1 — keep them
  * on the proof path with honest UX rather than widening the graph contract.
  * Retry policy attaches to a selected HTTP activity via Node.policy (configure
- * pattern, not a wrapper).
+ * pattern, not a wrapper). HTTP is the built-in `nexus.http.json` activity
+ * (mock-first Dev; auth-header/OAuth connection kinds are connection metadata —
+ * live stays opt-in, not production Entra).
  */
 
 import { RETRY_PALETTE_ENTRY } from "./retry-palette";
@@ -13,6 +15,7 @@ import { RETRY_PALETTE_ENTRY } from "./retry-palette";
 export type DesignerPaletteKind =
   | "decision"
   | "wait"
+  | "http"
   | "child_workflow"
   | "retry";
 
@@ -37,6 +40,25 @@ export type DesignerPaletteEntry = {
 };
 
 export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
+  {
+    kind: "http",
+    label: "HTTP",
+    detail:
+      "HTTP JSON request against a Dev mock fixture (auth-header/OAuth connections supported; live opt-in only).",
+    keywords: [
+      "http",
+      "json",
+      "api",
+      "rest",
+      "oauth",
+      "auth",
+      "bearer",
+      "mock",
+      "nexus.http.json",
+    ],
+    outsideParallel: false,
+    proofOnly: false,
+  },
   {
     kind: "decision",
     label: "Decision",

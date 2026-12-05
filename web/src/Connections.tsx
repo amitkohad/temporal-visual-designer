@@ -94,6 +94,15 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
     "https://api.example.com",
   );
   const [secretReference, setSecretReference] = useState("");
+  const [authKind, setAuthKind] = useState<"none" | "auth_header" | "oauth">(
+    "none",
+  );
+  const [oauthTokenUrl, setOauthTokenUrl] = useState(
+    "https://login.example.com/oauth2/v2.0/token",
+  );
+  const [oauthClientId, setOauthClientId] = useState("hr-client");
+  const [oauthScopes, setOauthScopes] = useState("api.read");
+  const [useAuthAware, setUseAuthAware] = useState(false);
   const [revisions, setRevisions] = useState<ConnectionMetadata[]>([]);
   const [fixtures, setFixtures] = useState<HTTPMockFixtureMetadata[]>([]);
   const [options, setOptions] = useState<ConnectionPickOption[]>([]);
@@ -304,10 +313,38 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
           "Secret reference must be an opaque identifier label, not a credential.",
         );
       }
+      if (
+        useAuthAware &&
+        authKind !== "none" &&
+        !secretReference.trim()
+      ) {
+        throw new Error(
+          "Auth-header and OAuth connections need an opaque secret reference label.",
+        );
+      }
+      if (useAuthAware && authKind === "oauth") {
+        if (!oauthTokenUrl.trim() || !oauthClientId.trim()) {
+          throw new Error("OAuth connections need token URL and client ID.");
+        }
+        if (!isIdentifier(oauthClientId.trim())) {
+          throw new Error("OAuth client ID must be a stable identifier.");
+        }
+      }
       const body = createConnectionWrite(
         baseOrigin,
         origins,
         secretReference.trim() || undefined,
+        useAuthAware
+          ? {
+              authKind,
+              oauthTokenUrl: oauthTokenUrl.trim(),
+              oauthClientId: oauthClientId.trim(),
+              oauthScopes: oauthScopes
+                .split(/[\n,\s]+/)
+                .map((item) => item.trim())
+                .filter(Boolean),
+            }
+          : undefined,
       );
       const metadata = await session.client.putConnection(
         connectionId,
@@ -317,7 +354,9 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
       setSelectedConnection(metadata);
       await refreshCatalog(session.client, connectionId, connectionRevision);
       setNotice(
-        `Saved HTTP connection ${metadata.connection_id}/${metadata.connection_revision}. Origins stay private; digest ${metadata.definition_digest.slice(0, 18)}…`,
+        `Saved HTTP connection ${metadata.connection_id}/${metadata.connection_revision}${
+          metadata.auth_kind ? ` (${metadata.auth_kind})` : ""
+        }. Origins and OAuth fields stay private; digest ${metadata.definition_digest.slice(0, 18)}…`,
       );
     } catch (err) {
       setError(messageFor(err));
@@ -529,13 +568,16 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
         </div>
       </header>
       <p className="nf-connections-boundary">
-        Register Dev HTTP connection revisions, email SMTP connection metadata,
-        and author JSON mock fixtures through existing admin APIs. Email
-        metadata registration is available here; live send needs{" "}
+        Register Dev HTTP connection revisions (credential-free, auth-header, or
+        OAuth metadata), email SMTP connection metadata, and author JSON mock
+        fixtures through existing admin APIs. HTTP auth kinds store opaque secret
+        labels only — never tokens. Live HTTP needs{" "}
+        <code>enable-live-http</code> + <code>put-secret</code>; OAuth metadata
+        is not production Entra. Email live send needs{" "}
         <code>enable-live-email</code> + <code>put-smtp-secret</code> and is not
         production SMTP. Mocks are digest-pinned fixtures for local testing —
         they are not live SMTP, public egress, or production providers. This UI
-        does not send mail.
+        does not send mail or call token endpoints.
       </p>
       {error && (
         <p className="nf-connections-error" role="alert">
@@ -693,8 +735,10 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
             <form className="nf-connections-panel" onSubmit={saveConnection}>
               <h2>Register HTTP connection</h2>
               <p>
-                Metadata-only registry. Origins and secret reference labels are
-                never returned by GET; only digests and flags are public.
+                Metadata-only registry. Origins, secret labels, OAuth token URLs,
+                and client IDs stay private; GET returns digests,{" "}
+                <code>auth_kind</code>, and flags only. Prefer mock fixtures in
+                Dev; live secrets stay opt-in.
               </p>
               <fieldset disabled={busy}>
                 <label htmlFor="conn-base-origin">Base origin</label>
@@ -713,8 +757,45 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
                   onChange={(event) => setAllowedOrigins(event.target.value)}
                   spellCheck={false}
                 />
+                <label htmlFor="conn-auth-aware">
+                  <input
+                    id="conn-auth-aware"
+                    type="checkbox"
+                    checked={useAuthAware}
+                    onChange={(event) => setUseAuthAware(event.target.checked)}
+                  />{" "}
+                  Auth-aware connection (1.1.0 auth_kind)
+                </label>
+                {useAuthAware && (
+                  <>
+                    <label htmlFor="conn-auth-kind">Auth kind</label>
+                    <select
+                      id="conn-auth-kind"
+                      value={authKind}
+                      onChange={(event) =>
+                        setAuthKind(
+                          event.target.value as
+                            | "none"
+                            | "auth_header"
+                            | "oauth",
+                        )
+                      }
+                    >
+                      <option value="none">none (credential-free)</option>
+                      <option value="auth_header">
+                        auth_header (Bearer/Basic secret label)
+                      </option>
+                      <option value="oauth">
+                        oauth (metadata + access-token label; not Entra)
+                      </option>
+                    </select>
+                  </>
+                )}
                 <label htmlFor="conn-secret-ref">
-                  Secret reference (optional label)
+                  Secret reference{" "}
+                  {useAuthAware && authKind !== "none"
+                    ? "(required opaque label)"
+                    : "(optional label)"}
                 </label>
                 <input
                   id="conn-secret-ref"
@@ -723,7 +804,41 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
                   autoComplete="off"
                   maxLength={128}
                   spellCheck={false}
+                  disabled={useAuthAware && authKind === "none"}
                 />
+                {useAuthAware && authKind === "oauth" && (
+                  <>
+                    <label htmlFor="conn-oauth-token-url">
+                      OAuth token URL (stored privately; not called here)
+                    </label>
+                    <input
+                      id="conn-oauth-token-url"
+                      value={oauthTokenUrl}
+                      onChange={(event) => setOauthTokenUrl(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                    <label htmlFor="conn-oauth-client-id">OAuth client ID</label>
+                    <input
+                      id="conn-oauth-client-id"
+                      value={oauthClientId}
+                      onChange={(event) => setOauthClientId(event.target.value)}
+                      autoComplete="off"
+                      maxLength={128}
+                      spellCheck={false}
+                    />
+                    <label htmlFor="conn-oauth-scopes">
+                      OAuth scopes (space or comma separated)
+                    </label>
+                    <input
+                      id="conn-oauth-scopes"
+                      value={oauthScopes}
+                      onChange={(event) => setOauthScopes(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </>
+                )}
                 <div className="nf-connections-actions">
                   <button type="submit" className="nf-connections-primary">
                     Save connection revision
@@ -739,6 +854,11 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
                   </code>
                   <br />
                   Digest: <code>{selectedConnection.definition_digest}</code>
+                  <br />
+                  Version: <code>{selectedConnection.connector_version}</code>
+                  <br />
+                  Auth kind:{" "}
+                  <code>{selectedConnection.auth_kind ?? "legacy"}</code>
                   <br />
                   Secret reference present:{" "}
                   {selectedConnection.has_secret_reference ? "yes" : "no"}

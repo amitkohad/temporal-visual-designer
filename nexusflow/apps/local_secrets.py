@@ -71,7 +71,7 @@ class LocalSecretStore:
                 if (
                     type(entry) is not dict
                     or entry.keys() != {"scheme", "token"}
-                    or entry["scheme"] not in {"Bearer"}
+                    or entry["scheme"] not in {"Bearer", "Basic"}
                 ):
                     raise ValueError
                 result[reference] = HTTPAuthorizationCredential(entry["scheme"], entry["token"])

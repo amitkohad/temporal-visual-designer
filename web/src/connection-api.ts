@@ -18,16 +18,21 @@ export type HttpMethod =
   | "DELETE"
   | "OPTIONS";
 
+export type HttpAuthKind = "none" | "auth_header" | "oauth";
+export type HttpConnectorVersion = "1.0.0" | "1.1.0";
+
 export interface ConnectionMetadata {
   connection_id: string;
   connection_revision: string;
   revision: number;
   connector_type: "http";
-  connector_version: "1.0.0";
+  connector_version: HttpConnectorVersion;
   definition_digest: string;
   has_secret_reference: boolean;
   actor_id: string;
   created_at: string;
+  /** Present on 1.1.0 auth-aware revisions; omitted for legacy 1.0.0. */
+  auth_kind?: HttpAuthKind;
 }
 
 export interface ConnectionPage {
@@ -37,10 +42,15 @@ export interface ConnectionPage {
 
 export interface HTTPConnectionWrite {
   connector_type: "http";
-  connector_version: "1.0.0";
+  connector_version: HttpConnectorVersion;
   base_origin: string;
   allowed_origins: string[];
   secret_reference?: string | null;
+  auth_kind?: HttpAuthKind;
+  auth_header_name?: string | null;
+  oauth_token_url?: string | null;
+  oauth_client_id?: string | null;
+  oauth_scopes?: string[] | null;
 }
 
 export interface HTTPMockFixtureWrite {
@@ -187,7 +197,8 @@ function parseConnectionMetadata(
     !isIdentifier(value.connection_revision) ||
     !positive(value.revision) ||
     value.connector_type !== "http" ||
-    value.connector_version !== "1.0.0" ||
+    (value.connector_version !== "1.0.0" &&
+      value.connector_version !== "1.1.0") ||
     !isDigest(value.definition_digest) ||
     typeof value.has_secret_reference !== "boolean" ||
     !isIdentifier(value.actor_id) ||
@@ -196,17 +207,30 @@ function parseConnectionMetadata(
     value.created_at.length > 64
   )
     throw new Error();
+  const authKind = value.auth_kind;
+  if (
+    authKind !== undefined &&
+    authKind !== "none" &&
+    authKind !== "auth_header" &&
+    authKind !== "oauth"
+  )
+    throw new Error();
+  if (value.connector_version === "1.0.0" && authKind !== undefined)
+    throw new Error();
+  if (value.connector_version === "1.1.0" && authKind === undefined)
+    throw new Error();
   parseScope(value.scope, organizationId, environmentId);
   return {
     connection_id: value.connection_id,
     connection_revision: value.connection_revision,
     revision: value.revision,
     connector_type: "http",
-    connector_version: "1.0.0",
+    connector_version: value.connector_version,
     definition_digest: value.definition_digest,
     has_secret_reference: value.has_secret_reference,
     actor_id: value.actor_id,
     created_at: value.created_at,
+    ...(authKind !== undefined ? { auth_kind: authKind } : {}),
   };
 }
 
@@ -617,9 +641,10 @@ export function createConnectionClient(
         throw new ProjectApiError("invalid_request");
       if (validateHttpsOrigin(body.base_origin))
         throw new ProjectApiError("invalid_request");
+      const version = body.connector_version ?? "1.0.0";
       const payload: JsonObject = {
         connector_type: "http",
-        connector_version: "1.0.0",
+        connector_version: version,
         base_origin: body.base_origin,
         allowed_origins: body.allowed_origins,
       };
@@ -627,6 +652,41 @@ export function createConnectionClient(
         if (!isIdentifier(body.secret_reference))
           throw new ProjectApiError("invalid_request");
         payload.secret_reference = body.secret_reference;
+      }
+      if (version === "1.1.0") {
+        if (
+          body.auth_kind !== "none" &&
+          body.auth_kind !== "auth_header" &&
+          body.auth_kind !== "oauth"
+        )
+          throw new ProjectApiError("invalid_request");
+        payload.auth_kind = body.auth_kind;
+        if (body.auth_header_name != null && body.auth_header_name !== "") {
+          if (body.auth_header_name !== "Authorization")
+            throw new ProjectApiError("invalid_request");
+          payload.auth_header_name = body.auth_header_name;
+        }
+        if (body.auth_kind === "oauth") {
+          if (
+            typeof body.oauth_token_url !== "string" ||
+            typeof body.oauth_client_id !== "string" ||
+            !isIdentifier(body.oauth_client_id)
+          )
+            throw new ProjectApiError("invalid_request");
+          payload.oauth_token_url = body.oauth_token_url;
+          payload.oauth_client_id = body.oauth_client_id;
+          if (body.oauth_scopes != null) {
+            if (
+              !Array.isArray(body.oauth_scopes) ||
+              body.oauth_scopes.length > 16 ||
+              body.oauth_scopes.some(
+                (scope) => typeof scope !== "string" || !scope.trim(),
+              )
+            )
+              throw new ProjectApiError("invalid_request");
+            payload.oauth_scopes = body.oauth_scopes;
+          }
+        }
       }
       const value = await request(
         `/connections/${connectionId}/revisions/${revision}`,
@@ -867,20 +927,46 @@ export function createConnectionWrite(
   baseOrigin: string,
   allowedOrigins: string[],
   secretReference?: string,
+  options?: {
+    authKind?: HttpAuthKind;
+    oauthTokenUrl?: string;
+    oauthClientId?: string;
+    oauthScopes?: string[];
+  },
 ): HTTPConnectionWrite {
   const origins = [
     ...new Set(allowedOrigins.map((item) => item.trim()).filter(Boolean)),
   ];
   if (!origins.includes(baseOrigin.trim())) origins.unshift(baseOrigin.trim());
-  return {
+  const authKind = options?.authKind;
+  if (!authKind) {
+    return {
+      connector_type: "http",
+      connector_version: "1.0.0",
+      base_origin: baseOrigin.trim(),
+      allowed_origins: origins,
+      ...(secretReference && secretReference.trim()
+        ? { secret_reference: secretReference.trim() }
+        : {}),
+    };
+  }
+  const body: HTTPConnectionWrite = {
     connector_type: "http",
-    connector_version: "1.0.0",
+    connector_version: "1.1.0",
     base_origin: baseOrigin.trim(),
     allowed_origins: origins,
-    ...(secretReference && secretReference.trim()
-      ? { secret_reference: secretReference.trim() }
-      : {}),
+    auth_kind: authKind,
   };
+  if (authKind !== "none" && secretReference && secretReference.trim()) {
+    body.secret_reference = secretReference.trim();
+  }
+  if (authKind === "oauth") {
+    body.oauth_token_url = options?.oauthTokenUrl?.trim() || null;
+    body.oauth_client_id = options?.oauthClientId?.trim() || null;
+    if (options?.oauthScopes?.length)
+      body.oauth_scopes = [...options.oauthScopes];
+  }
+  return body;
 }
 
 export function createEmailConnectionWrite(

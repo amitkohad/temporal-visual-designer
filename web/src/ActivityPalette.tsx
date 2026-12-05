@@ -63,10 +63,12 @@ export default function ActivityPalette({
         onChange={(event) => onSearchChange(event.target.value)}
       />
       <p className="support-copy">
-        Select a step with one outgoing path to insert after it. Decision uses
-        graph.v1 rules. Wait and Invoke Child Workflow use proof.v1 Temporal
-        semantics (not available once Decision or parallel is on the canvas).
-        Retry policy attaches to a selected HTTP activity (not a new node).
+        Select a step with one outgoing path to insert after it. HTTP uses Dev
+        mock fixtures by default (auth connection kinds are configured under
+        Connections). Decision uses graph.v1 rules. Wait and Invoke Child
+        Workflow use proof.v1 Temporal semantics (not available once Decision or
+        parallel is on the canvas). Retry policy attaches to a selected HTTP
+        activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -89,6 +91,11 @@ export default function ActivityPalette({
             onClick={() => onAdd(entry.kind)}
           >
             <strong>
+              {entry.kind === "http" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ⇄
+                </span>
+              )}
               {entry.kind === "decision" && (
                 <img src={decisionAsset} alt="" width={18} height={18} />
               )}

@@ -230,3 +230,11 @@ registers opt-in dual-mode proof dispatch and local-demo `enable-live-http`.
 File-backed local secrets are not production Key Vault; controlled TLS is not
 public egress; built-in publication and F04-T007 custom Python isolation remain
 separate gates.
+
+## HTTP auth_kind / OAuth metadata decision
+
+[ADR 0074](../../docs/decisions/0074-http-auth-connection-kinds.md) adds explicit
+1.1.0 connection kinds (`none`, `auth_header`, `oauth`) without rewriting 1.0.0
+digests. OAuth fields are private metadata; local-demo still resolves a pre-stored
+Bearer/Basic access token rather than calling Entra. Mock remains the Dev default;
+live stays opt-in.

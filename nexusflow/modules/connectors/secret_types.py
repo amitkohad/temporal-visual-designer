@@ -5,7 +5,7 @@ from typing import Literal, Protocol, get_args
 
 from nexusflow.contracts.models import Identifier, Scope
 
-HTTPAuthorizationScheme = Literal["Bearer"]
+HTTPAuthorizationScheme = Literal["Bearer", "Basic"]
 
 SecretResolverErrorCode = Literal[
     "invalid_request",
