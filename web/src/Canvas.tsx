@@ -476,7 +476,12 @@ export default function WorkflowCanvas({
         the drop point; press Escape to cancel. Use the workflow outline for a
         text alternative.
       </p>
-      <div className="canvas-viewport" ref={viewport}>
+      <div
+        className="canvas-viewport"
+        ref={viewport}
+        data-canvas-zoom={String(zoom)}
+        data-testid="canvas-viewport"
+      >
         <div
           className="canvas-scaled-space"
           style={{ width: WIDTH * zoom, height: HEIGHT * zoom }}
@@ -531,17 +536,21 @@ export default function WorkflowCanvas({
                   source.kind === "decision" &&
                   edge.label !== undefined &&
                   stateOf(source.id)?.routePort === edge.label;
+                const selected = connectors?.selectedEdgeId === edge.id;
                 return (
                   <g
                     key={edge.id}
                     data-edge-id={edge.id}
                     data-route-taken={taken ? "true" : undefined}
+                    data-edge-selected={selected ? "true" : undefined}
                   >
                     <path
                       d={connection(source, target)}
                       fill="none"
-                      stroke={taken ? "#087f89" : "#a9bfc7"}
-                      strokeWidth={taken ? 4 : 2}
+                      stroke={
+                        selected ? "#087f89" : taken ? "#087f89" : "#a9bfc7"
+                      }
+                      strokeWidth={selected || taken ? 4 : 2}
                       markerEnd={`url(#${markerId})`}
                     />
                     <title>
