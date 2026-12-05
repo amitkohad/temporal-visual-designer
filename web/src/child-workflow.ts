@@ -74,7 +74,7 @@ export function childWorkflowMappingFields(
   return {
     workflow_id: config.workflowId,
     completion: config.completion,
-    input: config.input,
+    input: config.input as JsonObject,
   };
 }
 

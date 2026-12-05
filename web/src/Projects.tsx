@@ -220,6 +220,7 @@ export default function Projects({
   const [runProgress, setRunProgress] = useState<ExecutionProgress | null>(
     null,
   );
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const overlayRef = useRef<HTMLParagraphElement | null>(null);
   const overlayRun = runProgress?.execution_id ?? "";
   const [fixtures, setFixtures] = useState<{
@@ -1771,7 +1772,10 @@ export default function Projects({
                       }
                       document={editor.document}
                       selectedId={editor.selectedId}
-                      onSelect={(id) => edit({ type: "select", id })}
+                      onSelect={(id) => {
+                        setSelectedEdgeId(null);
+                        edit({ type: "select", id });
+                      }}
                       onMove={(id, dx, dy) =>
                         edit({ type: "move", id, dx, dy })
                       }
@@ -1788,6 +1792,15 @@ export default function Projects({
                           paletteDrop.overCanvas &&
                           paletteDrop.evaluation?.valid,
                       )}
+                      connectors={{
+                        selectedEdgeId,
+                        onSelectEdge: setSelectedEdgeId,
+                        onDocumentEdit: (next, selectedId, message) => {
+                          replaceDocument(next, selectedId);
+                          if (message) setNotice(message);
+                        },
+                        onConnectError: (message) => setError(message),
+                      }}
                     />
                     <ActivityPalette
                       open={paletteOpen}

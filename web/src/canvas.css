@@ -333,3 +333,72 @@
 .canvas-run-skipped {
   opacity: 0.5;
 }
+
+/* TVD-31 port-to-port connectors (layer sits above strokes, below nodes). */
+.canvas-connect-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.canvas-connect-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.canvas-edge-hit {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.canvas-edge-hit-selected {
+  stroke: rgb(8 127 137 / 25%);
+}
+.canvas-connect-draft {
+  pointer-events: none;
+}
+.canvas-port {
+  appearance: none;
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #087f89;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: crosshair;
+  z-index: 3;
+}
+.canvas-port-in {
+  border-color: #5b7c88;
+  cursor: default;
+}
+.canvas-port-snap {
+  background: #087f89;
+  box-shadow: 0 0 0 4px rgb(8 127 137 / 25%);
+}
+.canvas-port:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.canvas-edge-endpoint {
+  appearance: none;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #087f89;
+  border-radius: 50%;
+  background: #e5f6f8;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+  z-index: 4;
+}
+.canvas-edge-endpoint:active {
+  cursor: grabbing;
+}

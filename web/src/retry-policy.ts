@@ -10,6 +10,7 @@ import type {
   ProjectDocument,
   ProjectNode,
 } from "./model";
+import type { JsonObject } from "./project-api";
 import type { GraphEditResult } from "./workflow-edit-graph";
 
 export type { ActivityRetryPolicy };

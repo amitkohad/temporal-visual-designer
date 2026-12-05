@@ -6,6 +6,8 @@ import type {
   VisualKind,
 } from "./model";
 import type { NodeProgressState } from "./graph-contract";
+import CanvasConnectLayer from "./CanvasConnectLayer";
+import { deleteConnector } from "./canvas-connect";
 import "./canvas.css";
 
 /** Read-only run overlay for one node; rendered as plain React text. */
@@ -29,6 +31,17 @@ interface CanvasProps {
   paletteDropTargetId?: string | null;
   paletteDropValid?: boolean;
   paletteDropActive?: boolean;
+  /** When set, enables port-to-port connect / rewire / delete (TVD-31). */
+  connectors?: {
+    selectedEdgeId: string | null;
+    onSelectEdge: (edgeId: string | null) => void;
+    onDocumentEdit: (
+      next: ProjectDocument,
+      selectedId: string,
+      notice?: string,
+    ) => void;
+    onConnectError: (message: string) => void;
+  };
 }
 
 const WIDTH = 1170;
@@ -165,8 +178,10 @@ export default function WorkflowCanvas({
   paletteDropTargetId = null,
   paletteDropValid = false,
   paletteDropActive = false,
+  connectors,
 }: CanvasProps) {
   const viewport = useRef<HTMLDivElement>(null);
+  const world = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const markerId = `workflow-arrow-${useId().replace(/:/g, "")}`;
   const fit = useCallback(() => {
@@ -194,6 +209,36 @@ export default function WorkflowCanvas({
     return () => window.removeEventListener("resize", fit);
   }, [fit]);
 
+  useEffect(() => {
+    if (!connectors) return;
+    function onKey(event: KeyboardEvent) {
+      if (!connectors?.selectedEdgeId) return;
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      )
+        return;
+      event.preventDefault();
+      const result = deleteConnector(document, connectors.selectedEdgeId);
+      if (!result.ok) {
+        connectors.onConnectError(result.message);
+        return;
+      }
+      connectors.onDocumentEdit(
+        result.document,
+        result.selectedId,
+        "Connector deleted.",
+      );
+      connectors.onSelectEdge(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [connectors, document]);
+
   const stateOf = (id: string): CanvasNodeState | undefined =>
     nodeStates && Object.hasOwn(nodeStates, id) ? nodeStates[id] : undefined;
   const edges = document.edges.flatMap((edge: DesignerEdge) => {
@@ -213,9 +258,11 @@ export default function WorkflowCanvas({
     >
       <p id="canvas-keyboard-help" className="canvas-sr-only">
         Select a step to edit its properties. When a step is focused, use arrow
-        keys to move it, or Shift and an arrow key for a larger move. Use the
-        workflow outline for a text alternative. Drag Activity palette cards
-        onto the canvas to insert at the drop point; press Escape to cancel.
+        keys to move it, or Shift and an arrow key for a larger move. Drag from
+        an output port to an input port to connect or rewire; select a
+        connector and press Delete to remove it when allowed. Drag Activity
+        palette cards onto the canvas to insert at the drop point; press Escape
+        to cancel. Use the workflow outline for a text alternative.
       </p>
       <div
         className="canvas-viewport"
@@ -227,7 +274,11 @@ export default function WorkflowCanvas({
           className="canvas-scaled-space"
           style={{ width: WIDTH * zoom, height: HEIGHT * zoom }}
         >
-          <div className="canvas-world" style={{ transform: `scale(${zoom})` }}>
+          <div
+            className="canvas-world"
+            ref={world}
+            style={{ transform: `scale(${zoom})` }}
+          >
             <div className="canvas-caption">
               <span>{title}</span>
               <span className="canvas-step-count">
@@ -269,17 +320,21 @@ export default function WorkflowCanvas({
                   source.kind === "decision" &&
                   edge.label !== undefined &&
                   stateOf(source.id)?.routePort === edge.label;
+                const selected = connectors?.selectedEdgeId === edge.id;
                 return (
                   <g
                     key={edge.id}
                     data-edge-id={edge.id}
                     data-route-taken={taken ? "true" : undefined}
+                    data-edge-selected={selected ? "true" : undefined}
                   >
                     <path
                       d={connection(source, target)}
                       fill="none"
-                      stroke={taken ? "#087f89" : "#a9bfc7"}
-                      strokeWidth={taken ? 4 : 2}
+                      stroke={
+                        selected ? "#087f89" : taken ? "#087f89" : "#a9bfc7"
+                      }
+                      strokeWidth={selected || taken ? 4 : 2}
                       markerEnd={`url(#${markerId})`}
                     />
                     <title>
@@ -345,7 +400,10 @@ export default function WorkflowCanvas({
                     aria-pressed={selectedId === node.id}
                     aria-describedby="canvas-keyboard-help"
                     title={`${node.label} · ${node.kind}`}
-                    onClick={() => onSelect(node.id)}
+                    onClick={() => {
+                      connectors?.onSelectEdge(null);
+                      onSelect(node.id);
+                    }}
                     onKeyDown={(event) => {
                       const amount = event.shiftKey ? 40 : 20;
                       const movement: Record<string, [number, number]> = {
@@ -361,6 +419,7 @@ export default function WorkflowCanvas({
                         !event.altKey
                       ) {
                         event.preventDefault();
+                        connectors?.onSelectEdge(null);
                         onSelect(node.id);
                         const [dx, dy] = movement[event.key];
                         onMove(node.id, dx, dy);
@@ -430,6 +489,17 @@ export default function WorkflowCanvas({
                 </div>
               );
             })}
+            {connectors && (
+              <CanvasConnectLayer
+                document={document}
+                zoom={zoom}
+                selectedEdgeId={connectors.selectedEdgeId}
+                worldRef={world}
+                onSelectEdge={connectors.onSelectEdge}
+                onDocumentEdit={connectors.onDocumentEdit}
+                onConnectError={connectors.onConnectError}
+              />
+            )}
           </div>
         </div>
       </div>

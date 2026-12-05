@@ -232,6 +232,7 @@ function SampleWorkspace({
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const selected = state.document.nodes.find(
     (node) => node.id === state.selectedId,
@@ -264,6 +265,7 @@ function SampleWorkspace({
   }, [palette]);
 
   function select(id: string) {
+    setSelectedEdgeId(null);
     dispatch({ type: "select", id });
     setProperties(true);
     setError("");
@@ -538,6 +540,17 @@ function SampleWorkspace({
             selectedId={state.selectedId}
             onSelect={select}
             onMove={move}
+            connectors={{
+              selectedEdgeId,
+              onSelectEdge: setSelectedEdgeId,
+              onDocumentEdit: (next, selectedId, message) => {
+                dispatch({ type: "replace", document: next, selectedId });
+                setSelectedEdgeId(null);
+                if (message) setNotice(message);
+                setError("");
+              },
+              onConnectError: (message) => setError(message),
+            }}
           />
           {palette && (
             <section className="activity-panel" aria-label="Activity catalog">
