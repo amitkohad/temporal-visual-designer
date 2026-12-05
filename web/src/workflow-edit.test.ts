@@ -12,6 +12,7 @@ import {
   reorderDesignerStep,
   sameTopology,
   setDecisionRoute,
+  setWaitSeconds,
 } from "./workflow-edit";
 import type { JsonObject } from "./project-api";
 
@@ -165,6 +166,7 @@ describe("workflow edit helpers", () => {
       description: "Duration not configured",
       x: 520,
       y: 300,
+      wait: { seconds: 45 },
     });
     document.edges = [
       { id: "e0", source: "start", target: "manager" },
@@ -182,7 +184,7 @@ describe("workflow edit helpers", () => {
     );
     expect(inserted).toMatchObject({
       kind: "wait",
-      input_mapping: { seconds: 60 },
+      input_mapping: { seconds: 45 },
     });
     const manager = (rebuilt.nodes as JsonObject[]).find(
       (node) => node.node_id === "manager",
@@ -197,6 +199,27 @@ describe("workflow edit helpers", () => {
     expect(defaultWireNode("approval", "approval-1", wire()).kind).toBe(
       "approval",
     );
+  });
+
+  it("updates wait seconds on a timer node", () => {
+    const document = linear();
+    document.nodes.push({
+      id: "timer-1",
+      kind: "timer",
+      label: "Wait timer",
+      description: "",
+      x: 520,
+      y: 300,
+      wait: { seconds: 60 },
+    });
+    expect(setWaitSeconds(document, "timer-1", -1).ok).toBe(false);
+    expect(setWaitSeconds(document, "timer-1", 86401).ok).toBe(false);
+    const next = setWaitSeconds(document, "timer-1", 15);
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect(
+      next.document.nodes.find((node) => node.id === "timer-1")?.wait,
+    ).toEqual({ seconds: 15 });
   });
 
   it("inserts a decision with branch labels and approval_outcome route writeback", () => {

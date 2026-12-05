@@ -68,6 +68,12 @@ export interface DecisionConfig {
 
 export type ApprovalOnReject = "fail" | "continue";
 
+/** proof.v1 wait/timer delay (Temporal sleep). ADR 0073 rejects wait in graph.v1. */
+export interface WaitConfig {
+  /** Finite seconds in [0, 86400]; matches proof preflight. */
+  seconds: number;
+}
+
 export interface DesignerNode<K extends string = NodeKind> {
   id: string;
   kind: K;
@@ -83,6 +89,8 @@ export interface DesignerNode<K extends string = NodeKind> {
   decisionConfig?: DecisionConfig;
   /** Present on approval nodes whose wire input_mapping declares on_reject. */
   onReject?: ApprovalOnReject;
+  /** Present on timer nodes (wire kind wait); proof.v1 only. */
+  wait?: WaitConfig;
 }
 
 export interface DesignerEdge {
@@ -302,9 +310,10 @@ export function editorReducer<K extends string = NodeKind>(
       description:
         action.kind === "approval"
           ? "Approvers not configured"
-          : "Duration not configured",
+          : "Durable delay · 60 seconds (proof.v1)",
       x: clamp(source.x + 120, 80, 1090),
       y: clamp(source.y + 96, 40, 740),
+      ...(action.kind === "timer" ? { wait: { seconds: 60 } } : {}),
     };
     const { targetPort, ...retargeted } = edge;
     return commit(

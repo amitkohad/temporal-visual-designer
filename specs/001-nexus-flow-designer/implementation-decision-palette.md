@@ -44,4 +44,4 @@ Covered acceptance:
   subtask).
 - Catalog-backed `/activities` listing of Temporal Activity descriptors (HTTP/email/notify)
   — separate TVD-14 items; Decision is authoring-palette only.
-- Wait / Retry / Child Workflow / Variables palette entries — out of this PR's scope.
+- Retry / Child Workflow / Variables palette entries — out of this PR's scope. Wait shipped separately ([implementation-wait-palette.md](./implementation-wait-palette.md)).

@@ -66,9 +66,47 @@ export function topologyKey(document: ProjectDocument): string {
       node.http ?? null,
       node.decisionConfig ?? null,
       node.onReject ?? null,
+      node.wait ?? null,
     ]),
     edges: document.edges,
   });
+}
+
+/** proof.v1 wait duration; ADR 0073 rejects wait under graph.v1. */
+export function waitSecondsProblem(seconds: number): string | null {
+  if (
+    typeof seconds !== "number" ||
+    !Number.isFinite(seconds) ||
+    seconds < 0 ||
+    seconds > 86400
+  ) {
+    return "Wait duration must be a finite number of seconds between 0 and 86400.";
+  }
+  return null;
+}
+
+export function setWaitSeconds(
+  document: ProjectDocument,
+  nodeId: string,
+  seconds: number,
+):
+  | { ok: true; document: ProjectDocument; selectedId: string }
+  | { ok: false; message: string } {
+  const node = document.nodes.find((item) => item.id === nodeId);
+  if (!node || node.kind !== "timer")
+    return { ok: false, message: "Select a Wait step." };
+  const problem = waitSecondsProblem(seconds);
+  if (problem) return { ok: false, message: problem };
+  return {
+    ok: true,
+    selectedId: nodeId,
+    document: {
+      nodes: document.nodes.map((item) =>
+        item.id === nodeId ? { ...item, wait: { seconds } } : item,
+      ),
+      edges: document.edges,
+    },
+  };
 }
 
 export function sameTopology(
@@ -628,6 +666,18 @@ export function rebuildWorkflowFromDocument(
           },
         };
       }
+      if (wireKind === "wait") {
+        const seconds = node.wait?.seconds ?? 60;
+        return {
+          ...existing,
+          node_id: node.id,
+          kind: wireKind,
+          input_mapping: {
+            ...priorMapping(existing),
+            seconds,
+          },
+        };
+      }
       return { ...existing, node_id: node.id, kind: wireKind };
     }
     if (
@@ -650,6 +700,16 @@ export function rebuildWorkflowFromDocument(
       };
     }
     const created = defaultWireNode(wireKind, node.id, workflow);
+    if (wireKind === "wait") {
+      const seconds = node.wait?.seconds ?? 60;
+      return {
+        ...created,
+        input_mapping: {
+          ...(created.input_mapping as JsonObject),
+          seconds,
+        },
+      };
+    }
     if (wireKind === "approval" && node.onReject)
       return {
         ...created,
@@ -751,8 +811,9 @@ export function layoutDefaultsForInsert(
     description:
       kind === "approval"
         ? "Approvers not configured"
-        : "Duration not configured",
+        : "Durable delay · 60 seconds (proof.v1)",
     x: clamp(source.x + 120, 80, 1090),
     y: clamp(source.y + 96, 40, 740),
+    ...(kind === "timer" ? { wait: { seconds: 60 } } : {}),
   };
 }

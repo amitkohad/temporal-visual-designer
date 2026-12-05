@@ -14,6 +14,7 @@ import {
   parseDecisionConfig,
   parseHttpConfig,
   parseOnReject,
+  parseWaitConfig,
 } from "./workflow-edit-wire";
 
 const kinds: Record<string, VisualKind> = {
@@ -244,6 +245,9 @@ function project(
         : {}),
       ...(decisionConfig ? { decisionConfig } : {}),
       ...(onReject ? { onReject } : {}),
+      ...(value.kind === "wait"
+        ? { wait: parseWaitConfig(value.input_mapping) }
+        : {}),
     };
   });
   const edges = workflow.edges.map((value, index) => {
