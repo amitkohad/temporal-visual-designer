@@ -14,6 +14,7 @@ function freeze(state: EditorState): EditorState {
   Object.freeze(state.document);
   Object.freeze(state.past);
   Object.freeze(state.future);
+  Object.freeze(state.selectedIds);
   return Object.freeze(state);
 }
 
@@ -62,12 +63,80 @@ describe("local designer document", () => {
       id: "approval",
     });
     expect(selected.selectedId).toBe("approval");
+    expect(selected.selectedIds).toEqual(["approval"]);
     expect(selected.document).toBe(undone.document);
     expect(selected.past).toBe(undone.past);
     expect(selected.future).toBe(undone.future);
     expect(editorReducer(selected, { type: "select", id: "approval" })).toBe(
       selected,
     );
+  });
+
+  it("toggles and marquees multi-selection without history entries", () => {
+    const base = freeze(initialState());
+    const toggled = editorReducer(base, {
+      type: "toggleSelect",
+      id: "approval",
+    });
+    expect(toggled.selectedId).toBe("approval");
+    expect(toggled.selectedIds).toEqual(["decision", "approval"]);
+    expect(toggled.document).toBe(base.document);
+    expect(toggled.past).toBe(base.past);
+    const many = editorReducer(freeze(toggled), {
+      type: "selectMany",
+      ids: ["reference", "status"],
+      primary: "status",
+    });
+    expect(many.selectedId).toBe("status");
+    expect(many.selectedIds).toEqual(["reference", "status"]);
+    const cleared = editorReducer(freeze(many), {
+      type: "selectMany",
+      ids: [],
+    });
+    expect(cleared.selectedId).toBe("status");
+    expect(cleared.selectedIds).toEqual(["status"]);
+    const alone = editorReducer(freeze(cleared), {
+      type: "toggleSelect",
+      id: "status",
+    });
+    expect(alone).toBe(cleared);
+  });
+
+  it("moves many nodes atomically while preserving relative spacing and edges", () => {
+    const original = freeze(initialState());
+    const selected = editorReducer(original, {
+      type: "selectMany",
+      ids: ["approval", "decision"],
+      primary: "decision",
+    });
+    const moved = editorReducer(freeze(selected), {
+      type: "moveMany",
+      ids: ["approval", "decision"],
+      dx: 40,
+      dy: -20,
+    });
+    expect(
+      moved.document.nodes.find((node) => node.id === "approval"),
+    ).toMatchObject({ x: 610, y: 188 });
+    expect(
+      moved.document.nodes.find((node) => node.id === "decision"),
+    ).toMatchObject({ x: 610, y: 343 });
+    expect(moved.document.edges).toBe(original.document.edges);
+    expect(moved.past).toHaveLength(1);
+    const blocked = editorReducer(freeze(moved), {
+      type: "moveMany",
+      ids: ["approval", "decision"],
+      dx: -9999,
+      dy: 0,
+    });
+    const approvalX = blocked.document.nodes.find(
+      (node) => node.id === "approval",
+    )!.x;
+    const decisionX = blocked.document.nodes.find(
+      (node) => node.id === "decision",
+    )!.x;
+    expect(decisionX - approvalX).toBe(0);
+    expect(approvalX).toBe(80);
   });
 
   it("renames and describes immutably, retaining graph semantics and bounded plain text", () => {
@@ -367,6 +436,11 @@ describe("local designer document", () => {
     { type: "move", id: "start", dx: 1, dy: Infinity },
     { type: "move", id: "start", dx: "1", dy: 0 },
     { type: "move", id: "start", dx: 0, dy: 0 },
+    { type: "moveMany", ids: ["start"], dx: NaN, dy: 1 },
+    { type: "moveMany", ids: [], dx: 1, dy: 1 },
+    { type: "moveMany", ids: ["missing"], dx: 1, dy: 1 },
+    { type: "toggleSelect", id: "missing" },
+    { type: "selectMany", ids: ["missing"] },
     { type: "insert", kind: "decision", afterId: "start" },
     { type: "insert", kind: "timer", afterId: "decision" },
     { type: "insert", kind: "timer", afterId: "end" },

@@ -248,6 +248,20 @@
   white-space: nowrap;
   border: 0;
 }
+.canvas-world-marquee {
+  cursor: crosshair;
+}
+.canvas-world-dragging .canvas-node {
+  cursor: grabbing;
+}
+.canvas-marquee {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1.5px solid #087f89;
+  background: rgb(8 127 137 / 12%);
+}
 @media (max-width: 900px) {
   .canvas-minimap {
     width: 102px;

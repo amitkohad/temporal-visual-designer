@@ -136,7 +136,14 @@ function failure(error: unknown) {
 }
 
 function editorFor(document: ProjectDocument): ProjectEditorState {
-  return { document, past: [], future: [], selectedId: document.nodes[0].id };
+  const selectedId = document.nodes[0].id;
+  return {
+    document,
+    past: [],
+    future: [],
+    selectedId,
+    selectedIds: [selectedId],
+  };
 }
 
 function own<T>(
@@ -504,8 +511,13 @@ export default function Projects({
     setSnapshot(revision);
     setWorkflowId(id);
     const nextEditor = editorFor(document);
-    if (selectedNode && document.nodes.some((node) => node.id === selectedNode))
+    if (
+      selectedNode &&
+      document.nodes.some((node) => node.id === selectedNode)
+    ) {
       nextEditor.selectedId = selectedNode;
+      nextEditor.selectedIds = [selectedNode];
+    }
     setEditors({ [id]: nextEditor });
     setBaselines({ [id]: document });
     setDrafts({});
@@ -626,7 +638,12 @@ export default function Projects({
         ? { ...previous, [workflowId]: editorReducer(current, action) }
         : previous;
     });
-    if (action.type !== "select") setValidationIssues([]);
+    if (
+      action.type !== "select" &&
+      action.type !== "toggleSelect" &&
+      action.type !== "selectMany"
+    )
+      setValidationIssues([]);
   }
   function replaceDocument(next: ProjectDocument, selectedId: string) {
     if (busyRef.current || !editor) return;
@@ -640,6 +657,7 @@ export default function Projects({
           current.document,
           next,
           selectedId,
+          current.selectedIds,
         ),
       };
     });
@@ -1481,9 +1499,19 @@ export default function Projects({
                       }
                       document={editor.document}
                       selectedId={editor.selectedId}
+                      selectedIds={editor.selectedIds}
                       onSelect={(id) => edit({ type: "select", id })}
+                      onToggleSelect={(id) =>
+                        edit({ type: "toggleSelect", id })
+                      }
+                      onSelectMany={(ids, primary) =>
+                        edit({ type: "selectMany", ids, primary })
+                      }
                       onMove={(id, dx, dy) =>
                         edit({ type: "move", id, dx, dy })
+                      }
+                      onMoveMany={(ids, dx, dy) =>
+                        edit({ type: "moveMany", ids, dx, dy })
                       }
                       nodeStates={nodeStates}
                       issueNodes={issueNodes}

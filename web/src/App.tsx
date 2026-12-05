@@ -268,6 +268,16 @@ function SampleWorkspace({
     setProperties(true);
     setError("");
   }
+  function toggleSelect(id: string) {
+    dispatch({ type: "toggleSelect", id });
+    setProperties(true);
+    setError("");
+  }
+  function selectMany(ids: string[], primary?: string) {
+    dispatch({ type: "selectMany", ids, primary });
+    setProperties(true);
+    setError("");
+  }
   function changeDraft(field: keyof Draft, value: string) {
     setDrafts((previous) => ({
       ...previous,
@@ -315,6 +325,9 @@ function SampleWorkspace({
   }
   function move(id: string, dx: number, dy: number) {
     dispatch({ type: "move", id, dx, dy });
+  }
+  function moveMany(ids: string[], dx: number, dy: number) {
+    dispatch({ type: "moveMany", ids, dx, dy });
   }
   const nodeLabel = (id: string) =>
     state.document.nodes.find((node) => node.id === id)?.label ?? id;
@@ -536,8 +549,12 @@ function SampleWorkspace({
           <WorkflowCanvas
             document={state.document}
             selectedId={state.selectedId}
+            selectedIds={state.selectedIds}
             onSelect={select}
+            onToggleSelect={toggleSelect}
+            onSelectMany={selectMany}
             onMove={move}
+            onMoveMany={moveMany}
           />
           {palette && (
             <section className="activity-panel" aria-label="Activity catalog">
@@ -702,7 +719,12 @@ function SampleWorkspace({
               </section>
             )}
             <fieldset className="move-controls">
-              <legend>Move selected step</legend>
+              <legend>
+                Move selected
+                {state.selectedIds.length > 1
+                  ? ` (${state.selectedIds.length})`
+                  : " step"}
+              </legend>
               <div>
                 {[
                   { title: "left", dx: -20, dy: 0, symbol: "←" },
@@ -714,7 +736,11 @@ function SampleWorkspace({
                     type="button"
                     key={item.title}
                     aria-label={`Move step ${item.title}`}
-                    onClick={() => move(selected.id, item.dx, item.dy)}
+                    onClick={() =>
+                      state.selectedIds.length > 1
+                        ? moveMany(state.selectedIds, item.dx, item.dy)
+                        : move(selected.id, item.dx, item.dy)
+                    }
                   >
                     {item.symbol}
                   </button>

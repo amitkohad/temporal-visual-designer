@@ -150,8 +150,19 @@ export interface EditorState<K extends string = NodeKind> {
   document: DesignerDocument<K>;
   past: DesignerDocument<K>[];
   future: DesignerDocument<K>[];
+  /** Primary selection used by the properties inspector. */
   selectedId: string;
+  /** Multi-selection for canvas move/align; always includes selectedId. */
+  selectedIds: string[];
 }
+
+/** Layout clamp used by single- and multi-node moves. */
+export const LAYOUT_BOUNDS = {
+  xMin: 80,
+  xMax: 1090,
+  yMin: 40,
+  yMax: 740,
+} as const;
 
 export type ProjectNode = DesignerNode<VisualKind>;
 export type ProjectDocument = DesignerDocument<VisualKind>;
@@ -159,10 +170,13 @@ export type ProjectEditorState = EditorState<VisualKind>;
 
 export type EditorAction =
   | { type: "select"; id: string }
+  | { type: "toggleSelect"; id: string }
+  | { type: "selectMany"; ids: string[]; primary?: string }
   | { type: "rename"; id: string; label: string }
   | { type: "describe"; id: string; description: string }
   | { type: "edit"; id: string; label: string; description: string }
   | { type: "move"; id: string; dx: number; dy: number }
+  | { type: "moveMany"; ids: string[]; dx: number; dy: number }
   | {
       type: "insert";
       kind: "approval" | "timer" | "subworkflow";
@@ -175,6 +189,37 @@ const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));
+
+function uniqueIds(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function withSelection<K extends string>(
+  document: DesignerDocument<K>,
+  selectedId: string,
+  selectedIds: readonly string[] | undefined,
+): { selectedId: string; selectedIds: string[] } {
+  const primary = selection(document, selectedId);
+  const kept = uniqueIds(selectedIds ?? [primary]).filter((id) =>
+    document.nodes.some((node) => node.id === id),
+  );
+  const ids = kept.includes(primary)
+    ? kept
+    : primary
+      ? [primary, ...kept]
+      : kept;
+  return {
+    selectedId: primary,
+    selectedIds: ids.length > 0 ? ids : primary ? [primary] : [],
+  };
+}
 
 /** Every call owns independent arrays and node/edge objects. */
 export function initialState(): EditorState {
@@ -265,6 +310,7 @@ export function initialState(): EditorState {
     past: [],
     future: [],
     selectedId: "decision",
+    selectedIds: ["decision"],
   };
 }
 
@@ -283,12 +329,15 @@ function commit<K extends string>(
   state: EditorState<K>,
   document: DesignerDocument<K>,
   selectedId = state.selectedId,
+  selectedIds: readonly string[] | undefined = state.selectedIds,
 ): EditorState<K> {
+  const next = withSelection(document, selectedId, selectedIds);
   return {
     document,
     past: [...state.past, state.document].slice(-HISTORY_LIMIT),
     future: [],
-    selectedId: selection(document, selectedId),
+    selectedId: next.selectedId,
+    selectedIds: next.selectedIds,
   };
 }
 
@@ -302,22 +351,128 @@ export function editorReducer<K extends string = NodeKind>(
   if (action.type === "undo") {
     const document = state.past.at(-1);
     if (!document) return state;
+    const next = withSelection(document, state.selectedId, state.selectedIds);
     return {
       document,
       past: state.past.slice(0, -1),
       future: [state.document, ...state.future].slice(0, HISTORY_LIMIT),
-      selectedId: selection(document, state.selectedId),
+      selectedId: next.selectedId,
+      selectedIds: next.selectedIds,
     };
   }
   if (action.type === "redo") {
     const document = state.future[0];
     if (!document) return state;
+    const next = withSelection(document, state.selectedId, state.selectedIds);
     return {
       document,
       past: [...state.past, state.document].slice(-HISTORY_LIMIT),
       future: state.future.slice(1),
-      selectedId: selection(document, state.selectedId),
+      selectedId: next.selectedId,
+      selectedIds: next.selectedIds,
     };
+  }
+  if (action.type === "toggleSelect") {
+    if (typeof action.id !== "string") return state;
+    const node = state.document.nodes.find((item) => item.id === action.id);
+    if (!node) return state;
+    const selected = state.selectedIds.includes(node.id);
+    if (selected) {
+      if (state.selectedIds.length <= 1) return state;
+      const selectedIds = state.selectedIds.filter((id) => id !== node.id);
+      const selectedId =
+        state.selectedId === node.id
+          ? (selectedIds.at(-1) ?? selectedIds[0]!)
+          : state.selectedId;
+      return { ...state, selectedId, selectedIds };
+    }
+    return {
+      ...state,
+      selectedId: node.id,
+      selectedIds: [...state.selectedIds, node.id],
+    };
+  }
+  if (action.type === "selectMany") {
+    if (!Array.isArray(action.ids)) return state;
+    const ids = uniqueIds(
+      action.ids.filter(
+        (id) =>
+          typeof id === "string" &&
+          state.document.nodes.some((node) => node.id === id),
+      ),
+    );
+    if (ids.length === 0) {
+      const selectedIds = [state.selectedId];
+      return state.selectedIds.length === 1 &&
+        state.selectedIds[0] === state.selectedId
+        ? state
+        : { ...state, selectedIds };
+    }
+    const primary =
+      typeof action.primary === "string" && ids.includes(action.primary)
+        ? action.primary
+        : ids[ids.length - 1]!;
+    if (
+      primary === state.selectedId &&
+      ids.length === state.selectedIds.length &&
+      ids.every((id) => state.selectedIds.includes(id))
+    )
+      return state;
+    return { ...state, selectedId: primary, selectedIds: ids };
+  }
+  if (action.type === "moveMany") {
+    if (
+      !Array.isArray(action.ids) ||
+      typeof action.dx !== "number" ||
+      typeof action.dy !== "number" ||
+      !Number.isFinite(action.dx) ||
+      !Number.isFinite(action.dy)
+    )
+      return state;
+    const ids = uniqueIds(
+      action.ids.filter(
+        (id) =>
+          typeof id === "string" &&
+          state.document.nodes.some((node) => node.id === id),
+      ),
+    );
+    if (ids.length === 0) return state;
+    let dx = action.dx;
+    let dy = action.dy;
+    for (const id of ids) {
+      const node = state.document.nodes.find((item) => item.id === id)!;
+      const nx = clamp(
+        node.x + action.dx,
+        LAYOUT_BOUNDS.xMin,
+        LAYOUT_BOUNDS.xMax,
+      );
+      const ny = clamp(
+        node.y + action.dy,
+        LAYOUT_BOUNDS.yMin,
+        LAYOUT_BOUNDS.yMax,
+      );
+      dx =
+        action.dx >= 0 ? Math.min(dx, nx - node.x) : Math.max(dx, nx - node.x);
+      dy =
+        action.dy >= 0 ? Math.min(dy, ny - node.y) : Math.max(dy, ny - node.y);
+    }
+    if (dx === 0 && dy === 0) return state;
+    const idSet = new Set(ids);
+    return commit(
+      state,
+      {
+        nodes: state.document.nodes.map((node) =>
+          idSet.has(node.id)
+            ? { ...node, x: node.x + dx, y: node.y + dy }
+            : node,
+        ),
+        edges: state.document.edges,
+      },
+      state.selectedId,
+      ids.length > state.selectedIds.length
+        ? uniqueIds([...state.selectedIds, ...ids])
+        : state.selectedIds,
+    );
   }
   if (action.type === "insert") {
     if (
@@ -399,15 +554,18 @@ export function editorReducer<K extends string = NodeKind>(
         ],
       },
       id,
+      [id],
     );
   }
   if (!("id" in action) || typeof action.id !== "string") return state;
   const node = state.document.nodes.find((item) => item.id === action.id);
   if (!node) return state;
   if (action.type === "select") {
-    return node.id === state.selectedId
+    return node.id === state.selectedId &&
+      state.selectedIds.length === 1 &&
+      state.selectedIds[0] === node.id
       ? state
-      : { ...state, selectedId: node.id };
+      : { ...state, selectedId: node.id, selectedIds: [node.id] };
   }
   let updated: DesignerNode<K>;
   switch (action.type) {
@@ -449,8 +607,16 @@ export function editorReducer<K extends string = NodeKind>(
         !Number.isFinite(action.dy)
       )
         return state;
-      const x = clamp(node.x + action.dx, 80, 1090);
-      const y = clamp(node.y + action.dy, 40, 740);
+      const x = clamp(
+        node.x + action.dx,
+        LAYOUT_BOUNDS.xMin,
+        LAYOUT_BOUNDS.xMax,
+      );
+      const y = clamp(
+        node.y + action.dy,
+        LAYOUT_BOUNDS.yMin,
+        LAYOUT_BOUNDS.yMax,
+      );
       if (x === node.x && y === node.y) return state;
       updated = { ...node, x, y };
       break;
