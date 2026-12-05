@@ -227,3 +227,32 @@ def test_quota_conflict_does_not_block_existing_exact_retry(api, tmp_path):  # n
             assert client.put(PATH + "/v1", json=BODY).json() == first.json()
     finally:
         connections.close()
+
+
+def test_auth_aware_oauth_metadata_is_public_kind_only(connected):
+    client, _, _, _, _ = connected
+    body = {
+        "connector_type": "http",
+        "connector_version": "1.1.0",
+        "base_origin": "https://api.example.com",
+        "allowed_origins": ["https://api.example.com"],
+        "auth_kind": "oauth",
+        "secret_reference": "hr-oauth-access",
+        "oauth_token_url": "https://login.example.com/oauth2/v2.0/token",
+        "oauth_client_id": "hr-client",
+        "oauth_scopes": ["api.read"],
+    }
+    first = client.put(PATH + "/oauth-v1", json=body)
+    assert first.status_code == 201, first.text
+    saved = first.json()
+    assert saved["connector_version"] == "1.1.0"
+    assert saved["auth_kind"] == "oauth"
+    assert saved["has_secret_reference"] is True
+    assert "hr-oauth-access" not in first.text
+    assert "login.example.com" not in first.text
+    assert "hr-client" not in first.text
+    assert "api.read" not in first.text
+    again = client.get(PATH + "/oauth-v1")
+    assert again.status_code == 200, again.text
+    assert again.json()["auth_kind"] == "oauth"
+    assert "login.example.com" not in again.text

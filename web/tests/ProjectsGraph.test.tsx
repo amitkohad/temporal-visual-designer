@@ -659,6 +659,61 @@ describe("graph.v1 authoring through mocked HTTP", () => {
   });
 });
 
+it("inserts and configures HTTP from the Activity palette (mock-first)", async () => {
+  const store: Store = {
+    projectId: "flow",
+    revision: 1,
+    content: linearContent(),
+  };
+  const { puts } = server(store);
+  render(<Projects onClose={vi.fn()} />);
+  const user = await open(store, "start");
+
+  await user.click(screen.getByRole("button", { name: "Activities" }));
+  const catalog = await screen.findByRole("region", {
+    name: "Activity catalog",
+  });
+  expect(
+    within(catalog).getByRole("button", { name: "Add HTTP" }),
+  ).toBeEnabled();
+  await user.type(
+    within(catalog).getByRole("searchbox", { name: "Search activities" }),
+    "oauth",
+  );
+  await user.click(within(catalog).getByRole("button", { name: "Add HTTP" }));
+  expect(screen.queryByRole("region", { name: "Activity catalog" })).toBeNull();
+  const http = await screen.findByRole("form", {
+    name: "HTTP step settings",
+  });
+  expect(
+    within(http).getByRole("heading", {
+      name: /HTTP request \(mock fixture\)/i,
+    }),
+  ).toBeInTheDocument();
+  expect(within(http).getByText(/not production Entra/i)).toBeInTheDocument();
+  const path = within(http).getByLabelText("Path");
+  await user.clear(path);
+  await user.type(path, "/health");
+  await user.click(
+    within(http).getByRole("button", { name: "Apply HTTP settings" }),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Save project" }));
+  await waitFor(() => expect(puts).toHaveLength(1));
+  const activity = (
+    (puts[0].content.workflows as JsonObject[])[0].nodes as JsonObject[]
+  ).find((node) => node.kind === "activity")!;
+  expect(activity.activity_ref).toEqual(
+    expect.objectContaining({ activity_id: "nexus.http.json" }),
+  );
+  expect(
+    (activity.input_mapping as { execution_mode: string }).execution_mode,
+  ).toBe("mock");
+  expect(JSON.stringify(puts[0].content)).not.toMatch(
+    /Bearer |password|client_secret/i,
+  );
+});
+
 describe("keyboard insertion", () => {
   it("inserts HTTP, decision and parallel steps with Enter and Space only", async () => {
     const store: Store = {

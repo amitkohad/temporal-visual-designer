@@ -134,6 +134,24 @@ describe("connection helpers", () => {
     expect(
       createConnectionWrite("https://api.example.com", []).base_origin,
     ).toBe("https://api.example.com");
+    const oauth = createConnectionWrite(
+      "https://api.example.com",
+      ["https://api.example.com"],
+      "hr-oauth-access",
+      {
+        authKind: "oauth",
+        oauthTokenUrl: "https://login.example.com/oauth2/v2.0/token",
+        oauthClientId: "hr-client",
+        oauthScopes: ["api.read"],
+      },
+    );
+    expect(oauth).toMatchObject({
+      connector_version: "1.1.0",
+      auth_kind: "oauth",
+      secret_reference: "hr-oauth-access",
+      oauth_client_id: "hr-client",
+    });
+    expect(JSON.stringify(oauth)).not.toContain("client_secret");
   });
 });
 

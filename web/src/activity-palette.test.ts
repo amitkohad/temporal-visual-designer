@@ -5,13 +5,18 @@ import {
 } from "./activity-palette";
 
 describe("Designer Activity palette entries", () => {
-  it("exposes Decision, Wait, Child Workflow, and Retry as first-class palette entries", () => {
+  it("exposes HTTP, Decision, Wait, Child Workflow, and Retry as first-class palette entries", () => {
     expect(DESIGNER_PALETTE_ENTRIES.map((entry) => entry.kind)).toEqual([
+      "http",
       "decision",
       "wait",
       "child_workflow",
       "retry",
     ]);
+    const http = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "http")!;
+    expect(http.label).toBe("HTTP");
+    expect(http.proofOnly).toBe(false);
+    expect(http.detail.toLowerCase()).toContain("mock");
     const decision = DESIGNER_PALETTE_ENTRIES.find(
       (e) => e.kind === "decision",
     )!;
@@ -40,7 +45,7 @@ describe("Designer Activity palette entries", () => {
 
   it("filters by label, kind and keywords", () => {
     expect(
-      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "  DEC ").map(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "  Dec ").map(
         (e) => e.kind,
       ),
     ).toEqual(["decision"]);
@@ -79,6 +84,16 @@ describe("Designer Activity palette entries", () => {
         (e) => e.kind,
       ),
     ).toEqual(["retry"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "oauth").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["http"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "bearer").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["http"]);
     expect(filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "email")).toEqual([]);
   });
 });

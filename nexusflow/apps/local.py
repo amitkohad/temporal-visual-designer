@@ -317,7 +317,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             command.add_argument("--lifetime-seconds", type=int, default=3600)
         if name == "put-secret":
             command.add_argument("--reference", required=True)
-            command.add_argument("--bearer-token", required=True)
+            secret = command.add_mutually_exclusive_group(required=True)
+            secret.add_argument("--bearer-token")
+            secret.add_argument("--basic-token")
         if name == "put-smtp-secret":
             command.add_argument("--reference", required=True)
             command.add_argument("--username", required=True)
@@ -478,15 +480,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                     raise LocalCommandError(
                         "Enable live HTTP before storing local secret references"
                     )
+                scheme = "Basic" if args.basic_token is not None else "Bearer"
+                token = args.basic_token if args.basic_token is not None else args.bearer_token
                 LocalSecretStore(
                     directory / http_secret_profile.secrets_file, http_secret_profile.scope
-                ).put(args.reference, scheme="Bearer", token=args.bearer_token)
+                ).put(args.reference, scheme=scheme, token=token)
             print(
                 json.dumps(
                     {
                         "profile": "local-demo",
                         "secret_reference": args.reference,
-                        "scheme": "Bearer",
+                        "scheme": "Basic" if args.basic_token is not None else "Bearer",
                     }
                 )
             )

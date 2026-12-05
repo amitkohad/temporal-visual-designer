@@ -76,10 +76,8 @@ import {
 import "./projects.css";
 
 const decisionAsset = new URL("./assets/decision.svg", import.meta.url).href;
-const childWorkflowAsset = new URL(
-  "./assets/subworkflow.svg",
-  import.meta.url,
-).href;
+const childWorkflowAsset = new URL("./assets/subworkflow.svg", import.meta.url)
+  .href;
 
 type Client = ReturnType<typeof createProjectClient>;
 type Draft = { label: string; description: string };
@@ -727,7 +725,10 @@ export default function Projects({
     );
   }
   function insertFromPalette(kind: DesignerPaletteKind) {
-    if (kind === "decision") insertGraph("decision");
+    if (kind === "http") {
+      insertGraph("http", true);
+      setPaletteOpen(false);
+    } else if (kind === "decision") insertGraph("decision", true);
     else if (kind === "wait") insertStep("timer", true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
     else if (kind === "retry") {
@@ -755,19 +756,26 @@ export default function Projects({
     replaceDocument(result.document, result.selectedId);
     setNotice(`${text} Save project to update the executable workflow.`);
   };
-  function insertGraph(kind: "http" | "decision" | "parallel") {
+  function insertGraph(
+    kind: "http" | "decision" | "parallel",
+    fromPalette = false,
+  ) {
     if (!selected) return;
     if (kind === "http")
       runGraph(
         (doc) => insertHttpStep(doc, selected.id),
-        "HTTP step inserted.",
+        fromPalette
+          ? "HTTP step inserted from the Activity palette (mock fixture path). Configure connection and fixture in step properties; auth/OAuth labels live under Connections."
+          : "HTTP step inserted (mock fixture path). Configure connection and fixture in step properties; auth/OAuth labels live under Connections.",
       );
     else if (kind === "decision") {
       runGraph(
         (doc) => insertGraphDecision(doc, selected.id),
-        "Decision inserted from the Activity palette with a match branch and a required default branch.",
+        fromPalette
+          ? "Decision inserted from the Activity palette with a match branch and a required default branch."
+          : "Decision inserted with a match branch and a required default branch.",
       );
-      setPaletteOpen(false);
+      if (fromPalette) setPaletteOpen(false);
     } else
       runGraph(
         (doc) => insertParallelBlock(doc, selected.id),
@@ -1418,6 +1426,18 @@ export default function Projects({
                       }}
                     >
                       <span aria-hidden="true">↻</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Browse HTTP"
+                      title="HTTP"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("http");
+                      }}
+                    >
+                      <span aria-hidden="true">⇄</span>
                     </button>
                   </aside>
                   <div className="connected-canvas" inert={busy}>

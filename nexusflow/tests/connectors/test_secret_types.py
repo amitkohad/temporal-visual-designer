@@ -17,18 +17,22 @@ def test_credential_repr_hides_token_and_builds_authorization_header():
     assert credential.authorization_header() == "Bearer " + PRIVATE
     assert PRIVATE not in repr(credential)
     assert "token" not in repr(credential)
+    basic = HTTPAuthorizationCredential("Basic", "dXNlcjpwYXNz")
+    assert basic.authorization_header() == "Basic dXNlcjpwYXNz"
+    assert "dXNlcjpwYXNz" not in repr(basic)
 
 
 @pytest.mark.parametrize(
     "scheme,token",
     [
-        ("Basic", PRIVATE),
+        ("Digest", PRIVATE),
         ("Bearer", ""),
         ("Bearer", "x" * 8193),
         ("Bearer", "bad\ntoken"),
         ("Bearer", "bad\rtoken"),
         ("Bearer", "bad\x00token"),
         ("Bearer", None),
+        ("Basic", ""),
     ],
 )
 def test_invalid_credentials_are_rejected(scheme, token):
