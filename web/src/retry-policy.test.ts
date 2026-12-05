@@ -55,16 +55,16 @@ function httpDoc(): ProjectDocument {
 
 describe("retry policy attach helpers", () => {
   it("parses wire policy with Temporal-compatible defaults", () => {
-    expect(parseRetryPolicy({ timeout_seconds: 15, maximum_attempts: 3 })).toEqual(
-      {
-        timeoutSeconds: 15,
-        maximumAttempts: 3,
-        initialIntervalSeconds: 1,
-        backoffCoefficient: 2,
-        maximumIntervalSeconds: null,
-        nonRetryableErrorTypes: [],
-      },
-    );
+    expect(
+      parseRetryPolicy({ timeout_seconds: 15, maximum_attempts: 3 }),
+    ).toEqual({
+      timeoutSeconds: 15,
+      maximumAttempts: 3,
+      initialIntervalSeconds: 1,
+      backoffCoefficient: 2,
+      maximumIntervalSeconds: null,
+      nonRetryableErrorTypes: [],
+    });
     expect(
       parseRetryPolicy({
         timeout_seconds: 30,

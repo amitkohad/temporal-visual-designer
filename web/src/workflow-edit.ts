@@ -506,7 +506,9 @@ function graphWireNode(
     // Prefer the stored wire object when compact authored policy matches, so
     // projection defaults do not expand `{timeout_seconds, maximum_attempts}`.
     const policy =
-      authored && isObject(base.policy) && sameRetryPolicyWire(authored, base.policy)
+      authored &&
+      isObject(base.policy) &&
+      sameRetryPolicyWire(authored, base.policy)
         ? base.policy
         : (authored ??
           (isObject(base.policy)

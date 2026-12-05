@@ -10,7 +10,6 @@ import type {
   ProjectDocument,
   ProjectNode,
 } from "./model";
-import { isObject } from "./project-api";
 import type { GraphEditResult } from "./workflow-edit-graph";
 
 export type { ActivityRetryPolicy };
@@ -188,7 +187,9 @@ export function retryPolicyWire(policy: ActivityRetryPolicy): {
   ) {
     wire.initial_interval_seconds = policy.initialIntervalSeconds;
   }
-  if (policy.backoffCoefficient !== DESCRIPTOR_RETRY_POLICY.backoffCoefficient) {
+  if (
+    policy.backoffCoefficient !== DESCRIPTOR_RETRY_POLICY.backoffCoefficient
+  ) {
     wire.backoff_coefficient = policy.backoffCoefficient;
   }
   if (policy.maximumIntervalSeconds !== null) {
@@ -199,7 +200,6 @@ export function retryPolicyWire(policy: ActivityRetryPolicy): {
   }
   return wire;
 }
-
 
 /** True when compact wire equals an existing wire policy object (key/value). */
 export function sameRetryPolicyWire(
