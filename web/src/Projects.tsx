@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import WorkflowCanvas from "./Canvas";
 import ActivityPalette from "./ActivityPalette";
+import PaletteDragLayer from "./PaletteDragLayer";
 import { editorReducer } from "./model";
 import type {
   DecisionRoute,
@@ -8,6 +16,18 @@ import type {
   ProjectDocument,
   ProjectEditorState,
 } from "./model";
+import {
+  clientToCanvasWorld,
+  evaluatePaletteDrop,
+  isPointerOverCanvasViewport,
+  placeNodeAt,
+  type PaletteDragSession,
+  type PaletteDropEvaluation,
+} from "./palette-dnd";
+import {
+  DESIGNER_PALETTE_ENTRIES,
+  type DesignerPaletteKind,
+} from "./activity-palette";
 import {
   createConnectionClient,
   pickOptionsFromFixtures,
@@ -69,7 +89,6 @@ import {
   sameTopology,
   setDecisionRoute,
 } from "./workflow-edit";
-import type { DesignerPaletteKind } from "./activity-palette";
 import {
   acquireEntraAccessToken,
   fetchBrowserAuthConfig,
@@ -210,6 +229,15 @@ export default function Projects({
   }>({ session: null, options: [], failed: false });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSearch, setPaletteSearch] = useState("");
+  const [paletteDrag, setPaletteDrag] = useState<PaletteDragSession | null>(
+    null,
+  );
+  const [paletteDrop, setPaletteDrop] = useState<{
+    evaluation: PaletteDropEvaluation | null;
+    overCanvas: boolean;
+    world: { x: number; y: number } | null;
+  }>({ evaluation: null, overCanvas: false, world: null });
+  const suppressPaletteClick = useRef(false);
   const editor = own(editors, workflowId);
   const selected = editor?.document.nodes.find(
     (node) => node.id === editor.selectedId,
@@ -764,6 +792,268 @@ export default function Projects({
           : "Retry policy editor opened on the selected HTTP activity. Configure attempts, backoff, and non-retryable errors, then save.",
       );
     }
+  }
+  function clearPaletteDrag() {
+    setPaletteDrag(null);
+    setPaletteDrop({ evaluation: null, overCanvas: false, world: null });
+  }
+  function resolvePalettePointer(
+    clientX: number,
+    clientY: number,
+    kind: DesignerPaletteKind,
+    document: ProjectDocument,
+  ): {
+    evaluation: PaletteDropEvaluation | null;
+    overCanvas: boolean;
+    world: { x: number; y: number } | null;
+  } {
+    const viewport = window.document.querySelector<HTMLElement>(
+      '[data-testid="canvas-viewport"]',
+    );
+    const overCanvas = isPointerOverCanvasViewport(viewport, clientX, clientY);
+    if (!overCanvas || !viewport) {
+      return { evaluation: null, overCanvas, world: null };
+    }
+    const world = clientToCanvasWorld(viewport, clientX, clientY);
+    if (!world) return { evaluation: null, overCanvas, world: null };
+    return {
+      evaluation: evaluatePaletteDrop({
+        kind,
+        document,
+        worldX: world.x,
+        worldY: world.y,
+        graphRuntime: usesGraphRuntime(document),
+      }),
+      overCanvas,
+      world,
+    };
+  }
+  function commitPaletteDrop(
+    current: ProjectEditorState,
+    kind: DesignerPaletteKind,
+    afterId: string,
+    world: { x: number; y: number },
+  ) {
+    const runtime = usesGraphRuntime(current.document);
+    if (kind === "decision") {
+      const result = insertGraphDecision(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "Decision inserted from the Activity palette at the drop point with a match branch and a required default branch. Save project to update the executable workflow.",
+      );
+      return;
+    }
+    if (kind === "wait") {
+      if (runtime) {
+        setError(
+          "Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1). Remove Decision, parallel, and join before inserting a durable timer.",
+        );
+        return;
+      }
+      const next = editorReducer(current, {
+        type: "insert",
+        kind: "timer",
+        afterId,
+      });
+      if (next === current) {
+        setError(
+          "Select a step with exactly one outgoing path to insert after it. Decision and end steps cannot be insertion points.",
+        );
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(next.document, next.selectedId, world.x, world.y),
+        next.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "Wait inserted from the Activity palette at the drop point with a 60-second proof.v1 timer. Configure the duration in step properties.",
+      );
+      return;
+    }
+    if (kind === "child_workflow") {
+      if (runtime) {
+        setError(
+          "Invoke Child Workflow is proof.v1 only (ADR 0073 rejects child_workflow in graph.v1). Remove Decision, parallel, and join before inserting a child workflow.",
+        );
+        return;
+      }
+      const next = editorReducer(current, {
+        type: "insert",
+        kind: "subworkflow",
+        afterId,
+      });
+      if (next === current) {
+        setError(
+          "Select a step with exactly one outgoing path to insert after it. Decision and end steps cannot be insertion points.",
+        );
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(next.document, next.selectedId, world.x, world.y),
+        next.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "Invoke Child Workflow inserted from the Activity palette at the drop point (proof.v1). Bind a same-project workflow and choose await or abandon in step properties.",
+      );
+      return;
+    }
+    if (kind === "http") {
+      const result = insertHttpStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "HTTP step inserted from the Activity palette at the drop point (mock fixture path). Configure connection and fixture in step properties; auth/OAuth labels live under Connections.",
+      );
+      return;
+    }
+    if (kind === "variables") {
+      if (runtime) {
+        setError(
+          "Variables (set_data) is proof-authoring only (ADR 0073 rejects set_data in graph.v1). Remove Decision, parallel, and join before inserting a variable assign.",
+        );
+        return;
+      }
+      const result = insertSetDataStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "Variables assign inserted from the Activity palette at the drop point. Declare the schema-typed name and assign from a literal or prior input/step.",
+      );
+    }
+  }
+  const paletteDragLive = useRef({
+    editors,
+    workflowId,
+    applyDrop: (
+      _kind: DesignerPaletteKind,
+      _clientX: number,
+      _clientY: number,
+    ) => {},
+  });
+  paletteDragLive.current.editors = editors;
+  paletteDragLive.current.workflowId = workflowId;
+  paletteDragLive.current.applyDrop = (kind, clientX, clientY) => {
+    const currentEditor = own(
+      paletteDragLive.current.editors,
+      paletteDragLive.current.workflowId,
+    );
+    clearPaletteDrag();
+    if (!currentEditor) return;
+    const resolved = resolvePalettePointer(
+      clientX,
+      clientY,
+      kind,
+      currentEditor.document,
+    );
+    if (
+      !resolved.overCanvas ||
+      !resolved.evaluation?.valid ||
+      !resolved.world
+    ) {
+      if (resolved.evaluation?.reason) setError(resolved.evaluation.reason);
+      return;
+    }
+    const targetId = resolved.evaluation.targetId;
+    if (!targetId) return;
+    if (resolved.evaluation.mode === "configure" && kind === "retry") {
+      edit({ type: "select", id: targetId });
+      setPaletteOpen(false);
+      setNotice(
+        usesGraphRuntime(currentEditor.document)
+          ? "Retry policy editor opened. graph.v1 pins HTTP policy to descriptor defaults (ADR 0073); custom attempts require a proof.v1 workflow."
+          : "Retry policy editor opened on the dropped HTTP activity. Configure attempts, backoff, and non-retryable errors, then save.",
+      );
+      return;
+    }
+    if (resolved.evaluation.mode === "insert") {
+      commitPaletteDrop(currentEditor, kind, targetId, resolved.world);
+    }
+  };
+  const onPaletteDragMove = useCallback(
+    (clientX: number, clientY: number, active: boolean) => {
+      setPaletteDrag((previous) => {
+        if (!previous) return previous;
+        if (active && !previous.active) suppressPaletteClick.current = true;
+        const next = { ...previous, clientX, clientY, active };
+        if (next.active) {
+          const live = paletteDragLive.current;
+          const currentEditor = own(live.editors, live.workflowId);
+          if (!currentEditor) {
+            setPaletteDrop({
+              evaluation: null,
+              overCanvas: false,
+              world: null,
+            });
+          } else {
+            setPaletteDrop(
+              resolvePalettePointer(
+                clientX,
+                clientY,
+                next.kind,
+                currentEditor.document,
+              ),
+            );
+          }
+        }
+        return next;
+      });
+    },
+    [],
+  );
+  const onPaletteDragDrop = useCallback(
+    (kind: DesignerPaletteKind, clientX: number, clientY: number) => {
+      suppressPaletteClick.current = true;
+      paletteDragLive.current.applyDrop(kind, clientX, clientY);
+    },
+    [],
+  );
+  const onPaletteDragCancel = useCallback(() => {
+    suppressPaletteClick.current = true;
+    clearPaletteDrag();
+  }, []);
+  const onPaletteClickFallback = useCallback(() => {
+    clearPaletteDrag();
+  }, []);
+  function onPalettePointerDown(
+    kind: DesignerPaletteKind,
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ) {
+    if (busyRef.current || event.button !== 0) return;
+    suppressPaletteClick.current = false;
+    setPaletteDrag({
+      kind,
+      pointerId: event.pointerId,
+      originClientX: event.clientX,
+      originClientY: event.clientY,
+      active: false,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    });
+    setPaletteDrop({ evaluation: null, overCanvas: false, world: null });
   }
   const runGraph: GraphRun = (operation, text) => {
     if (!editor || busyRef.current) return;
@@ -1487,6 +1777,17 @@ export default function Projects({
                       }
                       nodeStates={nodeStates}
                       issueNodes={issueNodes}
+                      paletteDropActive={Boolean(paletteDrag?.active)}
+                      paletteDropTargetId={
+                        paletteDrag?.active
+                          ? (paletteDrop.evaluation?.targetId ?? null)
+                          : null
+                      }
+                      paletteDropValid={Boolean(
+                        paletteDrag?.active &&
+                          paletteDrop.overCanvas &&
+                          paletteDrop.evaluation?.valid,
+                      )}
                     />
                     <ActivityPalette
                       open={paletteOpen}
@@ -1499,6 +1800,25 @@ export default function Projects({
                       canConfigureRetry={selected?.kind === "http"}
                       disabled={busy}
                       onAdd={insertFromPalette}
+                      onPalettePointerDown={onPalettePointerDown}
+                      draggingKind={
+                        paletteDrag?.active ? paletteDrag.kind : null
+                      }
+                      suppressClickRef={suppressPaletteClick}
+                    />
+                    <PaletteDragLayer
+                      session={paletteDrag}
+                      evaluation={paletteDrop.evaluation}
+                      overCanvas={paletteDrop.overCanvas}
+                      labelFor={(kind) =>
+                        DESIGNER_PALETTE_ENTRIES.find(
+                          (entry) => entry.kind === kind,
+                        )?.label ?? kind
+                      }
+                      onMove={onPaletteDragMove}
+                      onDrop={onPaletteDragDrop}
+                      onCancel={onPaletteDragCancel}
+                      onClickFallback={onPaletteClickFallback}
                     />
                   </div>
                   <aside

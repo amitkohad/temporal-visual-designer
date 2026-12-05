@@ -25,6 +25,10 @@ interface CanvasProps {
   nodeStates?: Record<string, CanvasNodeState>;
   /** Node ids with validation issues, mapped to issue counts. */
   issueNodes?: Record<string, number>;
+  /** Palette drag-drop highlight (TVD-28); optional so move/select owners stay free. */
+  paletteDropTargetId?: string | null;
+  paletteDropValid?: boolean;
+  paletteDropActive?: boolean;
 }
 
 const WIDTH = 1170;
@@ -158,6 +162,9 @@ export default function WorkflowCanvas({
   onMove,
   nodeStates,
   issueNodes,
+  paletteDropTargetId = null,
+  paletteDropValid = false,
+  paletteDropActive = false,
 }: CanvasProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -196,13 +203,26 @@ export default function WorkflowCanvas({
   });
 
   return (
-    <section className="workflow-canvas" aria-label="Workflow canvas">
+    <section
+      className="workflow-canvas"
+      aria-label="Workflow canvas"
+      data-palette-drop-active={paletteDropActive ? "true" : undefined}
+      data-palette-drop-valid={
+        paletteDropActive ? (paletteDropValid ? "true" : "false") : undefined
+      }
+    >
       <p id="canvas-keyboard-help" className="canvas-sr-only">
         Select a step to edit its properties. When a step is focused, use arrow
         keys to move it, or Shift and an arrow key for a larger move. Use the
-        workflow outline for a text alternative.
+        workflow outline for a text alternative. Drag Activity palette cards
+        onto the canvas to insert at the drop point; press Escape to cancel.
       </p>
-      <div className="canvas-viewport" ref={viewport}>
+      <div
+        className="canvas-viewport"
+        ref={viewport}
+        data-canvas-zoom={String(zoom)}
+        data-testid="canvas-viewport"
+      >
         <div
           className="canvas-scaled-space"
           style={{ width: WIDTH * zoom, height: HEIGHT * zoom }}
@@ -302,9 +322,19 @@ export default function WorkflowCanvas({
                 <div className="canvas-node-group" key={node.id}>
                   <button
                     type="button"
-                    className={`canvas-node canvas-node-${node.kind} ${selectedId === node.id ? "canvas-node-selected" : ""} ${run ? `canvas-run-${run.state}` : ""} ${issues ? "canvas-node-issue" : ""}`}
+                    className={`canvas-node canvas-node-${node.kind} ${selectedId === node.id ? "canvas-node-selected" : ""} ${run ? `canvas-run-${run.state}` : ""} ${issues ? "canvas-node-issue" : ""} ${paletteDropTargetId === node.id ? (paletteDropValid ? "canvas-node-drop-valid" : "canvas-node-drop-invalid") : ""}`}
                     data-run-state={run?.state}
                     data-issue-count={issues || undefined}
+                    data-palette-drop-target={
+                      paletteDropTargetId === node.id ? "true" : undefined
+                    }
+                    data-palette-drop-valid={
+                      paletteDropTargetId === node.id
+                        ? paletteDropValid
+                          ? "true"
+                          : "false"
+                        : undefined
+                    }
                     style={{
                       left: node.x,
                       top: node.y,

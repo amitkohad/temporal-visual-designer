@@ -1,5 +1,10 @@
 /** Searchable Activity palette overlay for the connected Designer. */
-import { useEffect, useRef } from "react";
+import {
+  useEffect,
+  useRef,
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   DESIGNER_PALETTE_ENTRIES,
   filterPaletteEntries,
@@ -24,6 +29,19 @@ export type ActivityPaletteProps = {
   disabled?: boolean;
   onAdd: (kind: DesignerPaletteKind) => void;
   entries?: readonly DesignerPaletteEntry[];
+  /**
+   * Optional pointer-drag start for canvas drop (TVD-28). Click-to-insert stays
+   * available; parent suppresses the click when the gesture crossed the drag
+   * threshold.
+   */
+  onPalettePointerDown?: (
+    kind: DesignerPaletteKind,
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ) => void;
+  /** Kind currently mid-drag, for card affordance styling. */
+  draggingKind?: DesignerPaletteKind | null;
+  /** When true, skip the card click (drag already committed or cancelled). */
+  suppressClickRef?: MutableRefObject<boolean>;
 };
 
 export default function ActivityPalette({
@@ -38,6 +56,9 @@ export default function ActivityPalette({
   disabled = false,
   onAdd,
   entries = DESIGNER_PALETTE_ENTRIES,
+  onPalettePointerDown,
+  draggingKind = null,
+  suppressClickRef,
 }: ActivityPaletteProps) {
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -63,12 +84,13 @@ export default function ActivityPalette({
         onChange={(event) => onSearchChange(event.target.value)}
       />
       <p className="support-copy">
-        Select a step with one outgoing path to insert after it. HTTP uses Dev
-        mock fixtures by default (auth connection kinds are configured under
-        Connections). Decision uses graph.v1 rules. Wait, Invoke Child Workflow,
-        and Variables use proof.v1 / proof-authoring semantics (not available
-        once Decision or parallel is on the canvas). Retry policy attaches to a
-        selected HTTP activity (not a new node).
+        Select a step with one outgoing path to insert after it, or drag a card
+        onto the canvas (Esc cancels). HTTP uses Dev mock fixtures by default
+        (auth connection kinds are configured under Connections). Decision uses
+        graph.v1 rules. Wait, Invoke Child Workflow, and Variables use proof.v1 /
+        proof-authoring semantics (not available once Decision or parallel is on
+        the canvas). Retry policy attaches to a selected HTTP activity (not a new
+        node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -76,18 +98,40 @@ export default function ActivityPalette({
         const configureOnly = Boolean(entry.configureOnly);
         const blockedConfigure = configureOnly && !canConfigureRetry;
         const insertBlocked =
-          !configureOnly && (!canInsert || blockedByParallel || blockedByGraph);
+          !configureOnly &&
+          (!canInsert || blockedByParallel || blockedByGraph);
+        // Click still requires a selected insert/configure point. Drag resolves
+        // the target under the pointer, so only globally impossible entries
+        // (proof-only under graph.v1) stay non-draggable.
+        const clickBlocked = insertBlocked || blockedConfigure;
+        const dragBlocked = disabled || blockedByGraph;
         const actionLabel = configureOnly
           ? `Configure ${entry.label}`
           : `Add ${entry.label}`;
+        const draggable = Boolean(onPalettePointerDown) && !dragBlocked;
         return (
           <button
             type="button"
             className="activity-card"
             aria-label={actionLabel}
             key={entry.kind}
-            disabled={disabled || insertBlocked || blockedConfigure}
-            onClick={() => onAdd(entry.kind)}
+            disabled={disabled || (clickBlocked && !draggable)}
+            data-palette-draggable={draggable ? "true" : undefined}
+            data-palette-dragging={
+              draggingKind === entry.kind ? "true" : undefined
+            }
+            onPointerDown={(event) => {
+              if (!draggable || event.button !== 0) return;
+              onPalettePointerDown?.(entry.kind, event);
+            }}
+            onClick={() => {
+              if (suppressClickRef?.current) {
+                suppressClickRef.current = false;
+                return;
+              }
+              if (clickBlocked) return;
+              onAdd(entry.kind);
+            }}
           >
             <strong>
               {entry.kind === "http" && (
@@ -116,9 +160,7 @@ export default function ActivityPalette({
                   ↻
                 </span>
               )}{" "}
-              {configureOnly
-                ? `Configure ${entry.label}`
-                : `Add ${entry.label}`}
+              {configureOnly ? `Configure ${entry.label}` : `Add ${entry.label}`}
             </strong>
             <span>{entry.detail}</span>
             {blockedByParallel && (
@@ -161,8 +203,8 @@ export default function ActivityPalette({
       {!canInsert && (
         <p className="support-copy">
           Choose a step with one outgoing path to insert Decision, Wait,
-          Variables, or Child Workflow. Limit: 50 steps. Retry policy needs a
-          selected HTTP activity.
+          Variables, or Child Workflow — or drag a card onto the canvas. Limit:
+          50 steps. Retry policy needs a selected HTTP activity.
         </p>
       )}
     </section>
