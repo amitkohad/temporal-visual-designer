@@ -471,10 +471,10 @@ export default function WorkflowCanvas({
         select many. Drag selection to reposition; edges update live. When a
         step is focused, use arrow keys to nudge the selection, or Shift and an
         arrow key for a larger move. Drag from an output port to an input port
-        to connect or rewire; select a connector and press Delete to remove it
-        when allowed. Drag Activity palette cards onto the canvas to insert at
-        the drop point; press Escape to cancel. Use the workflow outline for a
-        text alternative.
+        to connect or rewire; press Escape to cancel a draft connector; select a
+        connector and press Delete to remove it when allowed. Drag Activity
+        palette cards onto the canvas to insert at the drop point; press Escape
+        to cancel. Use the workflow outline for a text alternative.
       </p>
       <div
         className="canvas-viewport"
