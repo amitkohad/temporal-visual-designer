@@ -122,10 +122,15 @@ describe("retry policy attach helpers", () => {
       backoffCoefficient: 1.5,
       nonRetryableErrorTypes: ["ValidationError"],
     });
-    expect(retryPolicyWire(next.document.nodes[1]!.policy!)).toMatchObject({
+    expect(retryPolicyWire(next.document.nodes[1]!.policy!)).toEqual({
+      timeout_seconds: 30,
       maximum_attempts: 4,
       backoff_coefficient: 1.5,
       non_retryable_error_types: ["ValidationError"],
+    });
+    expect(retryPolicyWire(DESCRIPTOR_RETRY_POLICY)).toEqual({
+      timeout_seconds: 30,
+      maximum_attempts: 1,
     });
   });
 

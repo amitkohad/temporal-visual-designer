@@ -161,18 +161,58 @@ export function parseRetryPolicy(value: unknown): ActivityRetryPolicy {
   return policy;
 }
 
+/**
+ * Compact wire `Node.policy`: always emit timeout/attempts; only include
+ * Temporal backoff fields when they differ from SDK defaults so golden and
+ * layout-only round-trips do not expand `{timeout_seconds, maximum_attempts}`.
+ */
 export function retryPolicyWire(policy: ActivityRetryPolicy): Record<
   string,
   unknown
 > {
-  return {
+  const wire: Record<string, unknown> = {
     timeout_seconds: policy.timeoutSeconds,
     maximum_attempts: policy.maximumAttempts,
-    initial_interval_seconds: policy.initialIntervalSeconds,
-    backoff_coefficient: policy.backoffCoefficient,
-    maximum_interval_seconds: policy.maximumIntervalSeconds,
-    non_retryable_error_types: [...policy.nonRetryableErrorTypes],
   };
+  if (policy.initialIntervalSeconds !== 1) {
+    wire.initial_interval_seconds = policy.initialIntervalSeconds;
+  }
+  if (policy.backoffCoefficient !== 2) {
+    wire.backoff_coefficient = policy.backoffCoefficient;
+  }
+  if (policy.maximumIntervalSeconds !== null) {
+    wire.maximum_interval_seconds = policy.maximumIntervalSeconds;
+  }
+  if (policy.nonRetryableErrorTypes.length > 0) {
+    wire.non_retryable_error_types = [...policy.nonRetryableErrorTypes];
+  }
+  return wire;
+}
+
+/** True when compact wire equals an existing wire policy object (key/value). */
+export function sameRetryPolicyWire(
+  left: Record<string, unknown>,
+  right: unknown,
+): boolean {
+  if (!isObject(right)) return false;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) {
+    const a = left[key];
+    const b = right[key];
+    if (Array.isArray(a) || Array.isArray(b)) {
+      if (
+        !Array.isArray(a) ||
+        !Array.isArray(b) ||
+        a.length !== b.length ||
+        a.some((item, index) => item !== b[index])
+      ) {
+        return false;
+      }
+      continue;
+    }
+    if (a !== b) return false;
+  }
+  return true;
 }
 
 export function nodeRetryPolicy(node: ProjectNode): ActivityRetryPolicy {
