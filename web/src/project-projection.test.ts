@@ -194,6 +194,33 @@ describe("presentation-only project projection", () => {
       "Purchasing edited",
     );
   });
+  it("writes moved node positions through layout-only save without executable mutation", () => {
+    const source = withMetadata(fixture());
+    const baseline = projectDocument(source, "hr");
+    const moved = {
+      ...baseline,
+      nodes: baseline.nodes.map((node) =>
+        node.id === "review" || node.id === "start"
+          ? { ...node, x: node.x + 36, y: node.y - 12 }
+          : node,
+      ),
+    };
+    const saved = projectContentForSave(source, "hr", moved, baseline);
+    expect(saved.executable).toBe(false);
+    expect(saved.content.workflows).toEqual(source.content.workflows);
+    const reloaded = projectDocument(
+      { ...source, content: saved.content },
+      "hr",
+    );
+    expect(reloaded.nodes.find((node) => node.id === "review")).toMatchObject({
+      x: 606,
+      y: 268,
+    });
+    expect(reloaded.nodes.find((node) => node.id === "start")).toMatchObject({
+      x: 606,
+      y: 128,
+    });
+  });
   it.each([
     (value: JsonObject) => {
       value.nodes = [];

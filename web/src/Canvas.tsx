@@ -8,6 +8,13 @@ import type {
 import type { NodeProgressState } from "./graph-contract";
 import CanvasConnectLayer from "./CanvasConnectLayer";
 import { deleteConnector } from "./canvas-connect";
+import {
+  clampGroupDelta,
+  clientToWorld,
+  nodeIntersectsRect,
+  normalizeRect,
+  type Point,
+} from "./canvas-selection";
 import "./canvas.css";
 
 /** Read-only run overlay for one node; rendered as plain React text. */
@@ -22,8 +29,13 @@ interface CanvasProps {
   contextLabel?: string;
   document: ProjectDocument;
   selectedId: string;
+  /** Multi-selection; defaults to [selectedId] when omitted. */
+  selectedIds?: readonly string[];
   onSelect: (id: string) => void;
+  onToggleSelect?: (id: string) => void;
+  onSelectMany?: (ids: string[], primary?: string) => void;
   onMove: (id: string, dx: number, dy: number) => void;
+  onMoveMany?: (ids: string[], dx: number, dy: number) => void;
   nodeStates?: Record<string, CanvasNodeState>;
   /** Node ids with validation issues, mapped to issue counts. */
   issueNodes?: Record<string, number>;
@@ -46,6 +58,7 @@ interface CanvasProps {
 
 const WIDTH = 1170;
 const HEIGHT = 824;
+const DRAG_THRESHOLD = 4;
 const ASSETS: Partial<Record<VisualKind, string>> = {
   start: new URL("./assets/start.svg", import.meta.url).href,
   approval: new URL("./assets/approval.svg", import.meta.url).href,
@@ -166,13 +179,29 @@ function BarIcon({ fork }: { fork: boolean }) {
   );
 }
 
+type DragState = {
+  mode: "move" | "marquee";
+  pointerId: number;
+  origin: Point;
+  current: Point;
+  ids: string[];
+  /** Node under the pointer when a move gesture started. */
+  anchorId?: string;
+  moved: boolean;
+  shift: boolean;
+};
+
 export default function WorkflowCanvas({
   title = "PURCHASE REQUISITION",
   contextLabel = "Local sample",
   document,
   selectedId,
+  selectedIds: selectedIdsProp,
   onSelect,
+  onToggleSelect,
+  onSelectMany,
   onMove,
+  onMoveMany,
   nodeStates,
   issueNodes,
   paletteDropTargetId = null,
@@ -182,8 +211,16 @@ export default function WorkflowCanvas({
 }: CanvasProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<DragState | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [drag, setDrag] = useState<DragState | null>(null);
   const markerId = `workflow-arrow-${useId().replace(/:/g, "")}`;
+  const selectedIds =
+    selectedIdsProp && selectedIdsProp.length > 0
+      ? selectedIdsProp
+      : [selectedId];
+  const selectedSet = new Set(selectedIds);
+
   const fit = useCallback(() => {
     const area = viewport.current;
     if (!area || area.clientWidth < 1 || area.clientHeight < 1) return;
@@ -241,11 +278,184 @@ export default function WorkflowCanvas({
 
   const stateOf = (id: string): CanvasNodeState | undefined =>
     nodeStates && Object.hasOwn(nodeStates, id) ? nodeStates[id] : undefined;
+
+  const previewDelta =
+    drag?.mode === "move"
+      ? clampGroupDelta(
+          document.nodes,
+          drag.ids,
+          drag.current.x - drag.origin.x,
+          drag.current.y - drag.origin.y,
+        )
+      : { dx: 0, dy: 0 };
+  const displayNodes =
+    previewDelta.dx !== 0 || previewDelta.dy !== 0
+      ? document.nodes.map((node) =>
+          drag!.ids.includes(node.id)
+            ? {
+                ...node,
+                x: node.x + previewDelta.dx,
+                y: node.y + previewDelta.dy,
+              }
+            : node,
+        )
+      : document.nodes;
+  const nodeById = new Map(displayNodes.map((node) => [node.id, node]));
+
   const edges = document.edges.flatMap((edge: DesignerEdge) => {
-    const source = document.nodes.find((node) => node.id === edge.source);
-    const target = document.nodes.find((node) => node.id === edge.target);
+    const source = nodeById.get(edge.source);
+    const target = nodeById.get(edge.target);
     return source && target ? [{ edge, source, target }] : [];
   });
+
+  const marquee =
+    drag?.mode === "marquee" ? normalizeRect(drag.origin, drag.current) : null;
+
+  function worldPoint(event: {
+    clientX: number;
+    clientY: number;
+  }): Point | null {
+    const element = world.current;
+    if (!element) return null;
+    return clientToWorld(
+      event.clientX,
+      event.clientY,
+      element.getBoundingClientRect(),
+      zoom,
+    );
+  }
+
+  function commitMove(ids: string[], dx: number, dy: number) {
+    const delta = clampGroupDelta(document.nodes, ids, dx, dy);
+    if (delta.dx === 0 && delta.dy === 0) return;
+    if (ids.length === 1) {
+      onMove(ids[0]!, delta.dx, delta.dy);
+      return;
+    }
+    if (onMoveMany) {
+      onMoveMany(ids, delta.dx, delta.dy);
+      return;
+    }
+    for (const id of ids) onMove(id, delta.dx, delta.dy);
+  }
+
+  function endPointer(event: React.PointerEvent) {
+    const active = dragRef.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDrag(null);
+    try {
+      (event.currentTarget as HTMLElement).releasePointerCapture?.(
+        event.pointerId,
+      );
+    } catch {
+      /* already released */
+    }
+    if (active.mode === "move") {
+      const anchor = active.anchorId ?? active.ids[0];
+      if (!active.moved) {
+        if (anchor) {
+          connectors?.onSelectEdge(null);
+          if (active.shift && onToggleSelect) onToggleSelect(anchor);
+          else onSelect(anchor);
+        }
+        return;
+      }
+      commitMove(
+        active.ids,
+        active.current.x - active.origin.x,
+        active.current.y - active.origin.y,
+      );
+      return;
+    }
+    const rect = normalizeRect(active.origin, active.current);
+    const thin =
+      Math.abs(rect.x2 - rect.x1) < 2 && Math.abs(rect.y2 - rect.y1) < 2;
+    if (thin) {
+      if (!active.shift) {
+        connectors?.onSelectEdge(null);
+        onSelectMany?.([selectedId], selectedId);
+      }
+      return;
+    }
+    const hits = document.nodes
+      .filter((node) => nodeIntersectsRect(node, radius(node), rect))
+      .map((node) => node.id);
+    connectors?.onSelectEdge(null);
+    if (active.shift) {
+      const merged = [...new Set([...selectedIds, ...hits])];
+      onSelectMany?.(merged, hits.at(-1) ?? selectedId);
+      return;
+    }
+    if (hits.length === 0) {
+      onSelectMany?.([selectedId], selectedId);
+      return;
+    }
+    onSelectMany?.(hits, hits[hits.length - 1]);
+  }
+
+  function onNodePointerDown(
+    event: React.PointerEvent<HTMLButtonElement>,
+    node: ProjectNode,
+  ) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.focus();
+    const point = worldPoint(event);
+    if (!point) return;
+    const ids = selectedSet.has(node.id)
+      ? [...selectedIds]
+      : event.shiftKey && onToggleSelect
+        ? [...new Set([...selectedIds, node.id])]
+        : [node.id];
+    const next: DragState = {
+      mode: "move",
+      pointerId: event.pointerId,
+      origin: point,
+      current: point,
+      ids,
+      anchorId: node.id,
+      moved: false,
+      shift: event.shiftKey,
+    };
+    dragRef.current = next;
+    setDrag(next);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function onWorldPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest(".canvas-node")) return;
+    const point = worldPoint(event);
+    if (!point) return;
+    const next: DragState = {
+      mode: "marquee",
+      pointerId: event.pointerId,
+      origin: point,
+      current: point,
+      ids: [],
+      moved: false,
+      shift: event.shiftKey,
+    };
+    dragRef.current = next;
+    setDrag(next);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function onPointerMove(event: React.PointerEvent) {
+    const active = dragRef.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const point = worldPoint(event);
+    if (!point) return;
+    const moved =
+      active.moved ||
+      Math.hypot(point.x - active.origin.x, point.y - active.origin.y) >=
+        DRAG_THRESHOLD;
+    const next = { ...active, current: point, moved };
+    dragRef.current = next;
+    setDrag(next);
+  }
 
   return (
     <section
@@ -257,27 +467,28 @@ export default function WorkflowCanvas({
       }
     >
       <p id="canvas-keyboard-help" className="canvas-sr-only">
-        Select a step to edit its properties. When a step is focused, use arrow
-        keys to move it, or Shift and an arrow key for a larger move. Drag from
-        an output port to an input port to connect or rewire; select a
-        connector and press Delete to remove it when allowed. Drag Activity
-        palette cards onto the canvas to insert at the drop point; press Escape
-        to cancel. Use the workflow outline for a text alternative.
+        Select a step to edit its properties. Shift-click or drag a marquee to
+        select many. Drag selection to reposition; edges update live. When a
+        step is focused, use arrow keys to nudge the selection, or Shift and an
+        arrow key for a larger move. Drag from an output port to an input port
+        to connect or rewire; select a connector and press Delete to remove it
+        when allowed. Drag Activity palette cards onto the canvas to insert at
+        the drop point; press Escape to cancel. Use the workflow outline for a
+        text alternative.
       </p>
-      <div
-        className="canvas-viewport"
-        ref={viewport}
-        data-canvas-zoom={String(zoom)}
-        data-testid="canvas-viewport"
-      >
+      <div className="canvas-viewport" ref={viewport}>
         <div
           className="canvas-scaled-space"
           style={{ width: WIDTH * zoom, height: HEIGHT * zoom }}
         >
           <div
-            className="canvas-world"
+            className={`canvas-world ${drag?.mode === "marquee" ? "canvas-world-marquee" : ""} ${drag?.mode === "move" ? "canvas-world-dragging" : ""}`}
             ref={world}
             style={{ transform: `scale(${zoom})` }}
+            onPointerDown={onWorldPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endPointer}
+            onPointerCancel={endPointer}
           >
             <div className="canvas-caption">
               <span>{title}</span>
@@ -320,21 +531,17 @@ export default function WorkflowCanvas({
                   source.kind === "decision" &&
                   edge.label !== undefined &&
                   stateOf(source.id)?.routePort === edge.label;
-                const selected = connectors?.selectedEdgeId === edge.id;
                 return (
                   <g
                     key={edge.id}
                     data-edge-id={edge.id}
                     data-route-taken={taken ? "true" : undefined}
-                    data-edge-selected={selected ? "true" : undefined}
                   >
                     <path
                       d={connection(source, target)}
                       fill="none"
-                      stroke={
-                        selected ? "#087f89" : taken ? "#087f89" : "#a9bfc7"
-                      }
-                      strokeWidth={selected || taken ? 4 : 2}
+                      stroke={taken ? "#087f89" : "#a9bfc7"}
+                      strokeWidth={taken ? 4 : 2}
                       markerEnd={`url(#${markerId})`}
                     />
                     <title>
@@ -368,18 +575,20 @@ export default function WorkflowCanvas({
                   </span>
                 );
               })}
-            {document.nodes.map((node) => {
-              const event = node.kind === "start" || node.kind === "end";
+            {displayNodes.map((node) => {
+              const eventNode = node.kind === "start" || node.kind === "end";
               const size = radius(node) * 2;
               const run = stateOf(node.id);
               const issues = issueNodes?.[node.id] ?? 0;
+              const isSelected = selectedSet.has(node.id);
               return (
                 <div className="canvas-node-group" key={node.id}>
                   <button
                     type="button"
-                    className={`canvas-node canvas-node-${node.kind} ${selectedId === node.id ? "canvas-node-selected" : ""} ${run ? `canvas-run-${run.state}` : ""} ${issues ? "canvas-node-issue" : ""} ${paletteDropTargetId === node.id ? (paletteDropValid ? "canvas-node-drop-valid" : "canvas-node-drop-invalid") : ""}`}
+                    className={`canvas-node canvas-node-${node.kind} ${isSelected ? "canvas-node-selected" : ""} ${run ? `canvas-run-${run.state}` : ""} ${issues ? "canvas-node-issue" : ""} ${paletteDropTargetId === node.id ? (paletteDropValid ? "canvas-node-drop-valid" : "canvas-node-drop-invalid") : ""}`}
                     data-run-state={run?.state}
                     data-issue-count={issues || undefined}
+                    data-node-id={node.id}
                     data-palette-drop-target={
                       paletteDropTargetId === node.id ? "true" : undefined
                     }
@@ -397,15 +606,33 @@ export default function WorkflowCanvas({
                       height: size,
                     }}
                     aria-label={`Select ${node.label}`}
-                    aria-pressed={selectedId === node.id}
+                    aria-pressed={isSelected}
                     aria-describedby="canvas-keyboard-help"
                     title={`${node.label} · ${node.kind}`}
-                    onClick={() => {
-                      connectors?.onSelectEdge(null);
-                      onSelect(node.id);
+                    onClick={(clickEvent) => {
+                      // Mouse selection completes on pointer up so a drag does
+                      // not also fire a select. Keyboard activation (Enter /
+                      // Space) synthesizes click with detail 0 only.
+                      if (dragRef.current?.moved) {
+                        clickEvent.preventDefault();
+                        clickEvent.stopPropagation();
+                        return;
+                      }
+                      if (clickEvent.detail === 0) {
+                        connectors?.onSelectEdge(null);
+                        if (clickEvent.shiftKey && onToggleSelect)
+                          onToggleSelect(node.id);
+                        else onSelect(node.id);
+                      }
                     }}
-                    onKeyDown={(event) => {
-                      const amount = event.shiftKey ? 40 : 20;
+                    onPointerDown={(pointerEvent) =>
+                      onNodePointerDown(pointerEvent, node)
+                    }
+                    onPointerMove={onPointerMove}
+                    onPointerUp={endPointer}
+                    onPointerCancel={endPointer}
+                    onKeyDown={(keyEvent) => {
+                      const amount = keyEvent.shiftKey ? 40 : 20;
                       const movement: Record<string, [number, number]> = {
                         ArrowUp: [0, -amount],
                         ArrowDown: [0, amount],
@@ -413,16 +640,19 @@ export default function WorkflowCanvas({
                         ArrowRight: [amount, 0],
                       };
                       if (
-                        movement[event.key] &&
-                        !event.ctrlKey &&
-                        !event.metaKey &&
-                        !event.altKey
+                        movement[keyEvent.key] &&
+                        !keyEvent.ctrlKey &&
+                        !keyEvent.metaKey &&
+                        !keyEvent.altKey
                       ) {
-                        event.preventDefault();
+                        keyEvent.preventDefault();
                         connectors?.onSelectEdge(null);
-                        onSelect(node.id);
-                        const [dx, dy] = movement[event.key];
-                        onMove(node.id, dx, dy);
+                        const [dx, dy] = movement[keyEvent.key];
+                        const ids = selectedSet.has(node.id)
+                          ? [...selectedIds]
+                          : [node.id];
+                        if (!selectedSet.has(node.id)) onSelect(node.id);
+                        commitMove(ids, dx, dy);
                       }
                     }}
                   >
@@ -457,16 +687,16 @@ export default function WorkflowCanvas({
                     )}
                   </button>
                   <div
-                    className={`canvas-node-label ${event ? "canvas-event-label" : ""}`}
+                    className={`canvas-node-label ${eventNode ? "canvas-event-label" : ""}`}
                     style={{
                       left: node.x - 108,
                       top:
                         node.y +
-                        (node.kind === "decision" ? 58 : event ? 38 : 44),
+                        (node.kind === "decision" ? 58 : eventNode ? 38 : 44),
                     }}
                   >
                     <span title={node.label}>{node.label}</span>
-                    {!event && node.description && (
+                    {!eventNode && node.description && (
                       <small title={node.description}>{node.description}</small>
                     )}
                     {run && (
@@ -489,6 +719,18 @@ export default function WorkflowCanvas({
                 </div>
               );
             })}
+            {marquee && (
+              <div
+                className="canvas-marquee"
+                data-testid="canvas-marquee"
+                style={{
+                  left: marquee.x1,
+                  top: marquee.y1,
+                  width: marquee.x2 - marquee.x1,
+                  height: marquee.y2 - marquee.y1,
+                }}
+              />
+            )}
             {connectors && (
               <CanvasConnectLayer
                 document={document}
@@ -548,7 +790,7 @@ export default function WorkflowCanvas({
               strokeWidth="12"
             />
           ))}
-          {document.nodes.map((node) => (
+          {displayNodes.map((node) => (
             <rect
               key={node.id}
               x={node.x - 30}
@@ -556,7 +798,7 @@ export default function WorkflowCanvas({
               width="60"
               height="60"
               rx="8"
-              fill={selectedId === node.id ? "#087f89" : "#55b4bd"}
+              fill={selectedSet.has(node.id) ? "#087f89" : "#55b4bd"}
             />
           ))}
         </svg>

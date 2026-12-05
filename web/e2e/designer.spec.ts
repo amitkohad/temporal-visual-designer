@@ -59,6 +59,47 @@ test("business author edits, undoes, inserts and reloads a sample without a back
   expect(requests).toEqual([]);
 });
 
+test("shift-click multi-select and drag reposition keep edges live", async ({
+  page,
+}) => {
+  const decision = page.getByRole("button", {
+    name: "Select Approval outcome",
+    exact: true,
+  });
+  const approval = page.getByRole("button", {
+    name: "Select Manager approval",
+    exact: true,
+  });
+  await decision.click();
+  await expect(decision).toHaveAttribute("aria-pressed", "true");
+  await approval.click({ modifiers: ["Shift"] });
+  await expect(decision).toHaveAttribute("aria-pressed", "true");
+  await expect(approval).toHaveAttribute("aria-pressed", "true");
+  const beforeApproval = await approval.boundingBox();
+  const beforeDecision = await decision.boundingBox();
+  expect(beforeApproval).not.toBeNull();
+  expect(beforeDecision).not.toBeNull();
+  await approval.hover();
+  await page.mouse.down();
+  await page.mouse.move(
+    beforeApproval!.x + beforeApproval!.width / 2 + 80,
+    beforeApproval!.y + beforeApproval!.height / 2,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  const afterApproval = await approval.boundingBox();
+  const afterDecision = await decision.boundingBox();
+  expect(afterApproval!.x).toBeGreaterThan(beforeApproval!.x + 40);
+  expect(afterDecision!.x).toBeGreaterThan(beforeDecision!.x + 40);
+  await expect(page.locator('[data-edge-id="decision-approved"]')).toHaveCount(
+    1,
+  );
+  await expect(page.locator('[data-edge-id="start-approval"]')).toHaveCount(1);
+  await approval.press("ArrowLeft");
+  const nudged = await approval.boundingBox();
+  expect(nudged!.x).toBeLessThan(afterApproval!.x);
+});
+
 test("keyboard selection and literal text preserve safe authoring", async ({
   page,
 }) => {

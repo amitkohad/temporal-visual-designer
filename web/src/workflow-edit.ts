@@ -831,20 +831,32 @@ export function commitDocument(
   current: ProjectDocument,
   next: ProjectDocument,
   selectedId: string,
+  selectedIds?: readonly string[],
 ): {
   document: ProjectDocument;
   past: ProjectDocument[];
   future: ProjectDocument[];
   selectedId: string;
+  selectedIds: string[];
 } {
   const selection = next.nodes.some((node) => node.id === selectedId)
     ? selectedId
     : (next.nodes[0]?.id ?? "");
+  const kept = (selectedIds ?? [selection]).filter(
+    (id, index, all) =>
+      all.indexOf(id) === index && next.nodes.some((node) => node.id === id),
+  );
+  const ids = kept.includes(selection)
+    ? kept
+    : selection
+      ? [selection, ...kept]
+      : kept;
   return {
     document: next,
     past: [...past, current].slice(-HISTORY_LIMIT),
     future: [],
     selectedId: selection,
+    selectedIds: ids.length > 0 ? ids : selection ? [selection] : [],
   };
 }
 

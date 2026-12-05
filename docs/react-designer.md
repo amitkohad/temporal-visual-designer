@@ -15,8 +15,10 @@ icons are bundled locally; the browser does not load them from a third party.
 Select a step on the canvas or open the workflow outline. Edit its name and
 description, then Apply changes. One undo restores both fields. Unapplied property
 edits stay with their step when selection changes. Apply pending edits before
-undo/redo. Move steps using focused-node arrow keys (Shift moves farther) or the
-inspector's labeled buttons. Fit, zoom and the minimap operate on the graph view.
+undo/redo. Shift-click or drag a marquee to multi-select. Drag the selection to
+reposition with live edge updates; focused-node arrow keys (Shift moves farther)
+or the inspector's labeled buttons nudge the whole selection. Fit, zoom and the
+minimap operate on the graph view.
 
 Open Activities, search for approval or timer, and insert after a selected step
 with exactly one outgoing path. A decision or end cannot be used as that insertion
