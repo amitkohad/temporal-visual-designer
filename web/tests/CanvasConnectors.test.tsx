@@ -155,4 +155,53 @@ describe("Canvas connectors (TVD-31)", () => {
       ),
     ).not.toBeNull();
   });
+
+  it("cancels quietly on Escape or off-target pointer-up", async () => {
+    const onDocumentEdit = vi.fn();
+    const onConnectError = vi.fn();
+    render(
+      <WorkflowCanvas
+        document={documentFixture()}
+        selectedId="a"
+        onSelect={vi.fn()}
+        onMove={vi.fn()}
+        connectors={{
+          selectedEdgeId: null,
+          onSelectEdge: vi.fn(),
+          onDocumentEdit,
+          onConnectError,
+        }}
+      />,
+    );
+
+    const outA = screen.getByRole("button", {
+      name: "Output port out on Approval A",
+    });
+    const world = outA.closest(".canvas-world") as HTMLElement;
+    stubWorld(world);
+
+    fireEvent.pointerDown(outA, { clientX: 200, clientY: 252, button: 0 });
+    await waitFor(() => {
+      expect(world.querySelector(".canvas-connect-draft")).not.toBeNull();
+    });
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(world.querySelector(".canvas-connect-draft")).toBeNull();
+    });
+    expect(onDocumentEdit).not.toHaveBeenCalled();
+    expect(onConnectError).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(outA, { clientX: 200, clientY: 252, button: 0 });
+    await waitFor(() => {
+      expect(world.querySelector(".canvas-connect-draft")).not.toBeNull();
+    });
+    // Far from any input — silent cancel, not an error.
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 20 });
+    await waitFor(() => {
+      expect(world.querySelector(".canvas-connect-draft")).toBeNull();
+    });
+    expect(onDocumentEdit).not.toHaveBeenCalled();
+    expect(onConnectError).not.toHaveBeenCalled();
+  });
 });

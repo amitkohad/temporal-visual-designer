@@ -13,6 +13,8 @@ modules and an optional Canvas `connectors` prop.
   paths).
 - Auto-connect: within `AUTO_CONNECT_RADIUS` (48px) of a valid neighbor input,
   the draft snaps and completes on pointer up.
+- Cancel: Escape clears an in-progress draft; releasing away from a valid
+  neighbor cancels quietly (no `onConnectError`).
 - Rewire: dragging from an already-wired output (or the selected edge endpoint)
   retargets that connector.
 - Delete: select a connector (edge hit target) and press Delete/Backspace when
