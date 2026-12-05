@@ -18,7 +18,7 @@ export type ChildWorkflowConfig = {
    */
   completion: ChildCompletion;
   /** Literal JSON object passed as the child workflow input (no bindings/expressions). */
-  input: Record<string, unknown>;
+  input: JsonObject;
 };
 
 export function defaultChildWorkflowConfig(
@@ -60,10 +60,10 @@ export function parseChildWorkflowConfig(mapping: unknown): ChildWorkflowConfig 
         ? "await"
         : null;
   if (completion === null) throw new Error();
-  let input: Record<string, unknown> = {};
+  let input: JsonObject = {};
   if (Object.hasOwn(mapping, "input")) {
     if (!isObject(mapping.input) || Array.isArray(mapping.input)) throw new Error();
-    input = mapping.input as Record<string, unknown>;
+    input = mapping.input;
   }
   return { workflowId, completion, input };
 }
