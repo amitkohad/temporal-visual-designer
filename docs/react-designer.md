@@ -17,8 +17,10 @@ description, then Apply changes. One undo restores both fields. Unapplied proper
 edits stay with their step when selection changes. Apply pending edits before
 undo/redo. Shift-click or drag a marquee to multi-select. Drag the selection to
 reposition with live edge updates; focused-node arrow keys (Shift moves farther)
-or the inspector's labeled buttons nudge the whole selection. Fit, zoom and the
-minimap operate on the graph view.
+or the inspector's labeled buttons nudge the whole selection. Hold Space and drag
+(or middle-mouse drag) to pan; use the wheel or +/− controls to zoom toward the
+cursor; Fit frames the workflow content. The minimap shows the live viewport —
+click to pan, double-click or Fit to frame content.
 
 Open Activities, search for approval or timer, and insert after a selected step
 with exactly one outgoing path. A decision or end cannot be used as that insertion

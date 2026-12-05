@@ -7,6 +7,7 @@ import type {
 } from "./model";
 import type { NodeProgressState } from "./graph-contract";
 import CanvasConnectLayer from "./CanvasConnectLayer";
+import CanvasMinimap from "./CanvasMinimap";
 import { deleteConnector } from "./canvas-connect";
 import {
   clampGroupDelta,
@@ -15,6 +16,21 @@ import {
   normalizeRect,
   type Point,
 } from "./canvas-selection";
+import {
+  clampScroll,
+  clampZoom,
+  contentBounds,
+  fitZoom,
+  roundZoom,
+  scrollToCenterBounds,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  ZOOM_STEP,
+  zoomAfterWheel,
+  zoomTowardCursor,
+} from "./canvas-viewport";
 import "./canvas.css";
 
 /** Read-only run overlay for one node; rendered as plain React text. */
@@ -56,9 +72,17 @@ interface CanvasProps {
   };
 }
 
-const WIDTH = 1170;
-const HEIGHT = 824;
+const WIDTH = WORLD_WIDTH;
+const HEIGHT = WORLD_HEIGHT;
 const DRAG_THRESHOLD = 4;
+
+type PanState = {
+  pointerId: number;
+  originX: number;
+  originY: number;
+  scrollLeft: number;
+  scrollTop: number;
+};
 const ASSETS: Partial<Record<VisualKind, string>> = {
   start: new URL("./assets/start.svg", import.meta.url).href,
   approval: new URL("./assets/approval.svg", import.meta.url).href,
@@ -212,8 +236,14 @@ export default function WorkflowCanvas({
   const viewport = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
+  const panRef = useRef<PanState | null>(null);
+  const spaceRef = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const [scroll, setScroll] = useState({ left: 0, top: 0 });
+  const [viewportSize, setViewportSize] = useState({ width: 1, height: 1 });
   const markerId = `workflow-arrow-${useId().replace(/:/g, "")}`;
   const selectedIds =
     selectedIdsProp && selectedIdsProp.length > 0
@@ -221,30 +251,132 @@ export default function WorkflowCanvas({
       : [selectedId];
   const selectedSet = new Set(selectedIds);
 
+  const applyScroll = useCallback((left: number, top: number) => {
+    const area = viewport.current;
+    if (!area) return;
+    const next = clampScroll(
+      left,
+      top,
+      { width: area.clientWidth, height: area.clientHeight },
+      zoom,
+    );
+    area.scrollTo?.({ left: next.left, top: next.top });
+    setScroll(next);
+  }, [zoom]);
+
   const fit = useCallback(() => {
     const area = viewport.current;
     if (!area || area.clientWidth < 1 || area.clientHeight < 1) return;
-    setZoom(
-      Math.max(
-        0.25,
-        Math.min(1, area.clientWidth / WIDTH, area.clientHeight / HEIGHT),
-      ),
-    );
-    area.scrollTo?.({ left: 0, top: 0 });
-  }, []);
+    const size = { width: area.clientWidth, height: area.clientHeight };
+    const bounds = contentBounds(document.nodes);
+    const nextZoom = fitZoom(size, bounds);
+    setZoom(nextZoom);
+    const nextScroll = scrollToCenterBounds(size, bounds, nextZoom);
+    // scroll after layout updates to the new scaled size
+    requestAnimationFrame(() => {
+      area.scrollTo?.({ left: nextScroll.left, top: nextScroll.top });
+      setScroll(nextScroll);
+    });
+  }, [document.nodes]);
+
+  const setZoomCentered = useCallback(
+    (nextZoom: number, cursor?: { x: number; y: number }) => {
+      const area = viewport.current;
+      if (!area) {
+        setZoom(clampZoom(nextZoom));
+        return;
+      }
+      const size = { width: area.clientWidth, height: area.clientHeight };
+      const point = cursor ?? { x: size.width / 2, y: size.height / 2 };
+      const next = zoomTowardCursor(
+        zoom,
+        nextZoom,
+        point,
+        { left: area.scrollLeft, top: area.scrollTop },
+        size,
+      );
+      setZoom(next.zoom);
+      requestAnimationFrame(() => {
+        area.scrollTo?.({ left: next.left, top: next.top });
+        setScroll({ left: next.left, top: next.top });
+      });
+    },
+    [zoom],
+  );
 
   useEffect(() => {
     fit();
     const element = viewport.current;
     if (!element) return;
+    const syncSize = () => {
+      setViewportSize({
+        width: element.clientWidth,
+        height: element.clientHeight,
+      });
+      setScroll({ left: element.scrollLeft, top: element.scrollTop });
+    };
+    syncSize();
     if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(fit);
+      const observer = new ResizeObserver(syncSize);
       observer.observe(element);
       return () => observer.disconnect();
     }
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [fit]);
+    window.addEventListener("resize", syncSize);
+    return () => window.removeEventListener("resize", syncSize);
+    // Initial fit only once on mount; later Fit is user-driven.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only fit
+  }, []);
+
+  useEffect(() => {
+    function isTypingTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false;
+      return (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable
+      );
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.code !== "Space" && event.key !== " ") return;
+      if (event.repeat || isTypingTarget(event.target)) return;
+      event.preventDefault();
+      spaceRef.current = true;
+      setSpaceDown(true);
+    }
+    function onKeyUp(event: KeyboardEvent) {
+      if (event.code !== "Space" && event.key !== " ") return;
+      spaceRef.current = false;
+      setSpaceDown(false);
+    }
+    function onBlur() {
+      spaceRef.current = false;
+      setSpaceDown(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  useEffect(() => {
+    const area = viewport.current;
+    if (!area) return;
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      const box = area!.getBoundingClientRect();
+      const nextZoom = zoomAfterWheel(zoom, event.deltaY);
+      setZoomCentered(nextZoom, {
+        x: event.clientX - box.left,
+        y: event.clientY - box.top,
+      });
+    }
+    area.addEventListener("wheel", onWheel, { passive: false });
+    return () => area.removeEventListener("wheel", onWheel);
+  }, [setZoomCentered, zoom]);
 
   useEffect(() => {
     if (!connectors) return;
@@ -340,6 +472,10 @@ export default function WorkflowCanvas({
   }
 
   function endPointer(event: React.PointerEvent) {
+    if (panRef.current && panRef.current.pointerId === event.pointerId) {
+      endPan(event);
+      return;
+    }
     const active = dragRef.current;
     if (!active || active.pointerId !== event.pointerId) return;
     dragRef.current = null;
@@ -398,6 +534,10 @@ export default function WorkflowCanvas({
     event: React.PointerEvent<HTMLButtonElement>,
     node: ProjectNode,
   ) {
+    if (event.button === 1 || (event.button === 0 && spaceRef.current)) {
+      beginPan(event, event.currentTarget);
+      return;
+    }
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -424,9 +564,33 @@ export default function WorkflowCanvas({
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
+  function beginPan(event: React.PointerEvent, target: HTMLElement) {
+    const area = viewport.current;
+    if (!area) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next: PanState = {
+      pointerId: event.pointerId,
+      originX: event.clientX,
+      originY: event.clientY,
+      scrollLeft: area.scrollLeft,
+      scrollTop: area.scrollTop,
+    };
+    panRef.current = next;
+    setPanning(true);
+    target.setPointerCapture?.(event.pointerId);
+  }
+
   function onWorldPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    const middle = event.button === 1;
+    const spacePan = event.button === 0 && spaceRef.current;
+    if (middle || spacePan) {
+      beginPan(event, event.currentTarget);
+      return;
+    }
     if (event.button !== 0) return;
     if ((event.target as HTMLElement).closest(".canvas-node")) return;
+    if ((event.target as HTMLElement).closest(".canvas-port")) return;
     const point = worldPoint(event);
     if (!point) return;
     const next: DragState = {
@@ -444,6 +608,13 @@ export default function WorkflowCanvas({
   }
 
   function onPointerMove(event: React.PointerEvent) {
+    const pan = panRef.current;
+    if (pan && pan.pointerId === event.pointerId) {
+      const dx = event.clientX - pan.originX;
+      const dy = event.clientY - pan.originY;
+      applyScroll(pan.scrollLeft - dx, pan.scrollTop - dy);
+      return;
+    }
     const active = dragRef.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const point = worldPoint(event);
@@ -455,6 +626,20 @@ export default function WorkflowCanvas({
     const next = { ...active, current: point, moved };
     dragRef.current = next;
     setDrag(next);
+  }
+
+  function endPan(event: React.PointerEvent) {
+    const pan = panRef.current;
+    if (!pan || pan.pointerId !== event.pointerId) return;
+    panRef.current = null;
+    setPanning(false);
+    try {
+      (event.currentTarget as HTMLElement).releasePointerCapture?.(
+        event.pointerId,
+      );
+    } catch {
+      /* already released */
+    }
   }
 
   return (
@@ -470,17 +655,30 @@ export default function WorkflowCanvas({
         Select a step to edit its properties. Shift-click or drag a marquee to
         select many. Drag selection to reposition; edges update live. When a
         step is focused, use arrow keys to nudge the selection, or Shift and an
-        arrow key for a larger move. Drag from an output port to an input port
-        to connect or rewire; select a connector and press Delete to remove it
+        arrow key for a larger move. Hold Space and drag, or drag with the
+        middle mouse button, to pan. Use the mouse wheel or zoom controls to
+        zoom; Fit frames the workflow content. The minimap pans on click and
+        fits on double-click. Drag from an output port to an input port to
+        connect or rewire; select a connector and press Delete to remove it
         when allowed. Drag Activity palette cards onto the canvas to insert at
         the drop point; press Escape to cancel. Use the workflow outline for a
         text alternative.
       </p>
       <div
-        className="canvas-viewport"
+        className={`canvas-viewport ${spaceDown || panning ? "canvas-viewport-pan" : ""} ${panning ? "canvas-viewport-panning" : ""}`}
         ref={viewport}
         data-canvas-zoom={String(zoom)}
         data-testid="canvas-viewport"
+        data-space-pan={spaceDown ? "true" : undefined}
+        data-panning={panning ? "true" : undefined}
+        onScroll={(event) => {
+          const target = event.currentTarget;
+          setScroll({ left: target.scrollLeft, top: target.scrollTop });
+        }}
+        onAuxClick={(event) => {
+          // Suppress middle-click autoscroll chrome while using middle-drag pan.
+          if (event.button === 1) event.preventDefault();
+        }}
       >
         <div
           className="canvas-scaled-space"
@@ -758,8 +956,8 @@ export default function WorkflowCanvas({
         <button
           type="button"
           aria-label="Zoom out"
-          disabled={zoom <= 0.25}
-          onClick={() => setZoom((value) => Math.max(0.25, value - 0.1))}
+          disabled={zoom <= ZOOM_MIN}
+          onClick={() => setZoomCentered(roundZoom(zoom - ZOOM_STEP))}
         >
           −
         </button>
@@ -767,8 +965,8 @@ export default function WorkflowCanvas({
         <button
           type="button"
           aria-label="Zoom in"
-          disabled={zoom >= 1.5}
-          onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))}
+          disabled={zoom >= ZOOM_MAX}
+          onClick={() => setZoomCentered(roundZoom(zoom + ZOOM_STEP))}
         >
           +
         </button>
@@ -777,41 +975,17 @@ export default function WorkflowCanvas({
           Fit <span aria-hidden="true">⌗</span>
         </button>
       </div>
-      <button
-        type="button"
-        className="canvas-minimap"
-        aria-label="Fit workflow using minimap"
-        onClick={fit}
-        title="Fit workflow"
-      >
-        <svg
-          width="116"
-          height="82"
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          aria-hidden="true"
-        >
-          {edges.map(({ edge, source, target }) => (
-            <path
-              key={edge.id}
-              d={`M${source.x} ${source.y} L${target.x} ${target.y}`}
-              fill="none"
-              stroke="#a9bfc7"
-              strokeWidth="12"
-            />
-          ))}
-          {displayNodes.map((node) => (
-            <rect
-              key={node.id}
-              x={node.x - 30}
-              y={node.y - 30}
-              width="60"
-              height="60"
-              rx="8"
-              fill={selectedSet.has(node.id) ? "#087f89" : "#55b4bd"}
-            />
-          ))}
-        </svg>
-      </button>
+      <CanvasMinimap
+        document={{ nodes: displayNodes, edges: document.edges }}
+        selectedIds={selectedSet}
+        zoom={zoom}
+        scrollLeft={scroll.left}
+        scrollTop={scroll.top}
+        viewportWidth={viewportSize.width}
+        viewportHeight={viewportSize.height}
+        onPanTo={applyScroll}
+        onFit={fit}
+      />
     </section>
   );
 }
