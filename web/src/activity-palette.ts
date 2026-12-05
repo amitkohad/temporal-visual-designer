@@ -82,14 +82,7 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     label: "Invoke Child Workflow",
     detail:
       "Start a same-project workflow as a Temporal child (proof.v1; await or abandon).",
-    keywords: [
-      "child",
-      "subworkflow",
-      "nested",
-      "invoke",
-      "await",
-      "abandon",
-    ],
+    keywords: ["child", "subworkflow", "nested", "invoke", "await", "abandon"],
     outsideParallel: false,
     proofOnly: true,
   },

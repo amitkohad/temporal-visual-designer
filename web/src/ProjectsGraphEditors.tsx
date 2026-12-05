@@ -132,10 +132,10 @@ export function HttpStepEditor({
     >
       <h4>HTTP request (mock fixture)</h4>
       <p className="decision-limit">
-        Runs <code>nexus.http.json</code> against a Dev mock fixture. Auth-header
-        and OAuth connection kinds are registered under Connections (opaque
-        labels only). This form does not accept secrets or enable live egress;
-        live remains opt-in and is not production Entra. Outputs stay
+        Runs <code>nexus.http.json</code> against a Dev mock fixture.
+        Auth-header and OAuth connection kinds are registered under Connections
+        (opaque labels only). This form does not accept secrets or enable live
+        egress; live remains opt-in and is not production Entra. Outputs stay
         status-only (no Authorization or response body).
       </p>
       <fieldset disabled={disabled}>

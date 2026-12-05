@@ -76,8 +76,7 @@ export default function ActivityPalette({
         const configureOnly = Boolean(entry.configureOnly);
         const blockedConfigure = configureOnly && !canConfigureRetry;
         const insertBlocked =
-          !configureOnly &&
-          (!canInsert || blockedByParallel || blockedByGraph);
+          !configureOnly && (!canInsert || blockedByParallel || blockedByGraph);
         const actionLabel = configureOnly
           ? `Configure ${entry.label}`
           : `Add ${entry.label}`;
@@ -112,7 +111,9 @@ export default function ActivityPalette({
                   ↻
                 </span>
               )}{" "}
-              {configureOnly ? `Configure ${entry.label}` : `Add ${entry.label}`}
+              {configureOnly
+                ? `Configure ${entry.label}`
+                : `Add ${entry.label}`}
             </strong>
             <span>{entry.detail}</span>
             {blockedByParallel && (

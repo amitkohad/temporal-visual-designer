@@ -313,11 +313,7 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
           "Secret reference must be an opaque identifier label, not a credential.",
         );
       }
-      if (
-        useAuthAware &&
-        authKind !== "none" &&
-        !secretReference.trim()
-      ) {
+      if (useAuthAware && authKind !== "none" && !secretReference.trim()) {
         throw new Error(
           "Auth-header and OAuth connections need an opaque secret reference label.",
         );
@@ -570,8 +566,8 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
       <p className="nf-connections-boundary">
         Register Dev HTTP connection revisions (credential-free, auth-header, or
         OAuth metadata), email SMTP connection metadata, and author JSON mock
-        fixtures through existing admin APIs. HTTP auth kinds store opaque secret
-        labels only — never tokens. Live HTTP needs{" "}
+        fixtures through existing admin APIs. HTTP auth kinds store opaque
+        secret labels only — never tokens. Live HTTP needs{" "}
         <code>enable-live-http</code> + <code>put-secret</code>; OAuth metadata
         is not production Entra. Email live send needs{" "}
         <code>enable-live-email</code> + <code>put-smtp-secret</code> and is not
@@ -735,8 +731,8 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
             <form className="nf-connections-panel" onSubmit={saveConnection}>
               <h2>Register HTTP connection</h2>
               <p>
-                Metadata-only registry. Origins, secret labels, OAuth token URLs,
-                and client IDs stay private; GET returns digests,{" "}
+                Metadata-only registry. Origins, secret labels, OAuth token
+                URLs, and client IDs stay private; GET returns digests,{" "}
                 <code>auth_kind</code>, and flags only. Prefer mock fixtures in
                 Dev; live secrets stay opt-in.
               </p>
@@ -818,7 +814,9 @@ export default function Connections({ onClose, connection }: ConnectionsProps) {
                       autoComplete="off"
                       spellCheck={false}
                     />
-                    <label htmlFor="conn-oauth-client-id">OAuth client ID</label>
+                    <label htmlFor="conn-oauth-client-id">
+                      OAuth client ID
+                    </label>
                     <input
                       id="conn-oauth-client-id"
                       value={oauthClientId}
