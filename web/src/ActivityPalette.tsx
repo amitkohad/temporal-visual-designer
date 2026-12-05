@@ -1,0 +1,97 @@
+/** Searchable Activity palette overlay for the connected Designer. */
+import { useEffect, useRef } from "react";
+import {
+  DESIGNER_PALETTE_ENTRIES,
+  filterPaletteEntries,
+  type DesignerPaletteEntry,
+  type DesignerPaletteKind,
+} from "./activity-palette";
+
+const decisionAsset = new URL("./assets/decision.svg", import.meta.url).href;
+
+export type ActivityPaletteProps = {
+  open: boolean;
+  search: string;
+  onSearchChange: (value: string) => void;
+  onClose: () => void;
+  canInsert: boolean;
+  inParallel: boolean;
+  disabled?: boolean;
+  onAdd: (kind: DesignerPaletteKind) => void;
+  entries?: readonly DesignerPaletteEntry[];
+};
+
+export default function ActivityPalette({
+  open,
+  search,
+  onSearchChange,
+  onClose,
+  canInsert,
+  inParallel,
+  disabled = false,
+  onAdd,
+  entries = DESIGNER_PALETTE_ENTRIES,
+}: ActivityPaletteProps) {
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open) searchInput.current?.focus();
+  }, [open]);
+  if (!open) return null;
+  const visible = filterPaletteEntries(entries, search);
+  return (
+    <section className="activity-panel" aria-label="Activity catalog">
+      <div className="panel-heading">
+        <h2>Activities</h2>
+        <button type="button" aria-label="Close activities" onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <label htmlFor="connected-activity-search">Search activities</label>
+      <input
+        id="connected-activity-search"
+        ref={searchInput}
+        type="search"
+        value={search}
+        disabled={disabled}
+        onChange={(event) => onSearchChange(event.target.value)}
+      />
+      <p className="support-copy">
+        Select a step with one outgoing path to insert after it. Decision uses
+        graph.v1 rule semantics (first match wins; default branch required).
+      </p>
+      {visible.map((entry) => {
+        const blockedByParallel = entry.outsideParallel && inParallel;
+        return (
+          <button
+            type="button"
+            className="activity-card"
+            aria-label={`Add ${entry.label}`}
+            key={entry.kind}
+            disabled={disabled || !canInsert || blockedByParallel}
+            onClick={() => onAdd(entry.kind)}
+          >
+            <strong>
+              {entry.kind === "decision" && (
+                <img src={decisionAsset} alt="" width={18} height={18} />
+              )}{" "}
+              Add {entry.label}
+            </strong>
+            <span>{entry.detail}</span>
+            {blockedByParallel && (
+              <span>
+                Decisions cannot be placed inside a parallel block. Insert
+                before the fork or after the join.
+              </span>
+            )}
+          </button>
+        );
+      })}
+      {visible.length === 0 && <p>No activities match your search.</p>}
+      {!canInsert && (
+        <p className="support-copy">
+          Choose a step with one outgoing path. Limit: 50 steps.
+        </p>
+      )}
+    </section>
+  );
+}

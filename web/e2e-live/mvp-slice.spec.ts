@@ -72,8 +72,13 @@ test("build, publish, run, approve and debug the slice from the browser", async 
   );
   await expect(page.getByText(/HTTP step updated locally/)).toBeVisible();
 
-  // 3. Rule decision: large requests go to the manager, the rest end.
-  await click(button("Insert rule decision"));
+  // 3. Decision from the Activity palette: large requests go to the manager, the rest end.
+  await click(button("Activities"));
+  const catalog = page.getByRole("region", { name: "Activity catalog" });
+  await catalog.getByLabel("Search activities").fill("decision");
+  await click(
+    catalog.getByRole("button", { name: "Add Decision", exact: true }),
+  );
   const rules = page.getByRole("region", { name: "Decision rules" });
   await rules.getByLabel("Branch name").first().fill("review");
   await rules.getByLabel("Branch name").first().blur();
