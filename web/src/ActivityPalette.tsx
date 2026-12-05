@@ -72,7 +72,9 @@ export default function ActivityPalette({
             className="activity-card"
             aria-label={`Add ${entry.label}`}
             key={entry.kind}
-            disabled={disabled || !canInsert || blockedByParallel || blockedByGraph}
+            disabled={
+              disabled || !canInsert || blockedByParallel || blockedByGraph
+            }
             onClick={() => onAdd(entry.kind)}
           >
             <strong>
@@ -95,9 +97,9 @@ export default function ActivityPalette({
             )}
             {blockedByGraph && (
               <span>
-                Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1). Remove
-                Decision, parallel, and join to use a durable timer, or keep Wait
-                on a linear proof workflow.
+                Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1).
+                Remove Decision, parallel, and join to use a durable timer, or
+                keep Wait on a linear proof workflow.
               </span>
             )}
           </button>

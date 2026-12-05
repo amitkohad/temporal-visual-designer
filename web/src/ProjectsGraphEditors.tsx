@@ -583,16 +583,13 @@ export function WaitDurationEditor({
   const [draft, setDraft] = useState(String(seconds));
   const [problem, setProblem] = useState("");
   return (
-    <section
-      className="graph-editor wait-authoring"
-      aria-label="Wait duration"
-    >
+    <section className="graph-editor wait-authoring" aria-label="Wait duration">
       <h4>Wait duration</h4>
       <p className="decision-limit">
-        Uses Temporal timer semantics on the proof.v1 runtime (
-        <code>wait</code> with <code>seconds</code>). ADR 0073 rejects wait in
-        graph.v1 — keep this step on a linear proof workflow, or remove
-        Decision/parallel/join before activating.
+        Uses Temporal timer semantics on the proof.v1 runtime (<code>wait</code>{" "}
+        with <code>seconds</code>). ADR 0073 rejects wait in graph.v1 — keep
+        this step on a linear proof workflow, or remove Decision/parallel/join
+        before activating.
       </p>
       {graphRuntime && (
         <p className="project-notice" role="status">

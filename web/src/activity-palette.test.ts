@@ -10,7 +10,9 @@ describe("Designer Activity palette entries", () => {
       "decision",
       "wait",
     ]);
-    const decision = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "decision")!;
+    const decision = DESIGNER_PALETTE_ENTRIES.find(
+      (e) => e.kind === "decision",
+    )!;
     expect(decision.label).toBe("Decision");
     expect(decision.outsideParallel).toBe(true);
     expect(decision.proofOnly).toBe(false);
@@ -34,10 +36,14 @@ describe("Designer Activity palette entries", () => {
       ),
     ).toEqual(["decision"]);
     expect(
-      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "timer").map((e) => e.kind),
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "timer").map(
+        (e) => e.kind,
+      ),
     ).toEqual(["wait"]);
     expect(
-      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "sleep").map((e) => e.kind),
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "sleep").map(
+        (e) => e.kind,
+      ),
     ).toEqual(["wait"]);
     expect(filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "email")).toEqual([]);
   });
