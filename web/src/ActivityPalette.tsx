@@ -19,6 +19,8 @@ export type ActivityPaletteProps = {
   inParallel: boolean;
   /** True when decision/parallel/join force graph.v1 (blocks proof-only entries). */
   graphRuntime: boolean;
+  /** True when the selected step is an HTTP activity (Retry attach target). */
+  canConfigureRetry: boolean;
   disabled?: boolean;
   onAdd: (kind: DesignerPaletteKind) => void;
   entries?: readonly DesignerPaletteEntry[];
@@ -32,6 +34,7 @@ export default function ActivityPalette({
   canInsert,
   inParallel,
   graphRuntime,
+  canConfigureRetry,
   disabled = false,
   onAdd,
   entries = DESIGNER_PALETTE_ENTRIES,
@@ -63,19 +66,26 @@ export default function ActivityPalette({
         Select a step with one outgoing path to insert after it. Decision uses
         graph.v1 rules. Wait and Invoke Child Workflow use proof.v1 Temporal
         semantics (not available once Decision or parallel is on the canvas).
+        Retry policy attaches to a selected HTTP activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
         const blockedByGraph = entry.proofOnly && graphRuntime;
+        const configureOnly = Boolean(entry.configureOnly);
+        const blockedConfigure = configureOnly && !canConfigureRetry;
+        const insertBlocked =
+          !configureOnly &&
+          (!canInsert || blockedByParallel || blockedByGraph);
+        const actionLabel = configureOnly
+          ? `Configure ${entry.label}`
+          : `Add ${entry.label}`;
         return (
           <button
             type="button"
             className="activity-card"
-            aria-label={`Add ${entry.label}`}
+            aria-label={actionLabel}
             key={entry.kind}
-            disabled={
-              disabled || !canInsert || blockedByParallel || blockedByGraph
-            }
+            disabled={disabled || insertBlocked || blockedConfigure}
             onClick={() => onAdd(entry.kind)}
           >
             <strong>
@@ -89,8 +99,13 @@ export default function ActivityPalette({
               )}
               {entry.kind === "child_workflow" && (
                 <img src={childAsset} alt="" width={18} height={18} />
+              )}
+              {entry.kind === "retry" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ↻
+                </span>
               )}{" "}
-              Add {entry.label}
+              {configureOnly ? `Configure ${entry.label}` : `Add ${entry.label}`}
             </strong>
             <span>{entry.detail}</span>
             {blockedByParallel && (
@@ -113,13 +128,21 @@ export default function ActivityPalette({
                 to use a child workflow on a linear proof path.
               </span>
             )}
+            {blockedConfigure && (
+              <span>
+                Select an HTTP activity step to attach a retry policy (attempts,
+                backoff, non-retryable errors).
+              </span>
+            )}
           </button>
         );
       })}
       {visible.length === 0 && <p>No activities match your search.</p>}
       {!canInsert && (
         <p className="support-copy">
-          Choose a step with one outgoing path. Limit: 50 steps.
+          Choose a step with one outgoing path to insert Decision, Wait, or
+          Child Workflow. Limit: 50 steps. Retry policy needs a selected HTTP
+          activity.
         </p>
       )}
     </section>

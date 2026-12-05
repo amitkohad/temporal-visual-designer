@@ -547,6 +547,111 @@ describe("graph.v1 authoring through mocked HTTP", () => {
       input: { flag: true },
     });
   });
+
+  it("attaches Retry policy to a selected HTTP activity from the palette", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    const { puts } = server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    let catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    expect(
+      within(catalog).getByRole("button", { name: "Configure Retry policy" }),
+    ).toBeDisabled();
+    await user.click(
+      within(catalog).getByRole("button", { name: "Close activities" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Insert HTTP step" }));
+    await screen.findByRole("form", { name: "HTTP step settings" });
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    catalog = await screen.findByRole("region", { name: "Activity catalog" });
+    await user.type(
+      within(catalog).getByRole("searchbox", { name: "Search activities" }),
+      "backoff",
+    );
+    await user.click(
+      within(catalog).getByRole("button", { name: "Configure Retry policy" }),
+    );
+    expect(
+      screen.queryByRole("region", { name: "Activity catalog" }),
+    ).toBeNull();
+    const retry = await screen.findByRole("region", { name: "Retry policy" });
+    const attempts = within(retry).getByLabelText("Maximum attempts");
+    await user.clear(attempts);
+    await user.type(attempts, "4");
+    const backoff = within(retry).getByLabelText("Backoff coefficient");
+    await user.clear(backoff);
+    await user.type(backoff, "1.5");
+    await user.type(
+      within(retry).getByLabelText(/Non-retryable error types/i),
+      "ValidationError",
+    );
+    await user.click(
+      within(retry).getByRole("button", { name: "Apply retry policy" }),
+    );
+    expect(
+      await screen.findByText(/Retry policy updated \(4 attempts/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const activity = (
+      (puts[0].content.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.kind === "activity")!;
+    expect(activity.policy).toMatchObject({
+      timeout_seconds: 30,
+      maximum_attempts: 4,
+      backoff_coefficient: 1.5,
+      non_retryable_error_types: ["ValidationError"],
+    });
+  });
+
+  it("locks Retry policy editing once graph.v1 control nodes exist", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+    await user.click(screen.getByRole("button", { name: "Insert HTTP step" }));
+    const retryBefore = await screen.findByRole("region", {
+      name: "Retry policy",
+    });
+    expect(
+      within(retryBefore).getByRole("button", { name: "Apply retry policy" }),
+    ).toBeEnabled();
+    await select(user, "start");
+    await user.click(screen.getByRole("button", { name: "Insert Decision" }));
+    await screen.findByRole("region", { name: "Decision rules" });
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    const catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    expect(
+      within(catalog).getByRole("button", { name: "Add Wait" }),
+    ).toBeDisabled();
+    await user.click(
+      within(catalog).getByRole("button", { name: "Close activities" }),
+    );
+    await user.click(
+      screen.getAllByRole("button", { name: "Select HTTP request" })[0],
+    );
+    const retry = await screen.findByRole("region", { name: "Retry policy" });
+    expect(within(retry).getByText(/ADR 0073/i)).toBeInTheDocument();
+    expect(
+      within(retry).getByRole("button", { name: "Apply retry policy" }),
+    ).toBeDisabled();
+  });
 });
 
 describe("keyboard insertion", () => {

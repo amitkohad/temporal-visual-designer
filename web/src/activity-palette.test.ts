@@ -5,11 +5,12 @@ import {
 } from "./activity-palette";
 
 describe("Designer Activity palette entries", () => {
-  it("exposes Decision, Wait and Invoke Child Workflow as first-class palette entries", () => {
+  it("exposes Decision, Wait, Child Workflow, and Retry as first-class palette entries", () => {
     expect(DESIGNER_PALETTE_ENTRIES.map((entry) => entry.kind)).toEqual([
       "decision",
       "wait",
       "child_workflow",
+      "retry",
     ]);
     const decision = DESIGNER_PALETTE_ENTRIES.find(
       (e) => e.kind === "decision",
@@ -30,11 +31,16 @@ describe("Designer Activity palette entries", () => {
     expect(child.proofOnly).toBe(true);
     expect(child.outsideParallel).toBe(false);
     expect(child.detail.toLowerCase()).toContain("proof");
+    const retry = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "retry")!;
+    expect(retry.label).toBe("Retry policy");
+    expect(retry.configureOnly).toBe(true);
+    expect(retry.proofOnly).toBe(false);
+    expect(retry.detail.toLowerCase()).toContain("policy");
   });
 
   it("filters by label, kind and keywords", () => {
     expect(
-      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "  Dec ").map(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "  DEC ").map(
         (e) => e.kind,
       ),
     ).toEqual(["decision"]);
@@ -63,6 +69,16 @@ describe("Designer Activity palette entries", () => {
         (e) => e.kind,
       ),
     ).toEqual(["child_workflow"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "backoff").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["retry"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "attempts").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["retry"]);
     expect(filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "email")).toEqual([]);
   });
 });

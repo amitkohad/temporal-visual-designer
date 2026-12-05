@@ -164,6 +164,14 @@ export function insertHttpStep(
     description: "Mock fixture not selected",
     ...placed(source, 120, 96),
     http: defaultHttpConfig(),
+    policy: {
+      timeoutSeconds: 30,
+      maximumAttempts: 1,
+      initialIntervalSeconds: 1,
+      backoffCoefficient: 2,
+      maximumIntervalSeconds: null,
+      nonRetryableErrorTypes: [],
+    },
   };
   return {
     ok: true,

@@ -58,8 +58,25 @@ class ActivityRef(Contract):
 
 
 class ExecutionPolicy(Contract):
+    """Temporal activity execution options authored on a workflow node.
+
+    `timeout_seconds` maps to start-to-close; the remaining fields map to
+    `temporalio.common.RetryPolicy`. Defaults match Temporal SDK defaults for
+    interval/backoff; `maximum_attempts` stays bounded for designer safety.
+    """
+
     timeout_seconds: Annotated[int, Field(gt=0, le=86400)]
     maximum_attempts: Annotated[int, Field(ge=1, le=100)]
+    initial_interval_seconds: Annotated[float, Field(gt=0, le=3600)] = 1.0
+    backoff_coefficient: Annotated[float, Field(ge=1.0, le=100.0)] = 2.0
+    maximum_interval_seconds: Annotated[float, Field(gt=0, le=86400)] | None = None
+    non_retryable_error_types: Annotated[
+        tuple[
+            Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")],
+            ...,
+        ],
+        Field(max_length=32),
+    ] = ()
 
 
 class ActivityDescriptor(Contract):

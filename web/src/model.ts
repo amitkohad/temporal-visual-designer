@@ -81,6 +81,17 @@ export interface ChildWorkflowConfig {
   input: Record<string, unknown>;
 }
 
+/** Activity Node.policy / Temporal RetryPolicy fields (camelCase visual form). */
+export interface ActivityRetryPolicy {
+  timeoutSeconds: number;
+  maximumAttempts: number;
+  initialIntervalSeconds: number;
+  backoffCoefficient: number;
+  /** Null means Temporal SDK default (100 × initial interval). */
+  maximumIntervalSeconds: number | null;
+  nonRetryableErrorTypes: string[];
+}
+
 export interface DesignerNode<K extends string = NodeKind> {
   id: string;
   kind: K;
@@ -100,6 +111,8 @@ export interface DesignerNode<K extends string = NodeKind> {
   wait?: WaitConfig;
   /** Present on subworkflow nodes (wire kind child_workflow); proof.v1 only. */
   childWorkflow?: ChildWorkflowConfig;
+  /** Present on http activity nodes; maps to wire Node.policy. */
+  policy?: ActivityRetryPolicy;
 }
 
 export interface DesignerEdge {

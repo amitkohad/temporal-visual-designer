@@ -52,6 +52,10 @@ class Step:
     artifact_digest: str = ""
     timeout_seconds: int = 30
     maximum_attempts: int = 1
+    initial_interval_seconds: float = 1.0
+    backoff_coefficient: float = 2.0
+    maximum_interval_seconds: float | None = None
+    non_retryable_error_types: tuple[str, ...] = ()
     delay_seconds: float = 0
     task_approval_json: str = ""
     # Nested proof.v1 ExecutionPlan JSON for child_workflow steps; empty otherwise.

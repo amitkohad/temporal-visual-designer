@@ -260,7 +260,12 @@ class _Workflow:
             for item in error.errors(include_input=False, include_context=False, include_url=False):
                 path = _pointer(list(item["loc"][:1]))
                 self.flag(node.node_id, "/input_mapping" + path, "invalid_http_input")
-        if node.policy is not None and node.policy.model_dump(mode="json") != _DESCRIPTOR_POLICY:
+        # exclude_defaults keeps additive RetryPolicy fields (backoff / non-retryable)
+        # from failing the ADR 0073 pinned HTTP descriptor policy check.
+        if (
+            node.policy is not None
+            and node.policy.model_dump(mode="json", exclude_defaults=True) != _DESCRIPTOR_POLICY
+        ):
             self.flag(node.node_id, "/policy", "invalid_http_input")
 
     def managed_task(self, node: Node, config: ApprovalNodeInput) -> None:

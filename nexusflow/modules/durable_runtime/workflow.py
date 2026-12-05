@@ -105,7 +105,17 @@ class ProofWorkflow:
                         result_type=str,
                         activity_id=step.node_id,
                         start_to_close_timeout=timedelta(seconds=step.timeout_seconds),
-                        retry_policy=RetryPolicy(maximum_attempts=step.maximum_attempts),
+                        retry_policy=RetryPolicy(
+                            maximum_attempts=step.maximum_attempts,
+                            initial_interval=timedelta(seconds=step.initial_interval_seconds),
+                            backoff_coefficient=step.backoff_coefficient,
+                            maximum_interval=(
+                                timedelta(seconds=step.maximum_interval_seconds)
+                                if step.maximum_interval_seconds is not None
+                                else None
+                            ),
+                            non_retryable_error_types=step.non_retryable_error_types or None,
+                        ),
                     )
                     if len(output.encode()) > 65536:
                         raise ApplicationError(

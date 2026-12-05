@@ -17,6 +17,7 @@ import {
   parseOnReject,
   parseWaitConfig,
 } from "./workflow-edit-wire";
+import { parseRetryPolicy } from "./retry-policy";
 
 const kinds: Record<string, VisualKind> = {
   start: "start",
@@ -242,7 +243,10 @@ function project(
           : ((nodeLayout as JsonObject).y as number),
       ...(route ? { decisionRoute: route } : {}),
       ...(value.kind === "activity"
-        ? { http: parseHttpConfig(value.input_mapping) }
+        ? {
+            http: parseHttpConfig(value.input_mapping),
+            policy: parseRetryPolicy(value.policy),
+          }
         : {}),
       ...(decisionConfig ? { decisionConfig } : {}),
       ...(onReject ? { onReject } : {}),

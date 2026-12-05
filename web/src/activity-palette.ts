@@ -4,9 +4,17 @@
  * default port). Wait and Invoke Child Workflow are proof.v1 Temporal primitives
  * (timer sleep / child workflow); ADR 0073 rejects both in graph.v1 — keep them
  * on the proof path with honest UX rather than widening the graph contract.
+ * Retry policy attaches to a selected HTTP activity via Node.policy (configure
+ * pattern, not a wrapper).
  */
 
-export type DesignerPaletteKind = "decision" | "wait" | "child_workflow";
+import { RETRY_PALETTE_ENTRY } from "./retry-palette";
+
+export type DesignerPaletteKind =
+  | "decision"
+  | "wait"
+  | "child_workflow"
+  | "retry";
 
 export type DesignerPaletteEntry = {
   kind: DesignerPaletteKind;
@@ -21,6 +29,11 @@ export type DesignerPaletteEntry = {
    * graph.v1. Disabled when the workflow already has decision/parallel/join.
    */
   proofOnly: boolean;
+  /**
+   * Configure-only entries (Retry) attach options to the selected step instead of
+   * inserting a new node. They do not require a single-outgoing insert point.
+   */
+  configureOnly?: boolean;
 };
 
 export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
@@ -58,6 +71,7 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     outsideParallel: false,
     proofOnly: true,
   },
+  RETRY_PALETTE_ENTRY,
 ];
 
 export function filterPaletteEntries(

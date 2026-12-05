@@ -16,6 +16,7 @@ import {
   decisionPorts,
   httpMappingFields,
 } from "./workflow-edit-wire";
+import { retryPolicyWire } from "./retry-policy";
 
 const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
@@ -69,6 +70,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.onReject ?? null,
       node.wait ?? null,
       node.childWorkflow ?? null,
+      node.policy ?? null,
     ]),
     edges: document.edges,
   });
@@ -505,9 +507,11 @@ function graphWireNode(
       node_id: node.id,
       kind: "activity",
       activity_ref: { ...HTTP_JSON_ACTIVITY_REF },
-      policy: isObject(base.policy)
-        ? base.policy
-        : { timeout_seconds: 30, maximum_attempts: 1 },
+      policy: node.policy
+        ? retryPolicyWire(node.policy)
+        : isObject(base.policy)
+          ? base.policy
+          : { timeout_seconds: 30, maximum_attempts: 1 },
       named_ports: { inputs: ["in"], outputs: ["out"] },
       input_mapping: {
         ...priorMapping(existing),

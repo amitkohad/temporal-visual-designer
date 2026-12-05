@@ -50,4 +50,4 @@ Covered acceptance:
 - `wait` as a first-class graph.v1 kind (explicitly deferred; would need ADR 0073 change).
 - Real Temporal / launcher acceptance of palette-authored Wait (existing proof timer
   integration remains prior evidence; this PR claims Designer palette UX + fake HTTP).
-- Retry / Variables / HTTP connector palette entries — out of scope (Child Workflow is TVD-18).
+- Variables / HTTP connector palette entries — out of scope. Retry and Child Workflow shipped separately ([implementation-retry-palette.md](./implementation-retry-palette.md), [implementation-child-workflow-palette.md](./implementation-child-workflow-palette.md)).
