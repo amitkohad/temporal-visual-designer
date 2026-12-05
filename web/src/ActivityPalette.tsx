@@ -66,9 +66,9 @@ export default function ActivityPalette({
         Select a step with one outgoing path to insert after it. HTTP uses Dev
         mock fixtures by default (auth connection kinds are configured under
         Connections). Decision uses graph.v1 rules. Wait, Invoke Child Workflow,
-        and Variables use proof.v1 / proof-authoring semantics (not available once
-        Decision or parallel is on the canvas). Retry policy attaches to a selected
-        HTTP activity (not a new node).
+        and Variables use proof.v1 / proof-authoring semantics (not available
+        once Decision or parallel is on the canvas). Retry policy attaches to a
+        selected HTTP activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -161,9 +161,8 @@ export default function ActivityPalette({
       {!canInsert && (
         <p className="support-copy">
           Choose a step with one outgoing path to insert Decision, Wait,
-          Variables, or
-          Child Workflow. Limit: 50 steps. Retry policy needs a selected HTTP
-          activity.
+          Variables, or Child Workflow. Limit: 50 steps. Retry policy needs a
+          selected HTTP activity.
         </p>
       )}
     </section>

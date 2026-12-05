@@ -90,7 +90,9 @@ def variable_assign_problem(mapping: object) -> str | None:
     except Exception as exc:  # noqa: BLE001 — surface pydantic/shape errors as copy
         message = str(exc).strip() or "Invalid Variables assign mapping"
         if "secret" in message.lower():
-            return "Variable names must not look like secrets (no password/token/credential fields)."
+            return (
+                "Variable names must not look like secrets (no password/token/credential fields)."
+            )
         return "Invalid Variables assign mapping (schema-typed name + literal/input/step source)."
     if parsed.source.kind == "literal":
         if parsed.value_type == "string" and not isinstance(parsed.source.value, str):
@@ -98,8 +100,7 @@ def variable_assign_problem(mapping: object) -> str | None:
         if parsed.value_type == "boolean" and not isinstance(parsed.source.value, bool):
             return "Boolean variables require a true/false literal."
         if parsed.value_type == "integer" and (
-            isinstance(parsed.source.value, bool)
-            or not isinstance(parsed.source.value, int)
+            isinstance(parsed.source.value, bool) or not isinstance(parsed.source.value, int)
         ):
             return "Integer variables require an integer literal."
         if parsed.value_type == "number" and (

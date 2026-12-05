@@ -17,10 +17,7 @@ import {
   httpMappingFields,
 } from "./workflow-edit-wire";
 import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
-import {
-  defaultVariableAssign,
-  variableMappingFields,
-} from "./variables-edit";
+import { defaultVariableAssign, variableMappingFields } from "./variables-edit";
 
 const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;

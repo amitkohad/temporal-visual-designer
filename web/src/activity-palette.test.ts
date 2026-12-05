@@ -40,7 +40,9 @@ describe("Designer Activity palette entries", () => {
 
   it("filters by label, kind and keywords", () => {
     expect(
-      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "oauth").map((e) => e.kind),
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "oauth").map(
+        (e) => e.kind,
+      ),
     ).toEqual(["http"]);
     expect(
       filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "switch").map(
@@ -48,7 +50,9 @@ describe("Designer Activity palette entries", () => {
       ),
     ).toEqual(["decision"]);
     expect(
-      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "timer").map((e) => e.kind),
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "timer").map(
+        (e) => e.kind,
+      ),
     ).toEqual(["wait"]);
     expect(
       filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "subworkflow").map(

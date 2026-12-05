@@ -10,10 +10,7 @@ import {
   wireKindForVisual,
 } from "./workflow-edit";
 import { parseChildWorkflowConfig } from "./child-workflow";
-import {
-  defaultVariableAssign,
-  parseVariableAssign,
-} from "./variables-edit";
+import { defaultVariableAssign, parseVariableAssign } from "./variables-edit";
 import {
   isHttpActivityRef,
   parseDecisionConfig,

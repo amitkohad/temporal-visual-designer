@@ -361,8 +361,7 @@ export function editorReducer<K extends string = NodeKind>(
             }
           : {
               label: "Invoke child workflow",
-              description:
-                "Same-project Temporal child · await (proof.v1)",
+              description: "Same-project Temporal child · await (proof.v1)",
             };
     const node: DesignerNode<K> = {
       id,

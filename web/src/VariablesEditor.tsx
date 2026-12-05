@@ -22,7 +22,9 @@ function literalDraft(config: VariableAssignConfig): string {
 function parseLiteral(
   valueType: VariableValueType,
   raw: string,
-): { ok: true; value: string | number | boolean } | { ok: false; message: string } {
+):
+  | { ok: true; value: string | number | boolean }
+  | { ok: false; message: string } {
   const text = raw.trim();
   if (valueType === "string") return { ok: true, value: raw };
   if (valueType === "boolean") {
@@ -246,9 +248,9 @@ export default function VariablesEditor({
         </button>
       </form>
       <p className="decision-limit">
-        Later steps and decisions can keep using existing{" "}
-        <code>input</code>/<code>step</code> bindings where those surfaces
-        already allow them. Do not put secrets into assign mappings or history.
+        Later steps and decisions can keep using existing <code>input</code>/
+        <code>step</code> bindings where those surfaces already allow them. Do
+        not put secrets into assign mappings or history.
       </p>
     </section>
   );

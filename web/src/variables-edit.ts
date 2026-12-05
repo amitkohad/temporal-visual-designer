@@ -23,8 +23,7 @@ export const VARIABLE_VALUE_TYPES: readonly VariableValueType[] = [
   "boolean",
 ];
 
-const SECRET_NAME =
-  /(secret|password|passwd|token|credential|api[_-]?key)/i;
+const SECRET_NAME = /(secret|password|passwd|token|credential|api[_-]?key)/i;
 const MAX_POINTER_DEPTH = 8;
 const MAX_LITERAL_LENGTH = 256;
 const clamp = (value: number, minimum: number, maximum: number): number =>
@@ -119,9 +118,7 @@ export function variableMappingFields(
   };
 }
 
-export function parseVariableAssign(
-  mapping: unknown,
-): VariableAssignConfig {
+export function parseVariableAssign(mapping: unknown): VariableAssignConfig {
   if (!isObject(mapping)) throw new Error();
   if (mapping.schema_version !== VARIABLE_SCHEMA_VERSION) throw new Error();
   if (typeof mapping.name !== "string" || !isIdentifier(mapping.name))
