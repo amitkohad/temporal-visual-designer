@@ -32,8 +32,9 @@ Honest UX: the Activity palette disables the entry once Decision / parallel / jo
 
 ## Temporal semantics (thin slice)
 
-- **await**: `execute_child_workflow` — child failure fails the parent; parent cancel uses
-  Temporal's default `REQUEST_CANCEL` close policy.
+- **await**: `execute_child_workflow` with explicit `ParentClosePolicy.REQUEST_CANCEL` —
+  child failure fails the parent; parent cancel requests child cancel (Temporal's unset
+  default is TERMINATE; we do not rely on that).
 - **abandon**: `start_child_workflow` with `ParentClosePolicy.ABANDON` — fire-and-forget;
   parent does not wait and does not cancel the child on close.
 - Awaited child `ExecutionResult` is stored as a bounded JSON summary in

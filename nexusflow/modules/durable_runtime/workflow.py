@@ -227,6 +227,9 @@ class ProofWorkflow:
                 ProofWorkflow.run,
                 child_plan,
                 id=child_id,
+                # Explicit: Temporal's unset default is TERMINATE; REQUEST_CANCEL
+                # matches documented await semantics so child CancelledError runs.
+                parent_close_policy=ParentClosePolicy.REQUEST_CANCEL,
             )
             summary = json.dumps(
                 {

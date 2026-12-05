@@ -48,8 +48,11 @@ export function childWorkflowConfigProblem(
 /** Parse wire `input_mapping` for a child_workflow node. */
 export function parseChildWorkflowConfig(mapping: unknown): ChildWorkflowConfig {
   if (!isObject(mapping)) throw new Error();
+  // Empty workflow_id is allowed on freshly inserted (not yet configured) steps so
+  // save/reload projection does not fail; apply/start still require a real id.
   const workflowId = mapping.workflow_id;
-  if (!isIdentifier(workflowId)) throw new Error();
+  if (typeof workflowId !== "string") throw new Error();
+  if (workflowId !== "" && !isIdentifier(workflowId)) throw new Error();
   const completion =
     mapping.completion === "abandon"
       ? "abandon"

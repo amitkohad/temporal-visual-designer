@@ -62,6 +62,11 @@ describe("child-workflow config", () => {
       completion: "await",
       input: {},
     });
+    expect(parseChildWorkflowConfig({ workflow_id: "" })).toEqual({
+      workflowId: "",
+      completion: "await",
+      input: {},
+    });
     expect(() =>
       parseChildWorkflowConfig({ workflow_id: "helper", completion: "nope" }),
     ).toThrow();
