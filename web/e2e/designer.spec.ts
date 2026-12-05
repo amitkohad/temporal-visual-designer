@@ -100,6 +100,85 @@ test("shift-click multi-select and drag reposition keep edges live", async ({
   expect(nudged!.x).toBeLessThan(afterApproval!.x);
 });
 
+test("align and distribute multi-selection from the inspector", async ({
+  page,
+}) => {
+  const decision = page.getByRole("button", {
+    name: "Select Approval outcome",
+    exact: true,
+  });
+  const approval = page.getByRole("button", {
+    name: "Select Manager approval",
+    exact: true,
+  });
+  const reference = page.getByRole("button", {
+    name: "Select Create reference",
+    exact: true,
+  });
+  const approvalBox = await approval.boundingBox();
+  const decisionBox = await decision.boundingBox();
+  const referenceBox = await reference.boundingBox();
+  expect(approvalBox).not.toBeNull();
+  expect(decisionBox).not.toBeNull();
+  expect(referenceBox).not.toBeNull();
+
+  // Marquee across approval + decision + reference (shift-click e2e is flaky
+  // with connector ports intercepting modifier clicks).
+  const left = Math.min(approvalBox!.x, decisionBox!.x, referenceBox!.x) - 20;
+  const top = Math.min(approvalBox!.y, decisionBox!.y, referenceBox!.y) - 20;
+  const right =
+    Math.max(
+      approvalBox!.x + approvalBox!.width,
+      decisionBox!.x + decisionBox!.width,
+      referenceBox!.x + referenceBox!.width,
+    ) + 20;
+  const bottom =
+    Math.max(
+      approvalBox!.y + approvalBox!.height,
+      decisionBox!.y + decisionBox!.height,
+      referenceBox!.y + referenceBox!.height,
+    ) + 20;
+  await page.mouse.move(left, top);
+  await page.mouse.down();
+  await page.mouse.move(right, bottom, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(decision).toHaveAttribute("aria-pressed", "true");
+  await expect(approval).toHaveAttribute("aria-pressed", "true");
+  await expect(reference).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Align left", exact: true }).click();
+  const alignedApproval = await approval.boundingBox();
+  const alignedDecision = await decision.boundingBox();
+  const alignedReference = await reference.boundingBox();
+  expect(alignedApproval).not.toBeNull();
+  expect(alignedDecision).not.toBeNull();
+  expect(alignedReference).not.toBeNull();
+  expect(Math.abs(alignedApproval!.x - alignedDecision!.x)).toBeLessThan(2);
+  expect(Math.abs(alignedApproval!.x - alignedReference!.x)).toBeLessThan(2);
+
+  await page
+    .getByRole("button", { name: "Distribute vertically", exact: true })
+    .click();
+  const distributedApproval = await approval.boundingBox();
+  const distributedDecision = await decision.boundingBox();
+  const distributedReference = await reference.boundingBox();
+  // Distribute spaces node centers; box heights differ (decision is taller).
+  const centers = [
+    distributedApproval!.y + distributedApproval!.height / 2,
+    distributedDecision!.y + distributedDecision!.height / 2,
+    distributedReference!.y + distributedReference!.height / 2,
+  ].sort((a, b) => a - b);
+  const gap1 = centers[1]! - centers[0]!;
+  const gap2 = centers[2]! - centers[1]!;
+  expect(Math.abs(gap1 - gap2)).toBeLessThan(3);
+
+  await page
+    .getByRole("button", { name: "Snap selection to grid", exact: true })
+    .click();
+  await expect(page.getByText(/Snapped 3 steps to the grid/i)).toBeVisible();
+});
+
 test("keyboard selection and literal text preserve safe authoring", async ({
   page,
 }) => {

@@ -9,6 +9,15 @@ import {
 import WorkflowCanvas from "./Canvas";
 import ActivityPalette from "./ActivityPalette";
 import PaletteDragLayer from "./PaletteDragLayer";
+import CanvasAlignControls from "./CanvasAlignControls";
+import {
+  alignNodes,
+  distributeNodes,
+  snapNodesToGrid,
+  toAlignableNodes,
+  type AlignCommand,
+  type DistributeCommand,
+} from "./canvas-align";
 import { editorReducer } from "./model";
 import type {
   DecisionRoute,
@@ -2107,7 +2116,12 @@ export default function Projects({
                       </button>
                     </fieldset>
                     <fieldset disabled={busy} className="connected-move">
-                      <legend>Move selected step</legend>
+                      <legend>
+                        Move selected
+                        {editor.selectedIds.length > 1
+                          ? ` (${editor.selectedIds.length})`
+                          : " step"}
+                      </legend>
                       {[
                         { label: "left", dx: -20, dy: 0, icon: "←" },
                         { label: "up", dx: 0, dy: -20, icon: "↑" },
@@ -2118,18 +2132,77 @@ export default function Projects({
                           key={direction.label}
                           aria-label={`Move step ${direction.label}`}
                           onClick={() =>
-                            edit({
-                              type: "move",
-                              id: selected.id,
-                              dx: direction.dx,
-                              dy: direction.dy,
-                            })
+                            editor.selectedIds.length > 1
+                              ? edit({
+                                  type: "moveMany",
+                                  ids: editor.selectedIds,
+                                  dx: direction.dx,
+                                  dy: direction.dy,
+                                })
+                              : edit({
+                                  type: "move",
+                                  id: selected.id,
+                                  dx: direction.dx,
+                                  dy: direction.dy,
+                                })
                           }
                         >
                           {direction.icon}
                         </button>
                       ))}
                     </fieldset>
+                    <CanvasAlignControls
+                      selectedCount={editor.selectedIds.length}
+                      disabled={busy}
+                      onAlign={(command: AlignCommand) => {
+                        const positions = alignNodes(
+                          toAlignableNodes(editor.document.nodes),
+                          editor.selectedIds,
+                          command,
+                        );
+                        if (!positions) {
+                          setError(
+                            "Select two or more steps to align, or the selection is already aligned.",
+                          );
+                          return;
+                        }
+                        edit({ type: "placeMany", positions });
+                        setNotice(
+                          `Aligned ${editor.selectedIds.length} steps (${command}). Save project to keep layout.`,
+                        );
+                      }}
+                      onDistribute={(command: DistributeCommand) => {
+                        const positions = distributeNodes(
+                          toAlignableNodes(editor.document.nodes),
+                          editor.selectedIds,
+                          command,
+                        );
+                        if (!positions) {
+                          setError(
+                            "Select three or more steps to distribute, or spacing is already even.",
+                          );
+                          return;
+                        }
+                        edit({ type: "placeMany", positions });
+                        setNotice(
+                          `Distributed ${editor.selectedIds.length} steps (${command}). Save project to keep layout.`,
+                        );
+                      }}
+                      onSnapToGrid={() => {
+                        const positions = snapNodesToGrid(
+                          toAlignableNodes(editor.document.nodes),
+                          editor.selectedIds,
+                        );
+                        if (!positions) {
+                          setNotice("Selection is already on the grid.");
+                          return;
+                        }
+                        edit({ type: "placeMany", positions });
+                        setNotice(
+                          `Snapped ${editor.selectedIds.length} step${editor.selectedIds.length === 1 ? "" : "s"} to the grid. Save project to keep layout.`,
+                        );
+                      }}
+                    />
                     <nav
                       className="connected-outline"
                       aria-label="Workflow outline"
