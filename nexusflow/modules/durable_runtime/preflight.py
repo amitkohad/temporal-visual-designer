@@ -170,7 +170,7 @@ def _compile_plan(
                 separators=(",", ":"),
                 allow_nan=False,
             )
-        if node.kind not in {"start", "end", "activity", "approval", "wait"}:
+        if node.kind not in {"start", "end", "activity", "approval", "wait", "child_workflow"}:
             raise PlanError("Node kind is not supported by this proof")
         delay = node.input_mapping.get("seconds", 0)
         delay_seconds = 0.0
@@ -184,6 +184,20 @@ def _compile_plan(
         if node.kind == "wait":
             assert isinstance(delay, int | float)
             delay_seconds = float(delay)
+        if node.kind == "child_workflow":
+            target = node.input_mapping.get("workflow_id")
+            if not isinstance(target, str) or not target:
+                raise PlanError("Child workflow requires workflow_id")
+            completion = node.input_mapping.get("completion", "await")
+            if completion not in {"await", "abandon"}:
+                raise PlanError("Child workflow completion must be await or abandon")
+            if "input" in node.input_mapping and not isinstance(
+                node.input_mapping["input"], dict
+            ):
+                raise PlanError("Child workflow input must be an object")
+            unknown = set(node.input_mapping) - {"workflow_id", "completion", "input"}
+            if unknown:
+                raise PlanError("Child workflow mapping contains unsupported fields")
         if node.kind != "start" and node.named_ports.inputs != ("in",):
             raise PlanError("Proof steps require one named input port: in")
         if node.kind != "end" and node.named_ports.outputs != ("out",):
@@ -211,7 +225,9 @@ def _compile_plan(
         node_id = successors[node_id]
     if len(steps) != len(nodes):
         raise PlanError("Proof workflow must be a single connected sequence")
-    executable_ids = {step.node_id for step in steps if step.kind not in {"start", "end"}}
+    executable_ids = {
+        step.node_id for step in steps if step.kind not in {"start", "end"}
+    }
     if any(node_id not in executable_ids for node_id in breakpoints):
         raise PlanError("Breakpoint must reference an executable step")
     canonical = json.dumps(

@@ -1,6 +1,9 @@
 """Small deterministic transport types safe to import inside Temporal workflows."""
 
-from dataclasses import dataclass
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
 from typing import Literal
 
 DebugEventKind = Literal[
@@ -51,6 +54,9 @@ class Step:
     maximum_attempts: int = 1
     delay_seconds: float = 0
     task_approval_json: str = ""
+    # Nested proof.v1 ExecutionPlan JSON for child_workflow steps; empty otherwise.
+    # Omitted from Temporal journal fingerprints when empty (see temporal_starts).
+    child_plan_json: str = ""
 
 
 @dataclass(frozen=True)
@@ -195,3 +201,24 @@ class ExecutionResult:
     definition_digest: str
     completed_nodes: tuple[str, ...]
     activity_outputs: dict[str, str]
+
+
+def encode_child_plan(plan: ExecutionPlan) -> str:
+    """Canonical JSON for a nested child plan (workflow-sandbox safe)."""
+    return json.dumps(asdict(plan), sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def decode_child_plan(value: str) -> ExecutionPlan:
+    """Rebuild an ExecutionPlan from ``encode_child_plan`` output."""
+    payload = json.loads(value)
+    steps = tuple(Step(**step) for step in payload["steps"])
+    binding = ReleaseBinding(**payload["binding"])
+    return ExecutionPlan(
+        binding=binding,
+        workflow_id=payload["workflow_id"],
+        definition_digest=payload["definition_digest"],
+        steps=steps,
+        input_json=payload.get("input_json", "{}"),
+        debug=bool(payload.get("debug", False)),
+        breakpoints=tuple(payload.get("breakpoints", ())),
+    )

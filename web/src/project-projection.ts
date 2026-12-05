@@ -9,6 +9,7 @@ import {
   sameTopology,
   wireKindForVisual,
 } from "./workflow-edit";
+import { parseChildWorkflowConfig } from "./child-workflow";
 import {
   isHttpActivityRef,
   parseDecisionConfig,
@@ -247,6 +248,9 @@ function project(
       ...(onReject ? { onReject } : {}),
       ...(value.kind === "wait"
         ? { wait: parseWaitConfig(value.input_mapping) }
+        : {}),
+      ...(value.kind === "child_workflow"
+        ? { childWorkflow: parseChildWorkflowConfig(value.input_mapping) }
         : {}),
     };
   });

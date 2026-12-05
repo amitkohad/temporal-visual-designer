@@ -8,6 +8,7 @@ import type {
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
 import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import { childWorkflowWireNode } from "./child-workflow";
 import {
   BRANCH_PORT,
   branchNumber,
@@ -34,7 +35,7 @@ const visualToWire: Partial<Record<VisualKind, string>> = {
   subworkflow: "child_workflow",
 };
 
-export type InsertableKind = "approval" | "timer";
+export type InsertableKind = "approval" | "timer" | "subworkflow";
 export type AllocatableKind =
   | InsertableKind
   | "decision"
@@ -67,6 +68,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.decisionConfig ?? null,
       node.onReject ?? null,
       node.wait ?? null,
+      node.childWorkflow ?? null,
     ]),
     edges: document.edges,
   });
@@ -678,12 +680,16 @@ export function rebuildWorkflowFromDocument(
           },
         };
       }
+      if (wireKind === "child_workflow") {
+        return childWorkflowWireNode(node, existing);
+      }
       return { ...existing, node_id: node.id, kind: wireKind };
     }
     if (
       wireKind !== "approval" &&
       wireKind !== "wait" &&
-      wireKind !== "decision"
+      wireKind !== "decision" &&
+      wireKind !== "child_workflow"
     )
       throw new Error();
     if (wireKind === "decision") {
@@ -698,6 +704,9 @@ export function rebuildWorkflowFromDocument(
         ...created,
         named_ports: { inputs: ["in"], outputs },
       };
+    }
+    if (wireKind === "child_workflow") {
+      return childWorkflowWireNode(node, undefined);
     }
     const created = defaultWireNode(wireKind, node.id, workflow);
     if (wireKind === "wait") {
@@ -804,16 +813,37 @@ export function layoutDefaultsForInsert(
   kind: InsertableKind,
   id: string,
 ): ProjectNode {
+  const labels =
+    kind === "approval"
+      ? {
+          label: "New approval",
+          description: "Approvers not configured",
+        }
+      : kind === "timer"
+        ? {
+            label: "Wait timer",
+            description: "Durable delay · 60 seconds (proof.v1)",
+          }
+        : {
+            label: "Invoke child workflow",
+            description: "Same-project Temporal child · await (proof.v1)",
+          };
   return {
     id,
     kind,
-    label: kind === "approval" ? "New approval" : "Wait timer",
-    description:
-      kind === "approval"
-        ? "Approvers not configured"
-        : "Durable delay · 60 seconds (proof.v1)",
+    label: labels.label,
+    description: labels.description,
     x: clamp(source.x + 120, 80, 1090),
     y: clamp(source.y + 96, 40, 740),
     ...(kind === "timer" ? { wait: { seconds: 60 } } : {}),
+    ...(kind === "subworkflow"
+      ? {
+          childWorkflow: {
+            workflowId: "",
+            completion: "await" as const,
+            input: {},
+          },
+        }
+      : {}),
   };
 }

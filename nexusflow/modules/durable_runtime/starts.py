@@ -12,6 +12,10 @@ from uuid import uuid4
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from nexusflow.contracts.models import Identifier, Scope
+from nexusflow.modules.durable_runtime.child_workflow import (
+    child_refs,
+    compile_plan_with_children,
+)
 from nexusflow.modules.durable_runtime.preflight import PlanError, compile_plan
 from nexusflow.modules.durable_runtime.types import ExecutionPlan, ReleaseBinding
 
@@ -176,7 +180,37 @@ class _StartBoundary:
                 request.scope, request.project_id, request.workflow_id
             )
             try:
-                plan = compile_plan(definition, binding, request.scope, inputs=inputs)
+                refs = child_refs(definition)
+                if refs:
+                    siblings: dict[str, str] = {}
+                    pending = list(refs)
+                    seen = {request.workflow_id}
+                    while pending:
+                        target = pending.pop(0)
+                        if target in seen:
+                            continue
+                        seen.add(target)
+                        try:
+                            _, child_definition = self.releases.resolve(
+                                request.scope, request.project_id, target
+                            )
+                        except Exception as error:
+                            raise PlanError(
+                                "Child workflow is not in the active release"
+                            ) from error
+                        siblings[target] = child_definition
+                        pending.extend(
+                            ref for ref in child_refs(child_definition) if ref not in seen
+                        )
+                    plan = compile_plan_with_children(
+                        definition,
+                        binding,
+                        request.scope,
+                        inputs=inputs,
+                        siblings=siblings,
+                    )
+                else:
+                    plan = compile_plan(definition, binding, request.scope, inputs=inputs)
             except PlanError:
                 raise StartError("invalid_input", "Workflow cannot be started") from None
             if plan.workflow_id != request.workflow_id:

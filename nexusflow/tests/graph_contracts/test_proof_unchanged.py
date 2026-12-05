@@ -38,6 +38,8 @@ def start_fingerprint(plan: ExecutionPlan) -> str:
     for step in serialized["steps"]:
         if step.get("task_approval_json") == "":
             step.pop("task_approval_json")
+        if step.get("child_plan_json") == "":
+            step.pop("child_plan_json")
     canonical = json.dumps(serialized, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
 

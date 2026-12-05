@@ -435,7 +435,117 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     expect(
       within(catalog).getByRole("button", { name: "Add Wait" }),
     ).toBeDisabled();
-    expect(within(catalog).getByText(/proof\.v1 only/i)).toBeInTheDocument();
+    expect(
+      within(catalog).getByRole("button", {
+        name: "Add Invoke Child Workflow",
+      }),
+    ).toBeDisabled();
+    expect(
+      within(catalog).getAllByText(/proof\.v1 only/i).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("inserts and configures Invoke Child Workflow from the Activity palette (proof.v1)", async () => {
+    const content = linearContent();
+    (content.workflows as JsonObject[]).push({
+      schema_version: "0.1",
+      workflow_id: "helper",
+      input_schema: { type: "object" },
+      output_schema: { type: "object" },
+      start_definitions: [
+        { start_id: "manual", node_id: "start", kind: "manual" },
+      ],
+      nodes: [
+        {
+          node_id: "start",
+          kind: "start",
+          named_ports: { inputs: [], outputs: ["out"] },
+          input_mapping: {},
+        },
+        {
+          node_id: "pause",
+          kind: "wait",
+          named_ports: { inputs: ["in"], outputs: ["out"] },
+          input_mapping: { seconds: 0 },
+        },
+        {
+          node_id: "end",
+          kind: "end",
+          named_ports: { inputs: ["in"], outputs: [] },
+          input_mapping: {},
+        },
+      ],
+      edges: [
+        {
+          source_node_id: "start",
+          source_port: "out",
+          target_node_id: "pause",
+          target_port: "in",
+        },
+        {
+          source_node_id: "pause",
+          source_port: "out",
+          target_node_id: "end",
+          target_port: "in",
+        },
+      ],
+      error_routes: [],
+    });
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content,
+    };
+    const { puts } = server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    const catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    await user.type(
+      within(catalog).getByRole("searchbox", { name: "Search activities" }),
+      "child",
+    );
+    await user.click(
+      within(catalog).getByRole("button", {
+        name: "Add Invoke Child Workflow",
+      }),
+    );
+    const editor = await screen.findByRole("region", {
+      name: "Child workflow settings",
+    });
+    await user.selectOptions(
+      within(editor).getByLabelText("Target workflow"),
+      "helper",
+    );
+    await user.selectOptions(
+      within(editor).getByLabelText("Completion"),
+      "abandon",
+    );
+    await user.clear(within(editor).getByLabelText(/Child input/));
+    await user.type(
+      within(editor).getByLabelText(/Child input/),
+      '{{"flag":true}',
+    );
+    await user.click(
+      within(editor).getByRole("button", { name: "Apply child workflow" }),
+    );
+    expect(
+      await screen.findByText(/Child workflow bound to helper \(abandon/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const child = (
+      (puts[0].content.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.kind === "child_workflow")!;
+    expect(child.input_mapping).toEqual({
+      workflow_id: "helper",
+      completion: "abandon",
+      input: { flag: true },
+    });
   });
 });
 
