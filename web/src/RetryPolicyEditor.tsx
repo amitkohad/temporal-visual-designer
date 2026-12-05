@@ -189,10 +189,12 @@ export function RetryPolicyEditor({
             </p>
           )}
           <button type="submit">Apply retry policy</button>
-          <button type="button" onClick={resetPinned}>
-            Reset to descriptor defaults
-          </button>
         </fieldset>
+        {/* Keep reset outside the locked fieldset so graph.v1 can recover a
+            custom proof-authored policy back to the ADR 0073 descriptor pin. */}
+        <button type="button" disabled={disabled} onClick={resetPinned}>
+          Reset to descriptor defaults
+        </button>
       </form>
     </section>
   );

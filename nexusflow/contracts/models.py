@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from jsonschema import Draft202012Validator, SchemaError
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 Identifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")]
 Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
@@ -77,6 +77,22 @@ class ExecutionPolicy(Contract):
         ],
         Field(max_length=32),
     ] = ()
+
+    @model_validator(mode="after")
+    def retry_intervals(self) -> "ExecutionPolicy":
+        # Temporal RetryPolicy rejects maximum_interval < initial_interval when
+        # maximum_attempts > 1; keep the contract aligned so preflight cannot
+        # accept a policy that fails at workflow execute_activity.
+        if (
+            self.maximum_attempts > 1
+            and self.maximum_interval_seconds is not None
+            and self.maximum_interval_seconds < self.initial_interval_seconds
+        ):
+            raise ValueError(
+                "maximum_interval_seconds must be >= initial_interval_seconds "
+                "when maximum_attempts is greater than 1"
+            )
+        return self
 
 
 class ActivityDescriptor(Contract):

@@ -651,6 +651,11 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     expect(
       within(retry).getByRole("button", { name: "Apply retry policy" }),
     ).toBeDisabled();
+    expect(
+      within(retry).getByRole("button", {
+        name: "Reset to descriptor defaults",
+      }),
+    ).toBeEnabled();
   });
 });
 

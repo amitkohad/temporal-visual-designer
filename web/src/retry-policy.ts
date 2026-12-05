@@ -83,6 +83,12 @@ export function retryPolicyProblem(policy: ActivityRetryPolicy): string | null {
     ) {
       return "Maximum interval must be empty or a finite number of seconds up to 86400.";
     }
+    if (
+      policy.maximumAttempts > 1 &&
+      policy.maximumIntervalSeconds < policy.initialIntervalSeconds
+    ) {
+      return "Maximum interval must be at least the initial interval when attempts are greater than 1.";
+    }
   }
   if (policy.nonRetryableErrorTypes.length > 32) {
     return "At most 32 non-retryable error types are allowed.";

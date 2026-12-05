@@ -92,6 +92,14 @@ describe("retry policy attach helpers", () => {
         nonRetryableErrorTypes: ["bad type"],
       }),
     ).toMatch(/identifier/i);
+    expect(
+      retryPolicyProblem({
+        ...DESCRIPTOR_RETRY_POLICY,
+        maximumAttempts: 3,
+        initialIntervalSeconds: 5,
+        maximumIntervalSeconds: 1,
+      }),
+    ).toMatch(/maximum interval/i);
   });
 
   it("attaches policy to an HTTP activity on proof.v1", () => {
