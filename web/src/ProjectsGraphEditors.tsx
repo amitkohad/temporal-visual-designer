@@ -24,6 +24,7 @@ import {
   type GraphEditResult,
   type RulePatch,
 } from "./workflow-edit-graph";
+import { setWaitSeconds } from "./workflow-edit";
 import {
   CONDITION_OPERATORS,
   formatRight,
@@ -563,6 +564,87 @@ export function ParallelEditor({
       >
         Add branch
       </button>
+    </section>
+  );
+}
+
+export function WaitDurationEditor({
+  node,
+  disabled,
+  graphRuntime,
+  run,
+}: {
+  node: ProjectNode;
+  disabled: boolean;
+  graphRuntime: boolean;
+  run: GraphRun;
+}) {
+  const seconds = node.wait?.seconds ?? 60;
+  const [draft, setDraft] = useState(String(seconds));
+  const [problem, setProblem] = useState("");
+  return (
+    <section
+      className="graph-editor wait-authoring"
+      aria-label="Wait duration"
+    >
+      <h4>Wait duration</h4>
+      <p className="decision-limit">
+        Uses Temporal timer semantics on the proof.v1 runtime (
+        <code>wait</code> with <code>seconds</code>). ADR 0073 rejects wait in
+        graph.v1 — keep this step on a linear proof workflow, or remove
+        Decision/parallel/join before activating.
+      </p>
+      {graphRuntime && (
+        <p className="project-notice" role="status">
+          This workflow already uses graph.v1 control nodes. Wait will be
+          rejected at graph validation until those nodes are removed.
+        </p>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = Number(draft);
+          if (
+            draft.trim() === "" ||
+            !Number.isFinite(parsed) ||
+            parsed < 0 ||
+            parsed > 86400
+          ) {
+            setProblem(
+              "Enter a finite duration in seconds between 0 and 86400.",
+            );
+            return;
+          }
+          setProblem("");
+          run(
+            (current) => setWaitSeconds(current, node.id, parsed),
+            `Wait duration set to ${parsed} second${parsed === 1 ? "" : "s"}.`,
+          );
+        }}
+      >
+        <label htmlFor={`${node.id}-wait-seconds`}>Seconds</label>
+        <input
+          id={`${node.id}-wait-seconds`}
+          type="number"
+          min={0}
+          max={86400}
+          step="any"
+          disabled={disabled}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setProblem("");
+          }}
+        />
+        {problem && (
+          <p className="project-notice" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit" disabled={disabled}>
+          Apply duration
+        </button>
+      </form>
     </section>
   );
 }

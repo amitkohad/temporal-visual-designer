@@ -245,6 +245,21 @@ export function parseOnReject(mapping: unknown): ApprovalOnReject | undefined {
     : undefined;
 }
 
+/** proof.v1 wait `input_mapping.seconds` (0–86400 inclusive). */
+export function parseWaitConfig(mapping: unknown): { seconds: number } {
+  if (!isObject(mapping)) throw new Error();
+  const seconds = mapping.seconds;
+  if (
+    typeof seconds === "boolean" ||
+    typeof seconds !== "number" ||
+    !Number.isFinite(seconds) ||
+    seconds < 0 ||
+    seconds > 86400
+  )
+    throw new Error();
+  return { seconds };
+}
+
 /** Parses a literal typed by an author: true/false, numbers, quoted text, else text. */
 export function parseLiteralText(raw: string): ConditionLiteral {
   const text = raw.trim();

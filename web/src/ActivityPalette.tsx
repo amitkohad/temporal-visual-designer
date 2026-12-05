@@ -16,6 +16,8 @@ export type ActivityPaletteProps = {
   onClose: () => void;
   canInsert: boolean;
   inParallel: boolean;
+  /** True when decision/parallel/join force graph.v1 (blocks proof-only Wait). */
+  graphRuntime: boolean;
   disabled?: boolean;
   onAdd: (kind: DesignerPaletteKind) => void;
   entries?: readonly DesignerPaletteEntry[];
@@ -28,6 +30,7 @@ export default function ActivityPalette({
   onClose,
   canInsert,
   inParallel,
+  graphRuntime,
   disabled = false,
   onAdd,
   entries = DESIGNER_PALETTE_ENTRIES,
@@ -57,22 +60,29 @@ export default function ActivityPalette({
       />
       <p className="support-copy">
         Select a step with one outgoing path to insert after it. Decision uses
-        graph.v1 rule semantics (first match wins; default branch required).
+        graph.v1 rules. Wait uses proof.v1 Temporal timers (not available once
+        Decision or parallel is on the canvas).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
+        const blockedByGraph = entry.proofOnly && graphRuntime;
         return (
           <button
             type="button"
             className="activity-card"
             aria-label={`Add ${entry.label}`}
             key={entry.kind}
-            disabled={disabled || !canInsert || blockedByParallel}
+            disabled={disabled || !canInsert || blockedByParallel || blockedByGraph}
             onClick={() => onAdd(entry.kind)}
           >
             <strong>
               {entry.kind === "decision" && (
                 <img src={decisionAsset} alt="" width={18} height={18} />
+              )}
+              {entry.kind === "wait" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ◷
+                </span>
               )}{" "}
               Add {entry.label}
             </strong>
@@ -81,6 +91,13 @@ export default function ActivityPalette({
               <span>
                 Decisions cannot be placed inside a parallel block. Insert
                 before the fork or after the join.
+              </span>
+            )}
+            {blockedByGraph && (
+              <span>
+                Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1). Remove
+                Decision, parallel, and join to use a durable timer, or keep Wait
+                on a linear proof workflow.
               </span>
             )}
           </button>

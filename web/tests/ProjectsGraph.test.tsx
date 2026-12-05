@@ -368,6 +368,75 @@ describe("graph.v1 authoring through mocked HTTP", () => {
       (decision.named_ports as { outputs: string[] }).outputs,
     ).toHaveLength(3);
   });
+
+  it("inserts and configures Wait from the Activity palette (proof.v1)", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    const { puts } = server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    const catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    expect(
+      within(catalog).getByRole("button", { name: "Add Wait" }),
+    ).toBeEnabled();
+    await user.type(
+      within(catalog).getByRole("searchbox", { name: "Search activities" }),
+      "timer",
+    );
+    await user.click(within(catalog).getByRole("button", { name: "Add Wait" }));
+    expect(
+      screen.queryByRole("region", { name: "Activity catalog" }),
+    ).toBeNull();
+    const duration = await screen.findByRole("region", {
+      name: "Wait duration",
+    });
+    const field = within(duration).getByLabelText("Seconds");
+    expect(field).toHaveValue(60);
+    await user.clear(field);
+    await user.type(field, "120");
+    await user.click(
+      within(duration).getByRole("button", { name: "Apply duration" }),
+    );
+    expect(
+      await screen.findByText(/Wait duration set to 120 seconds/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const wait = (
+      (puts[0].content.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.kind === "wait")!;
+    expect(wait.input_mapping).toEqual({ seconds: 120 });
+  });
+
+  it("blocks Wait on the Activity palette once graph.v1 control nodes exist", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+    await user.click(screen.getByRole("button", { name: "Insert Decision" }));
+    await screen.findByRole("region", { name: "Decision rules" });
+    await select(user, "start");
+    await user.click(screen.getByRole("button", { name: "Activities" }));
+    const catalog = await screen.findByRole("region", {
+      name: "Activity catalog",
+    });
+    expect(
+      within(catalog).getByRole("button", { name: "Add Wait" }),
+    ).toBeDisabled();
+    expect(within(catalog).getByText(/proof\.v1 only/i)).toBeInTheDocument();
+  });
 });
 
 describe("keyboard insertion", () => {

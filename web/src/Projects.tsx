@@ -21,6 +21,7 @@ import {
   DecisionRulesEditor,
   HttpStepEditor,
   ParallelEditor,
+  WaitDurationEditor,
   type GraphRun,
 } from "./ProjectsGraphEditors";
 import {
@@ -64,6 +65,7 @@ import {
   sameTopology,
   setDecisionRoute,
 } from "./workflow-edit";
+import type { DesignerPaletteKind } from "./activity-palette";
 import {
   acquireEntraAccessToken,
   fetchBrowserAuthConfig,
@@ -684,19 +686,32 @@ export default function Projects({
         : "Presentation updated locally. Save project to create a revision.",
     );
   }
-  function insertStep(kind: "approval" | "timer") {
+  function insertStep(kind: "approval" | "timer", fromPalette = false) {
     if (!selected || !canInsertAfter(editor!.document, selected.id)) {
       setError(
         "Select a step with exactly one outgoing path to insert after it. Decision and end steps cannot be insertion points.",
       );
       return;
     }
+    if (kind === "timer" && graphRuntime) {
+      setError(
+        "Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1). Remove Decision, parallel, and join before inserting a durable timer.",
+      );
+      return;
+    }
     edit({ type: "insert", kind, afterId: selected.id });
+    if (fromPalette) setPaletteOpen(false);
     setNotice(
       kind === "approval"
         ? "Approval step inserted locally. Save project to update the executable workflow."
-        : "Wait step inserted locally. Save project to update the executable workflow.",
+        : fromPalette
+          ? "Wait inserted from the Activity palette with a 60-second proof.v1 timer. Configure the duration in step properties."
+          : "Wait step inserted locally with a 60-second proof.v1 timer. Save project to update the executable workflow.",
     );
+  }
+  function insertFromPalette(kind: DesignerPaletteKind) {
+    if (kind === "decision") insertGraph("decision");
+    else if (kind === "wait") insertStep("timer", true);
   }
   const runGraph: GraphRun = (operation, text) => {
     if (!editor || busyRef.current) return;
@@ -1336,6 +1351,18 @@ export default function Projects({
                     >
                       <img src={decisionAsset} alt="" />
                     </button>
+                    <button
+                      type="button"
+                      aria-label="Browse waits"
+                      title="Wait"
+                      disabled={busy}
+                      onClick={() => {
+                        setPaletteOpen(true);
+                        setPaletteSearch("wait");
+                      }}
+                    >
+                      <span aria-hidden="true">◷</span>
+                    </button>
                   </aside>
                   <div className="connected-canvas" inert={busy}>
                     <WorkflowCanvas
@@ -1361,10 +1388,9 @@ export default function Projects({
                       onClose={() => setPaletteOpen(false)}
                       canInsert={canInsert}
                       inParallel={inParallel}
+                      graphRuntime={graphRuntime}
                       disabled={busy}
-                      onAdd={(kind) => {
-                        if (kind === "decision") insertGraph("decision");
-                      }}
+                      onAdd={insertFromPalette}
                     />
                   </div>
                   <aside
@@ -1416,6 +1442,15 @@ export default function Projects({
                           run={runGraph}
                         />
                       </>
+                    )}
+                    {selected.kind === "timer" && (
+                      <WaitDurationEditor
+                        key={`${selected.id}:${selected.wait?.seconds ?? 60}`}
+                        node={selected}
+                        disabled={busy}
+                        graphRuntime={graphRuntime}
+                        run={runGraph}
+                      />
                     )}
                     {selected.kind === "decision" &&
                       selected.decisionConfig && (
@@ -1515,7 +1550,7 @@ export default function Projects({
                       </button>
                       <button
                         type="button"
-                        disabled={!canInsert}
+                        disabled={!canInsert || graphRuntime}
                         onClick={() => insertStep("timer")}
                       >
                         Insert wait

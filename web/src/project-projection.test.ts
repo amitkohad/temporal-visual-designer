@@ -371,6 +371,7 @@ describe("presentation-only project projection", () => {
       description: "Wait one minute",
       x: 600,
       y: 320,
+      wait: { seconds: 120 },
     });
     document.edges = [
       { id: "edge-0", source: "start", target: "review" },
@@ -390,7 +391,7 @@ describe("presentation-only project projection", () => {
       (workflows[0].nodes as JsonObject[]).find(
         (node) => node.node_id === "timer-1",
       ),
-    ).toMatchObject({ kind: "wait", input_mapping: { seconds: 60 } });
+    ).toMatchObject({ kind: "wait", input_mapping: { seconds: 120 } });
     expect(
       (workflows[0].nodes as JsonObject[]).find(
         (node) => node.node_id === "review",
