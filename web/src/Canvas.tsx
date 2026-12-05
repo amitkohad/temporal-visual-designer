@@ -659,10 +659,10 @@ export default function WorkflowCanvas({
         middle mouse button, to pan. Use the mouse wheel or zoom controls to
         zoom; Fit frames the workflow content. The minimap pans on click and
         fits on double-click. Drag from an output port to an input port to
-        connect or rewire; select a connector and press Delete to remove it
-        when allowed. Drag Activity palette cards onto the canvas to insert at
-        the drop point; press Escape to cancel. Use the workflow outline for a
-        text alternative.
+        connect or rewire; press Escape to cancel a draft connector; select a
+        connector and press Delete to remove it when allowed. Drag Activity
+        palette cards onto the canvas to insert at the drop point; press Escape
+        to cancel. Use the workflow outline for a text alternative.
       </p>
       <div
         className={`canvas-viewport ${spaceDown || panning ? "canvas-viewport-pan" : ""} ${panning ? "canvas-viewport-panning" : ""}`}
