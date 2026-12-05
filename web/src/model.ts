@@ -498,7 +498,6 @@ export function editorReducer<K extends string = NodeKind>(
       ids.length > state.selectedIds.length
         ? uniqueIds([...state.selectedIds, ...ids])
         : state.selectedIds,
-
     );
   }
   if (action.type === "placeMany") {

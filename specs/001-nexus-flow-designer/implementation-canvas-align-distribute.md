@@ -38,4 +38,3 @@ separately flaky and owned by free-move/connectors, not this slice).
 
 - Snap-to-guides while dragging (deferred; snap is a cheap command, not live drag guides).
 - Connected Projects Chromium path for align (local sample e2e covers the gesture).
-- Live snap-to-guides while dragging remain deferred.
