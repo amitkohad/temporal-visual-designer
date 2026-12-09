@@ -177,6 +177,10 @@ export function pasteClipboard(
   const taken = new Set<string>();
   for (const node of document.nodes) taken.add(node.id);
   for (const edge of document.edges) taken.add(edge.id);
+  // Reserve clipboard ids so clones never reuse the source ids (even when the
+  // destination document does not contain them — e.g. cross-workflow paste).
+  for (const node of clipboard.nodes) taken.add(node.id);
+  for (const edge of clipboard.edges) taken.add(edge.id);
 
   const idMap = new Map<string, string>();
   for (const node of clipboard.nodes) {
@@ -200,6 +204,40 @@ export function pasteClipboard(
       next.decisionRoute = {
         ...next.decisionRoute,
         source_node_id: idMap.get(next.decisionRoute.source_node_id)!,
+      };
+    }
+    if (next.decisionConfig) {
+      next.decisionConfig = {
+        ...next.decisionConfig,
+        rules: next.decisionConfig.rules.map((rule) => {
+          if (
+            (rule.left.kind === "status_code" ||
+              rule.left.kind === "approval_outcome") &&
+            idMap.has(rule.left.nodeId)
+          ) {
+            return {
+              ...rule,
+              left: {
+                ...rule.left,
+                nodeId: idMap.get(rule.left.nodeId)!,
+              },
+            };
+          }
+          return rule;
+        }),
+      };
+    }
+    if (
+      next.variable &&
+      next.variable.source.kind === "step" &&
+      idMap.has(next.variable.source.nodeId)
+    ) {
+      next.variable = {
+        ...next.variable,
+        source: {
+          ...next.variable.source,
+          nodeId: idMap.get(next.variable.source.nodeId)!,
+        },
       };
     }
     return next;

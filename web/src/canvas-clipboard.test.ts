@@ -167,6 +167,131 @@ describe("canvas clipboard", () => {
     expect(approval).toBeTruthy();
   });
 
+  it("remaps decisionConfig and variable step refs when sources are copied", () => {
+    const document: ProjectDocument = {
+      nodes: [
+        {
+          id: "start",
+          kind: "start",
+          label: "Start",
+          description: "",
+          x: 200,
+          y: 80,
+        },
+        {
+          id: "http-1",
+          kind: "http",
+          label: "Fetch",
+          description: "",
+          x: 200,
+          y: 180,
+          http: {
+            connectionId: "c1",
+            connectionRevision: "1",
+            fixtureDigest: "deadbeef",
+            method: "GET",
+            path: "/x",
+            jsonBody: null,
+          },
+        },
+        {
+          id: "decision-1",
+          kind: "decision",
+          label: "Route",
+          description: "",
+          x: 200,
+          y: 280,
+          decisionConfig: {
+            defaultPort: "else",
+            rules: [
+              {
+                port: "ok",
+                left: { kind: "status_code", nodeId: "http-1" },
+                op: "eq",
+                right: 200,
+              },
+            ],
+          },
+        },
+        {
+          id: "update-1",
+          kind: "update",
+          label: "Set status",
+          description: "",
+          x: 360,
+          y: 280,
+          variable: {
+            name: "status",
+            valueType: "string",
+            source: { kind: "step", nodeId: "http-1", path: "/body" },
+          },
+        },
+        {
+          id: "end",
+          kind: "end",
+          label: "End",
+          description: "",
+          x: 200,
+          y: 400,
+        },
+      ],
+      edges: [
+        { id: "s-h", source: "start", target: "http-1" },
+        { id: "h-d", source: "http-1", target: "decision-1" },
+        { id: "d-e", source: "decision-1", target: "end", label: "else" },
+      ],
+    };
+    const copied = copySelection(document, [
+      "http-1",
+      "decision-1",
+      "update-1",
+    ]);
+    expect(copied.ok).toBe(true);
+    if (!copied.ok) return;
+    // Paste into a proof-only host (no decision/parallel) so update is allowed.
+    const host: ProjectDocument = {
+      nodes: [
+        {
+          id: "start",
+          kind: "start",
+          label: "Start",
+          description: "",
+          x: 80,
+          y: 80,
+        },
+        {
+          id: "end",
+          kind: "end",
+          label: "End",
+          description: "",
+          x: 80,
+          y: 200,
+        },
+      ],
+      edges: [{ id: "s-e", source: "start", target: "end" }],
+    };
+    const pasted = pasteClipboard(host, copied.clipboard);
+    expect(pasted.ok).toBe(true);
+    if (!pasted.ok) return;
+    const http = pasted.document.nodes.find((node) => node.kind === "http")!;
+    const decision = pasted.document.nodes.find(
+      (node) => node.kind === "decision",
+    )!;
+    const update = pasted.document.nodes.find(
+      (node) => node.kind === "update",
+    )!;
+    expect(decision.decisionConfig?.rules[0]?.left).toEqual({
+      kind: "status_code",
+      nodeId: http.id,
+    });
+    expect(update.variable?.source).toEqual({
+      kind: "step",
+      nodeId: http.id,
+      path: "/body",
+    });
+    expect(http.id).not.toBe("http-1");
+  });
+
   it("duplicates in one step and keeps original selection topology", () => {
     const document = sample();
     const before = document.nodes.length;
