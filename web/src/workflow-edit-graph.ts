@@ -6,6 +6,7 @@ import type {
   DecisionRule,
   DesignerEdge,
   HttpNodeConfig,
+  JsonMapNodeConfig,
   ProjectDocument,
   ProjectNode,
   SqlNodeConfig,
@@ -17,8 +18,10 @@ import {
   branchNumber,
   decisionConfigProblem,
   defaultHttpConfig,
+  defaultJsonMapConfig,
   defaultSqlConfig,
   httpConfigProblem,
+  jsonMapConfigProblem,
   MAX_BRANCHES,
   MAX_RULES,
   MIN_BRANCHES,
@@ -211,6 +214,42 @@ export function insertSqlStep(
     description: "Mock fixture not selected",
     ...placed(source, 120, 96),
     sql: defaultSqlConfig(),
+  };
+  return {
+    ok: true,
+    selectedId: id,
+    document: {
+      nodes: [...document.nodes, node],
+      edges: [
+        ...document.edges.map((edge) =>
+          edge.id === outgoing.id ? { ...strip(edge), target: id } : edge,
+        ),
+        {
+          id: `${id}-next`,
+          source: id,
+          target: outgoing.target,
+          ...(outgoing.targetPort ? { targetPort: outgoing.targetPort } : {}),
+        },
+      ],
+    },
+  };
+}
+
+export function insertJsonMapStep(
+  document: ProjectDocument,
+  afterId: string,
+): GraphEditResult {
+  const pre = insertPreconditions(document, afterId, 1);
+  if (typeof pre === "string") return fail(pre);
+  const { source, outgoing } = pre;
+  const id = allocateStepId(document, "json_map");
+  const node: ProjectNode = {
+    id,
+    kind: "json_map",
+    label: "JSON map",
+    description: "Map JSON Pointer fields",
+    ...placed(source, 120, 96),
+    jsonMap: defaultJsonMapConfig(),
   };
   return {
     ok: true,
@@ -552,6 +591,36 @@ export function setSqlConfig(
     document: {
       nodes: document.nodes.map((item) =>
         item.id === nodeId ? { ...item, sql: { ...config } } : item,
+      ),
+      edges: document.edges,
+    },
+  };
+}
+
+export function setJsonMapConfig(
+  document: ProjectDocument,
+  nodeId: string,
+  config: JsonMapNodeConfig,
+): GraphEditResult {
+  const node = document.nodes.find((item) => item.id === nodeId);
+  if (!node || node.kind !== "json_map") return fail("Select a JSON map step.");
+  const problem = jsonMapConfigProblem(config);
+  if (problem) return fail(problem);
+  return {
+    ok: true,
+    selectedId: nodeId,
+    document: {
+      nodes: document.nodes.map((item) =>
+        item.id === nodeId
+          ? {
+              ...item,
+              jsonMap: {
+                fixtureDigest: config.fixtureDigest,
+                source: { ...config.source },
+                mappings: config.mappings.map((mapping) => ({ ...mapping })),
+              },
+            }
+          : item,
       ),
       edges: document.edges,
     },

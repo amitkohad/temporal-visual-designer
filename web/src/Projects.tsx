@@ -67,6 +67,7 @@ import {
   DecisionRulesEditor,
   HttpStepEditor,
   ParallelEditor,
+  JsonMapStepEditor,
   SqlStepEditor,
   WaitDurationEditor,
   type GraphRun,
@@ -79,6 +80,7 @@ import { insertBlobGetStep, insertBlobPutStep } from "./blob-edit";
 import {
   insertGraphDecision,
   insertHttpStep,
+  insertJsonMapStep,
   insertParallelBlock,
   insertSqlStep,
   parallelScope,
@@ -929,6 +931,19 @@ export default function Projects({
         "SQL Query inserted from the Activity palette (proof.v1 mock). Configure connection, fixture digest, and READ statement in step properties. Not graph.v1.",
       );
       setPaletteOpen(false);
+    } else if (kind === "json_map") {
+      if (!selected) return;
+      if (graphRuntime) {
+        setError(
+          "JSON map is proof.v1 only (ADR 0073 keeps graph.v1 HTTP-mock-only). Remove Decision, parallel, and join before inserting a JSON map step.",
+        );
+        return;
+      }
+      runGraph(
+        (doc) => insertJsonMapStep(doc, selected.id),
+        "JSON map inserted from the Activity palette (proof.v1). Configure source JSON, mappings, and expected result digest in step properties. Not graph.v1.",
+      );
+      setPaletteOpen(false);
     } else if (kind === "wait") insertStep("timer", true);
     else if (kind === "blob_get" || kind === "blob_put") insertBlob(kind, true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
@@ -1075,6 +1090,50 @@ export default function Projects({
       setPaletteOpen(false);
       setNotice(
         "HTTP step inserted from the Activity palette at the drop point (mock fixture path). Configure connection and fixture in step properties; auth/OAuth labels live under Connections.",
+      );
+      return;
+    }
+    if (kind === "sql") {
+      if (runtime) {
+        setError(
+          "SQL Query is proof.v1 only (ADR 0073 rejects non-HTTP activities in graph.v1). Remove Decision, parallel, and join before inserting a SQL step.",
+        );
+        return;
+      }
+      const result = insertSqlStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "SQL Query inserted from the Activity palette at the drop point (proof.v1 mock). Configure connection, fixture digest, and READ statement in step properties.",
+      );
+      return;
+    }
+    if (kind === "json_map") {
+      if (runtime) {
+        setError(
+          "JSON map is proof.v1 only (ADR 0073 keeps graph.v1 HTTP-mock-only). Remove Decision, parallel, and join before inserting a JSON map step.",
+        );
+        return;
+      }
+      const result = insertJsonMapStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "JSON map inserted from the Activity palette at the drop point (proof.v1). Configure source JSON, mappings, and expected result digest in step properties.",
       );
       return;
     }
@@ -2099,6 +2158,14 @@ export default function Projects({
                         key={`${selected.id}:${JSON.stringify(selected.sql)}`}
                         node={selected}
                         options={fixtures.options}
+                        disabled={busy}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "json_map" && selected.jsonMap && (
+                      <JsonMapStepEditor
+                        key={`${selected.id}:${JSON.stringify(selected.jsonMap)}`}
+                        node={selected}
                         disabled={busy}
                         run={runGraph}
                       />

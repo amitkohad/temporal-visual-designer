@@ -513,4 +513,57 @@ describe("presentation-only project projection", () => {
     expect(visual.sql?.connectionId).toBe("hr-db");
     expect(visual.sql?.parameters).toEqual({ dept: "engineering" });
   });
+
+  it("projects and declares JSON map activity refs without connections", () => {
+    const source = withMetadata(fixture());
+    const document = projectDocument(source, "hr");
+    const withMap: ProjectDocument = {
+      nodes: [
+        ...document.nodes.filter((node) => node.id !== "end"),
+        {
+          id: "json_map-1",
+          kind: "json_map",
+          label: "Reshape",
+          description: "Map fields",
+          x: 400,
+          y: 400,
+          jsonMap: {
+            fixtureDigest: "sha256:" + "c".repeat(64),
+            source: { user: { email: "a@example.test" } },
+            mappings: [{ sourcePath: "/user/email", targetPath: "/email" }],
+          },
+        },
+        document.nodes.find((node) => node.id === "end")!,
+      ],
+      edges: [
+        ...document.edges.filter((edge) => edge.target !== "end"),
+        { id: "edge-insert", source: "review", target: "json_map-1" },
+        { id: "json_map-1-next", source: "json_map-1", target: "end" },
+      ],
+    };
+    const saved = withExecutableWorkflow(source, "hr", withMap);
+    const mapNode = (
+      (saved.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.node_id === "json_map-1")!;
+    expect(mapNode).toMatchObject({
+      kind: "activity",
+      activity_ref: {
+        activity_id: "nexus.json.map",
+        version: "1.0.0",
+      },
+      input_mapping: {
+        execution_mode: "mock",
+        source: { user: { email: "a@example.test" } },
+      },
+    });
+    expect(saved.activity_refs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ activity_id: "nexus.json.map" }),
+      ]),
+    );
+    const projected = projectDocument({ ...source, content: saved }, "hr");
+    const visual = projected.nodes.find((node) => node.id === "json_map-1")!;
+    expect(visual.kind).toBe("json_map");
+    expect(visual.jsonMap?.mappings[0]?.targetPath).toBe("/email");
+  });
 });

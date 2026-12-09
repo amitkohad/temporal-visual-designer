@@ -903,6 +903,8 @@ export default function WorkflowCanvas({
                     ) : node.kind === "end" ? (
                       <span className="canvas-end-square" />
                     ) : node.kind === "http" ||
+                      node.kind === "sql" ||
+                      node.kind === "json_map" ||
                       node.kind === "blob_get" ||
                       node.kind === "blob_put" ? (
                       <HttpIcon />

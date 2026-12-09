@@ -1,6 +1,7 @@
 /** Project content projection: layout-only and MVP executable writeback. */
 import {
   HTTP_JSON_ACTIVITY_REF,
+  JSON_MAP_ACTIVITY_REF,
   SQL_QUERY_ACTIVITY_REF,
 } from "./graph-contract";
 import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
@@ -23,9 +24,11 @@ import { parseChildWorkflowConfig } from "./child-workflow";
 import { defaultVariableAssign, parseVariableAssign } from "./variables-edit";
 import {
   isHttpActivityRef,
+  isJsonMapActivityRef,
   isSqlActivityRef,
   parseDecisionConfig,
   parseHttpConfig,
+  parseJsonMapConfig,
   parseOnReject,
   parseSqlConfig,
   parseWaitConfig,
@@ -48,6 +51,7 @@ const kinds: Record<string, VisualKind> = {
 function activityVisualKind(activityRef: unknown): VisualKind {
   if (isHttpActivityRef(activityRef)) return "http";
   if (isSqlActivityRef(activityRef)) return "sql";
+  if (isJsonMapActivityRef(activityRef)) return "json_map";
   if (isBlobGetActivityRef(activityRef)) return "blob_get";
   if (isBlobPutActivityRef(activityRef)) return "blob_put";
   throw new Error();
@@ -272,6 +276,9 @@ function project(
       ...(activityKind === "sql"
         ? { sql: parseSqlConfig(value.input_mapping) }
         : {}),
+      ...(activityKind === "json_map"
+        ? { jsonMap: parseJsonMapConfig(value.input_mapping) }
+        : {}),
       ...(activityKind === "blob_get"
         ? {
             blobGet: parseBlobGetConfig(value.input_mapping),
@@ -475,12 +482,15 @@ function withBuiltinActivityRefs(content: JsonObject): JsonObject {
   return withPinnedActivityRef(
     withPinnedActivityRef(
       withPinnedActivityRef(
-        withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
-        BLOB_GET_ACTIVITY_REF,
+        withPinnedActivityRef(
+          withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
+          BLOB_GET_ACTIVITY_REF,
+        ),
+        BLOB_PUT_ACTIVITY_REF,
       ),
-      BLOB_PUT_ACTIVITY_REF,
+      SQL_QUERY_ACTIVITY_REF,
     ),
-    SQL_QUERY_ACTIVITY_REF,
+    JSON_MAP_ACTIVITY_REF,
   );
 }
 

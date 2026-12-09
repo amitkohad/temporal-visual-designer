@@ -9,6 +9,7 @@ import type {
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
 import {
   HTTP_JSON_ACTIVITY_REF,
+  JSON_MAP_ACTIVITY_REF,
   SQL_QUERY_ACTIVITY_REF,
 } from "./graph-contract";
 import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
@@ -20,6 +21,7 @@ import {
   decisionMappingFields,
   decisionPorts,
   httpMappingFields,
+  jsonMapMappingFields,
   sqlMappingFields,
 } from "./workflow-edit-wire";
 import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
@@ -37,6 +39,7 @@ const visualToWire: Partial<Record<VisualKind, string>> = {
   timer: "wait",
   http: "activity",
   sql: "activity",
+  json_map: "activity",
   blob_get: "activity",
   blob_put: "activity",
   parallel: "parallel",
@@ -51,6 +54,7 @@ export type AllocatableKind =
   | "decision"
   | "http"
   | "sql"
+  | "json_map"
   | "parallel"
   | "join"
   | "update";
@@ -78,6 +82,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.decisionRoute ?? null,
       node.http ?? null,
       node.sql ?? null,
+      node.jsonMap ?? null,
       node.blobGet ?? null,
       node.blobPut ?? null,
       node.decisionConfig ?? null,
@@ -564,6 +569,23 @@ function graphWireNode(
       input_mapping: {
         ...priorMapping(existing),
         ...sqlMappingFields(node.sql),
+      },
+    };
+  }
+  if (node.kind === "json_map") {
+    if (!node.jsonMap) throw new Error();
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "activity",
+      activity_ref: { ...JSON_MAP_ACTIVITY_REF },
+      policy: isObject(base.policy)
+        ? base.policy
+        : { timeout_seconds: 30, maximum_attempts: 1 },
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: {
+        ...priorMapping(existing),
+        ...jsonMapMappingFields(node.jsonMap),
       },
     };
   }

@@ -9,9 +9,10 @@
  * (mock-first Dev; auth-header/OAuth connection kinds are connection metadata —
  * live stays opt-in, not production Entra). Blob get/put are Dev builtins
  * (`nexus.blob.get` / `nexus.blob.put`, ADR 0075) on proof.v1 only. SQL Query
- * is `nexus.sql.query` (ADR 0076) on proof.v1 only. Variables
- * inserts proof-authoring `set_data` (visual update); ADR 0073 rejects set_data
- * in graph.v1.
+ * is `nexus.sql.query` (ADR 0076) on proof.v1 only. JSON map is
+ * `nexus.json.map` (ADR 0077) on proof.v1 only. Variables inserts
+ * proof-authoring `set_data` (visual update); ADR 0073 rejects set_data in
+ * graph.v1.
  */
 
 import { RETRY_PALETTE_ENTRY } from "./retry-palette";
@@ -21,6 +22,7 @@ export type DesignerPaletteKind =
   | "wait"
   | "http"
   | "sql"
+  | "json_map"
   | "blob_get"
   | "blob_put"
   | "child_workflow"
@@ -83,6 +85,24 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     detail:
       "Parameterized READ query against a Dev SQL mock fixture (proof.v1; not graph.v1).",
     keywords: ["sql", "query", "select", "database", "mock", "nexus.sql.query"],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "json_map",
+    label: "JSON map",
+    detail:
+      "Select, rename, and map JSON Pointer fields into a new object (pure transform; proof.v1).",
+    keywords: [
+      "json",
+      "map",
+      "transform",
+      "pointer",
+      "rename",
+      "fields",
+      "mock",
+      "nexus.json.map",
+    ],
     outsideParallel: false,
     proofOnly: true,
   },

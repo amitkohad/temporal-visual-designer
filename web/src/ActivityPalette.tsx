@@ -146,6 +146,11 @@ export default function ActivityPalette({
                   ⊠
                 </span>
               )}
+              {entry.kind === "json_map" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ⇔
+                </span>
+              )}
               {entry.kind === "wait" && (
                 <span aria-hidden="true" className="activity-card-glyph">
                   ◷
@@ -185,6 +190,13 @@ export default function ActivityPalette({
                 SQL Query is proof.v1 only (ADR 0073 rejects non-HTTP activities
                 in graph.v1). Remove Decision, parallel, and join to use SQL on
                 a linear proof workflow.
+              </span>
+            )}
+            {blockedByGraph && entry.kind === "json_map" && (
+              <span>
+                JSON map is proof.v1 only (ADR 0073 keeps graph.v1
+                HTTP-mock-only). Remove Decision, parallel, and join to use JSON
+                map on a linear proof workflow.
               </span>
             )}
             {blockedByGraph && entry.kind === "wait" && (

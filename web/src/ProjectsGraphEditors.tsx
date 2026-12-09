@@ -6,6 +6,7 @@ import type {
   ConditionOperand,
   ConditionOperator,
   HttpMethod,
+  JsonFieldMapping,
   ProjectDocument,
   ProjectNode,
 } from "./model";
@@ -20,6 +21,7 @@ import {
   setApprovalOnReject,
   setDecisionDefaultPort,
   setHttpConfig,
+  setJsonMapConfig,
   setSqlConfig,
   updateDecisionRule,
   type GraphEditResult,
@@ -363,6 +365,143 @@ export function SqlStepEditor({
           </p>
         )}
         <button type="submit">Apply SQL settings</button>
+      </fieldset>
+    </form>
+  );
+}
+
+export function JsonMapStepEditor({
+  node,
+  disabled,
+  run,
+}: {
+  node: ProjectNode;
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const jsonMap = node.jsonMap!;
+  const [digest, setDigest] = useState(jsonMap.fixtureDigest);
+  const [sourceText, setSourceText] = useState(
+    JSON.stringify(jsonMap.source, null, 2),
+  );
+  const [mappingsText, setMappingsText] = useState(
+    JSON.stringify(
+      jsonMap.mappings.map((item) => ({
+        source_path: item.sourcePath,
+        target_path: item.targetPath,
+      })),
+      null,
+      2,
+    ),
+  );
+  const [problem, setProblem] = useState("");
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    let source: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(sourceText);
+      if (!isObject(parsed)) {
+        setProblem("Source must be a JSON object.");
+        return;
+      }
+      source = parsed;
+    } catch {
+      setProblem("Source is not valid JSON.");
+      return;
+    }
+    let mappings: JsonFieldMapping[];
+    try {
+      const parsed: unknown = JSON.parse(mappingsText);
+      if (!Array.isArray(parsed) || parsed.length < 1) {
+        setProblem("Mappings must be a non-empty JSON array.");
+        return;
+      }
+      mappings = [];
+      for (const item of parsed) {
+        if (
+          !isObject(item) ||
+          typeof item.source_path !== "string" ||
+          typeof item.target_path !== "string"
+        ) {
+          setProblem(
+            "Each mapping needs string source_path and target_path fields.",
+          );
+          return;
+        }
+        mappings.push({
+          sourcePath: item.source_path,
+          targetPath: item.target_path,
+        });
+      }
+    } catch {
+      setProblem("Mappings are not valid JSON.");
+      return;
+    }
+    setProblem("");
+    run(
+      (document) =>
+        setJsonMapConfig(document, node.id, {
+          fixtureDigest: digest.trim(),
+          source,
+          mappings,
+        }),
+      "JSON map step updated locally (proof.v1 mock). Save project to update the executable workflow.",
+    );
+  }
+
+  return (
+    <form
+      className="graph-editor json-map-authoring"
+      aria-label="JSON map step settings"
+      onSubmit={submit}
+    >
+      <h4>JSON map (pure transform · proof.v1)</h4>
+      <p className="decision-limit">
+        Runs <code>nexus.json.map</code> as a deterministic local reshape: no
+        connection, credentials, or network. Mock mode pins{" "}
+        <code>fixture_digest</code> to the canonical expected{" "}
+        <code>result</code> digest. ADR 0073 keeps graph.v1 HTTP-mock-only; keep
+        JSON map on a linear proof.v1 workflow.
+      </p>
+      <fieldset disabled={disabled}>
+        <label htmlFor={`json-map-${node.id}-digest`}>
+          Expected result digest
+        </label>
+        <input
+          id={`json-map-${node.id}-digest`}
+          value={digest}
+          onChange={(event) => setDigest(event.target.value)}
+          placeholder="sha256:…"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={71}
+        />
+        <label htmlFor={`json-map-${node.id}-source`}>Source JSON object</label>
+        <textarea
+          id={`json-map-${node.id}-source`}
+          value={sourceText}
+          onChange={(event) => setSourceText(event.target.value)}
+          spellCheck={false}
+          rows={6}
+        />
+        <label htmlFor={`json-map-${node.id}-mappings`}>
+          Mappings (JSON array of source_path / target_path)
+        </label>
+        <textarea
+          id={`json-map-${node.id}-mappings`}
+          value={mappingsText}
+          onChange={(event) => setMappingsText(event.target.value)}
+          spellCheck={false}
+          rows={5}
+          placeholder='[{"source_path":"/user/email","target_path":"/email"}]'
+        />
+        {problem && (
+          <p className="project-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit">Apply JSON map settings</button>
       </fieldset>
     </form>
   );

@@ -25,6 +25,8 @@ const PROOF_ONLY_KINDS = new Set<ProjectNode["kind"]>([
   "timer",
   "subworkflow",
   "update",
+  "sql",
+  "json_map",
   "blob_get",
   "blob_put",
 ]);
