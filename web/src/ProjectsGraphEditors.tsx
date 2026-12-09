@@ -20,11 +20,13 @@ import {
   setApprovalOnReject,
   setDecisionDefaultPort,
   setHttpConfig,
+  setSqlConfig,
   updateDecisionRule,
   type GraphEditResult,
   type RulePatch,
 } from "./workflow-edit-graph";
 import { setWaitSeconds } from "./workflow-edit";
+import { isObject } from "./project-api";
 import {
   CONDITION_OPERATORS,
   formatRight,
@@ -193,6 +195,174 @@ export function HttpStepEditor({
           </p>
         )}
         <button type="submit">Apply HTTP settings</button>
+      </fieldset>
+    </form>
+  );
+}
+
+export function SqlStepEditor({
+  node,
+  options,
+  disabled,
+  run,
+}: {
+  node: ProjectNode;
+  options: ConnectionPickOption[];
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const sql = node.sql!;
+  const [connectionId, setConnectionId] = useState(sql.connectionId);
+  const [revision, setRevision] = useState(sql.connectionRevision);
+  const [digest, setDigest] = useState(sql.fixtureDigest);
+  const [statement, setStatement] = useState(sql.statement);
+  const [parametersText, setParametersText] = useState(
+    sql.parameters === null ||
+      (typeof sql.parameters === "object" &&
+        !Array.isArray(sql.parameters) &&
+        Object.keys(sql.parameters).length === 0)
+      ? ""
+      : JSON.stringify(sql.parameters, null, 2),
+  );
+  const [maxRows, setMaxRows] = useState(String(sql.maxRows));
+  const [maxCellChars, setMaxCellChars] = useState(String(sql.maxCellChars));
+  const [problem, setProblem] = useState("");
+
+  function pick(id: string, nextRevision: string) {
+    setConnectionId(id);
+    setRevision(nextRevision);
+    const match = options.find(
+      (item) =>
+        item.connection_id === id &&
+        item.connection_revision === nextRevision &&
+        item.fixture_digest,
+    );
+    if (match?.fixture_digest) setDigest(match.fixture_digest);
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    let parameters: Record<string, unknown> | unknown[] | null = {};
+    if (parametersText.trim() !== "") {
+      try {
+        const parsed: unknown = JSON.parse(parametersText);
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          !(isObject(parsed) || Array.isArray(parsed))
+        ) {
+          setProblem("Parameters must be a JSON object or array.");
+          return;
+        }
+        parameters = parsed as Record<string, unknown> | unknown[];
+      } catch {
+        setProblem("Parameters are not valid JSON.");
+        return;
+      }
+    }
+    const rows = Number(maxRows);
+    const cells = Number(maxCellChars);
+    if (!Number.isInteger(rows) || rows < 1 || rows > 1000) {
+      setProblem("max_rows must be an integer from 1 to 1000.");
+      return;
+    }
+    if (!Number.isInteger(cells) || cells < 1 || cells > 4096) {
+      setProblem("max_cell_chars must be an integer from 1 to 4096.");
+      return;
+    }
+    setProblem("");
+    run(
+      (document) =>
+        setSqlConfig(document, node.id, {
+          connectionId: connectionId.trim(),
+          connectionRevision: revision.trim(),
+          fixtureDigest: digest.trim(),
+          statement,
+          parameters,
+          maxRows: rows,
+          maxCellChars: cells,
+        }),
+      "SQL Query step updated locally (proof.v1 mock). Save project to update the executable workflow.",
+    );
+  }
+
+  return (
+    <form
+      className="graph-editor sql-authoring"
+      aria-label="SQL Query step settings"
+      onSubmit={submit}
+    >
+      <h4>SQL Query (mock fixture · proof.v1)</h4>
+      <p className="decision-limit">
+        Runs <code>nexus.sql.query</code> against a Dev SQL mock fixture as a
+        parameterized READ. This form does not accept credentials, passwords,
+        DSNs, or connection strings — register opaque SQL connection metadata
+        under Connections. ADR 0073 rejects non-HTTP activities in graph.v1;
+        keep SQL on a linear proof.v1 workflow. Live database egress and SQL
+        execute/writes are not implemented.
+      </p>
+      <fieldset disabled={disabled}>
+        <ConnectionPicker
+          connectionId={connectionId}
+          connectionRevision={revision}
+          options={options}
+          onChange={pick}
+          idPrefix={`sql-${node.id}`}
+          label="SQL connection and mock fixture"
+        />
+        <label htmlFor={`sql-${node.id}-digest`}>Fixture digest</label>
+        <input
+          id={`sql-${node.id}-digest`}
+          value={digest}
+          onChange={(event) => setDigest(event.target.value)}
+          placeholder="sha256:…"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={71}
+        />
+        <label htmlFor={`sql-${node.id}-statement`}>Statement (READ)</label>
+        <textarea
+          id={`sql-${node.id}-statement`}
+          value={statement}
+          onChange={(event) => setStatement(event.target.value)}
+          spellCheck={false}
+          rows={4}
+        />
+        <label htmlFor={`sql-${node.id}-parameters`}>
+          Parameters (JSON object or array)
+        </label>
+        <textarea
+          id={`sql-${node.id}-parameters`}
+          value={parametersText}
+          onChange={(event) => setParametersText(event.target.value)}
+          spellCheck={false}
+          rows={3}
+          placeholder='{"dept":"engineering"}'
+        />
+        <label htmlFor={`sql-${node.id}-max-rows`}>max_rows</label>
+        <input
+          id={`sql-${node.id}-max-rows`}
+          type="number"
+          min={1}
+          max={1000}
+          value={maxRows}
+          onChange={(event) => setMaxRows(event.target.value)}
+        />
+        <label htmlFor={`sql-${node.id}-max-cell`}>max_cell_chars</label>
+        <input
+          id={`sql-${node.id}-max-cell`}
+          type="number"
+          min={1}
+          max={4096}
+          value={maxCellChars}
+          onChange={(event) => setMaxCellChars(event.target.value)}
+        />
+        {problem && (
+          <p className="project-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit">Apply SQL settings</button>
       </fieldset>
     </form>
   );

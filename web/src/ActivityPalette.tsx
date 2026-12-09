@@ -87,10 +87,10 @@ export default function ActivityPalette({
         Select a step with one outgoing path to insert after it, or drag a card
         onto the canvas (Esc cancels). HTTP uses Dev mock fixtures by default
         (auth connection kinds are configured under Connections). Decision uses
-        graph.v1 rules. Wait, Blob get/put, Invoke Child Workflow, and Variables
-        use proof.v1 / proof-authoring semantics (not available once Decision or
-        parallel is on the canvas). Retry policy attaches to a selected HTTP
-        activity (not a new node).
+        graph.v1 rules. Wait, SQL Query, Blob get/put, Invoke Child Workflow, and
+        Variables use proof.v1 / proof-authoring semantics (not available once
+        Decision or parallel is on the canvas). Retry policy attaches to a selected
+        HTTP activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -142,6 +142,11 @@ export default function ActivityPalette({
               {entry.kind === "decision" && (
                 <img src={decisionAsset} alt="" width={18} height={18} />
               )}
+              {entry.kind === "sql" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ⊠
+                </span>
+              )}
               {entry.kind === "wait" && (
                 <span aria-hidden="true" className="activity-card-glyph">
                   ◷
@@ -172,6 +177,13 @@ export default function ActivityPalette({
               <span>
                 Decisions cannot be placed inside a parallel block. Insert
                 before the fork or after the join.
+              </span>
+            )}
+            {blockedByGraph && entry.kind === "sql" && (
+              <span>
+                SQL Query is proof.v1 only (ADR 0073 rejects non-HTTP activities
+                in graph.v1). Remove Decision, parallel, and join to use SQL on
+                a linear proof workflow.
               </span>
             )}
             {blockedByGraph && entry.kind === "wait" && (

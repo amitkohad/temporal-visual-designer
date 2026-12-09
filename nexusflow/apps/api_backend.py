@@ -33,6 +33,13 @@ from nexusflow.modules.connectors.mock_admin_types import (
     HTTPMockFixtureStore,
 )
 from nexusflow.modules.connectors.service import ConnectionService
+from nexusflow.modules.connectors.sql_connection_service import SQLConnectionService
+from nexusflow.modules.connectors.sql_connection_types import SQLConnectionRepository
+from nexusflow.modules.connectors.sql_mock_admin import SQLMockFixtureAdmin
+from nexusflow.modules.connectors.sql_mock_admin_types import (
+    SQLMockFixtureAdminError,
+    SQLMockFixtureStore,
+)
 from nexusflow.modules.connectors.types import ConnectionError, ConnectionRepository
 from nexusflow.modules.designer_debugger.repository import SQLiteDebugSessionRepository
 from nexusflow.modules.designer_debugger.service import DebugSessionService
@@ -280,6 +287,8 @@ class ApiBackend:
     mock_fixtures: HTTPMockFixtureStore | None = None
     mock_fixture_dev_scopes: tuple[Scope, ...] = ()
     email_connections: EmailConnectionRepository | None = None
+    sql_connections: SQLConnectionRepository | None = None
+    sql_mock_fixtures: SQLMockFixtureStore | None = None
     browser_auth: BrowserAuthPublicConfig | None = None
     schedules: SQLiteScheduleRepository | None = None
     webhooks: SQLiteWebhookRepository | None = None
@@ -367,6 +376,24 @@ class ApiBackend:
         if not isinstance(self.email_connections, EmailConnectionRepository):
             raise ConnectionError("unavailable", "Email connection provider is not configured")
         return EmailConnectionService(self.email_connections, authorization)
+
+    def sql_connection_service(
+        self, authorization: RequestAuthorization, scope: Scope
+    ) -> SQLConnectionService:
+        authorization.authorize(scope, "connection.manage", "connections")
+        if not isinstance(self.sql_connections, SQLConnectionRepository):
+            raise ConnectionError("unavailable", "SQL connection provider is not configured")
+        return SQLConnectionService(self.sql_connections, authorization)
+
+    def sql_mock_fixture_admin(
+        self, authorization: RequestAuthorization, scope: Scope
+    ) -> SQLMockFixtureAdmin:
+        authorization.authorize(scope, "connection.manage", "connections")
+        if scope.environment_id != "dev":
+            raise SQLMockFixtureAdminError("forbidden") from None
+        if self.sql_mock_fixtures is None:
+            raise SQLMockFixtureAdminError("unavailable")
+        return SQLMockFixtureAdmin(self.sql_mock_fixtures, authorization)
 
     def mock_fixture_service(
         self, authorization: RequestAuthorization, scope: Scope

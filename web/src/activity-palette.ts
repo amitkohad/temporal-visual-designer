@@ -8,7 +8,8 @@
  * pattern, not a wrapper). HTTP is the built-in `nexus.http.json` activity
  * (mock-first Dev; auth-header/OAuth connection kinds are connection metadata —
  * live stays opt-in, not production Entra). Blob get/put are Dev builtins
- * (`nexus.blob.get` / `nexus.blob.put`, ADR 0075) on proof.v1 only. Variables
+ * (`nexus.blob.get` / `nexus.blob.put`, ADR 0075) on proof.v1 only. SQL Query
+ * is `nexus.sql.query` (ADR 0076) on proof.v1 only. Variables
  * inserts proof-authoring `set_data` (visual update); ADR 0073 rejects set_data
  * in graph.v1.
  */
@@ -19,6 +20,7 @@ export type DesignerPaletteKind =
   | "decision"
   | "wait"
   | "http"
+  | "sql"
   | "blob_get"
   | "blob_put"
   | "child_workflow"
@@ -34,7 +36,7 @@ export type DesignerPaletteEntry = {
   /** Decision/fork cannot be placed inside a parallel branch body. */
   outsideParallel: boolean;
   /**
-   * Wait / child workflow / Variables / Blob (and future proof-only blocks)
+   * Wait / child workflow / Variables / Blob / SQL (and future proof-only blocks)
    * cannot run under graph.v1. Disabled when the workflow already has
    * decision/parallel/join.
    */
@@ -74,6 +76,22 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     keywords: ["rule", "branch", "route", "switch", "condition"],
     outsideParallel: true,
     proofOnly: false,
+  },
+  {
+    kind: "sql",
+    label: "SQL Query",
+    detail:
+      "Parameterized READ query against a Dev SQL mock fixture (proof.v1; not graph.v1).",
+    keywords: [
+      "sql",
+      "query",
+      "select",
+      "database",
+      "mock",
+      "nexus.sql.query",
+    ],
+    outsideParallel: false,
+    proofOnly: true,
   },
   {
     kind: "wait",

@@ -110,6 +110,52 @@ export interface EmailConnectionWrite {
   secret_reference?: string | null;
 }
 
+export type SqlDriver = "postgres" | "mysql" | "sqlite" | "mssql";
+
+export interface SQLConnectionMetadata {
+  connection_id: string;
+  connection_revision: string;
+  revision: number;
+  connector_type: "sql";
+  connector_version: "1.0.0";
+  driver: SqlDriver;
+  definition_digest: string;
+  has_secret_reference: boolean;
+  actor_id: string;
+  created_at: string;
+}
+
+export interface SQLConnectionPage {
+  items: SQLConnectionMetadata[];
+  next_before_revision: number | null;
+}
+
+export interface SQLConnectionWrite {
+  connector_type: "sql";
+  connector_version: "1.0.0";
+  driver: SqlDriver;
+  host: string;
+  port: number;
+  database: string;
+  secret_reference?: string | null;
+}
+
+export interface SQLMockFixtureWrite {
+  statement: string;
+  parameters?: JsonObject | JsonValue[] | null;
+  row_count: number;
+  columns: string[];
+  max_rows?: number;
+  max_cell_chars?: number;
+}
+
+export interface SQLMockFixtureMetadata {
+  connection_id: string;
+  connection_revision: string;
+  fixture_digest: string;
+  stored_bytes: number;
+}
+
 export interface ConnectionClient {
   putConnection(
     connectionId: string,
@@ -139,6 +185,29 @@ export interface ConnectionClient {
     limit?: number,
     beforeRevision?: number | null,
   ): Promise<EmailConnectionPage>;
+  putSqlConnection(
+    connectionId: string,
+    revision: string,
+    body: SQLConnectionWrite,
+  ): Promise<SQLConnectionMetadata>;
+  getSqlConnection(
+    connectionId: string,
+    revision: string,
+  ): Promise<SQLConnectionMetadata>;
+  listSqlConnectionRevisions(
+    connectionId: string,
+    limit?: number,
+    beforeRevision?: number | null,
+  ): Promise<SQLConnectionPage>;
+  putSqlMockFixture(
+    connectionId: string,
+    revision: string,
+    body: SQLMockFixtureWrite,
+  ): Promise<SQLMockFixtureMetadata>;
+  listSqlMockFixtures(
+    connectionId?: string | null,
+    limit?: number,
+  ): Promise<SQLMockFixtureMetadata[]>;
   putMockFixture(
     connectionId: string,
     revision: string,
@@ -267,6 +336,73 @@ function parseEmailConnectionMetadata(
     has_secret_reference: value.has_secret_reference,
     actor_id: value.actor_id,
     created_at: value.created_at,
+  };
+}
+
+const SQL_DRIVERS = new Set<SqlDriver>([
+  "postgres",
+  "mysql",
+  "sqlite",
+  "mssql",
+]);
+
+function parseSqlConnectionMetadata(
+  value: unknown,
+  organizationId: string,
+  environmentId: string,
+): SQLConnectionMetadata {
+  if (
+    !isObject(value) ||
+    !isIdentifier(value.connection_id) ||
+    !isIdentifier(value.connection_revision) ||
+    !positive(value.revision) ||
+    value.connector_type !== "sql" ||
+    value.connector_version !== "1.0.0" ||
+    typeof value.driver !== "string" ||
+    !SQL_DRIVERS.has(value.driver as SqlDriver) ||
+    !isDigest(value.definition_digest) ||
+    typeof value.has_secret_reference !== "boolean" ||
+    !isIdentifier(value.actor_id) ||
+    typeof value.created_at !== "string" ||
+    value.created_at.length < 1 ||
+    value.created_at.length > 64
+  )
+    throw new Error();
+  parseScope(value.scope, organizationId, environmentId);
+  return {
+    connection_id: value.connection_id,
+    connection_revision: value.connection_revision,
+    revision: value.revision,
+    connector_type: "sql",
+    connector_version: "1.0.0",
+    driver: value.driver as SqlDriver,
+    definition_digest: value.definition_digest,
+    has_secret_reference: value.has_secret_reference,
+    actor_id: value.actor_id,
+    created_at: value.created_at,
+  };
+}
+
+function parseSqlFixtureMetadata(
+  value: unknown,
+  organizationId: string,
+  environmentId: string,
+): SQLMockFixtureMetadata {
+  if (
+    !isObject(value) ||
+    !isIdentifier(value.connection_id) ||
+    !isIdentifier(value.connection_revision) ||
+    !isDigest(value.fixture_digest) ||
+    !positive(value.stored_bytes)
+  )
+    throw new Error();
+  if (isObject(value.scope))
+    parseScope(value.scope, organizationId, environmentId);
+  return {
+    connection_id: value.connection_id,
+    connection_revision: value.connection_revision,
+    fixture_digest: value.fixture_digest,
+    stored_bytes: value.stored_bytes as number,
   };
 }
 
@@ -534,6 +670,17 @@ export function pickOptionsFromEmailRevisions(
     connection_id: item.connection_id,
     connection_revision: item.connection_revision,
     label: `${item.connection_id} / ${item.connection_revision} · email rev ${item.revision}`,
+  }));
+}
+
+export function pickOptionsFromSqlFixtures(
+  fixtures: SQLMockFixtureMetadata[],
+): ConnectionPickOption[] {
+  return fixtures.map((item) => ({
+    connection_id: item.connection_id,
+    connection_revision: item.connection_revision,
+    fixture_digest: item.fixture_digest,
+    label: `${item.connection_id} / ${item.connection_revision} · sql mock ${item.fixture_digest.slice(0, 18)}…`,
   }));
 }
 
@@ -837,6 +984,145 @@ export function createConnectionClient(
           ),
           next_before_revision: value.next_before_revision,
         };
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async putSqlConnection(connectionId, revision, body) {
+      if (!isIdentifier(connectionId) || !isIdentifier(revision))
+        throw new ProjectApiError("invalid_request");
+      if (
+        body.connector_type !== "sql" ||
+        body.connector_version !== "1.0.0" ||
+        !SQL_DRIVERS.has(body.driver) ||
+        typeof body.host !== "string" ||
+        typeof body.database !== "string" ||
+        !Number.isSafeInteger(body.port)
+      )
+        throw new ProjectApiError("invalid_request");
+      const payload: JsonObject = {
+        connector_type: "sql",
+        connector_version: "1.0.0",
+        driver: body.driver,
+        host: body.host,
+        port: body.port,
+        database: body.database,
+      };
+      if (body.secret_reference != null && body.secret_reference !== "") {
+        if (!isIdentifier(body.secret_reference))
+          throw new ProjectApiError("invalid_request");
+        payload.secret_reference = body.secret_reference;
+      }
+      const value = await request(
+        `/sql-connections/${connectionId}/revisions/${revision}`,
+        "PUT",
+        JSON.stringify(payload),
+      );
+      try {
+        return parseSqlConnectionMetadata(value, organizationId, environmentId);
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async getSqlConnection(connectionId, revision) {
+      if (!isIdentifier(connectionId) || !isIdentifier(revision))
+        throw new ProjectApiError("invalid_request");
+      const value = await request(
+        `/sql-connections/${connectionId}/revisions/${revision}`,
+      );
+      try {
+        return parseSqlConnectionMetadata(value, organizationId, environmentId);
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async listSqlConnectionRevisions(
+      connectionId,
+      limit = 25,
+      beforeRevision = null,
+    ) {
+      if (
+        !isIdentifier(connectionId) ||
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 50 ||
+        (beforeRevision != null && !positive(beforeRevision))
+      )
+        throw new ProjectApiError("invalid_request");
+      const query =
+        `?limit=${limit}` +
+        (beforeRevision == null ? "" : `&before_revision=${beforeRevision}`);
+      const value = await request(
+        `/sql-connections/${connectionId}/revisions${query}`,
+      );
+      try {
+        if (
+          !isObject(value) ||
+          !Array.isArray(value.items) ||
+          value.items.length > 50 ||
+          !(
+            value.next_before_revision === null ||
+            positive(value.next_before_revision)
+          )
+        )
+          throw new Error();
+        return {
+          items: value.items.map((item) =>
+            parseSqlConnectionMetadata(item, organizationId, environmentId),
+          ),
+          next_before_revision: value.next_before_revision,
+        };
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async putSqlMockFixture(connectionId, revision, body) {
+      if (!isIdentifier(connectionId) || !isIdentifier(revision))
+        throw new ProjectApiError("invalid_request");
+      if (
+        typeof body.statement !== "string" ||
+        !Array.isArray(body.columns) ||
+        !Number.isSafeInteger(body.row_count)
+      )
+        throw new ProjectApiError("invalid_request");
+      const payload: JsonObject = {
+        statement: body.statement,
+        parameters: (body.parameters ?? {}) as JsonValue,
+        row_count: body.row_count,
+        columns: body.columns,
+      };
+      if (body.max_rows != null) payload.max_rows = body.max_rows;
+      if (body.max_cell_chars != null)
+        payload.max_cell_chars = body.max_cell_chars;
+      const value = await request(
+        `/sql-connections/${connectionId}/revisions/${revision}/mock-fixture`,
+        "PUT",
+        JSON.stringify(payload),
+      );
+      try {
+        return parseSqlFixtureMetadata(value, organizationId, environmentId);
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async listSqlMockFixtures(connectionId = null, limit = 50) {
+      if (
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 50 ||
+        (connectionId != null && !isIdentifier(connectionId))
+      )
+        throw new ProjectApiError("invalid_request");
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (connectionId) params.set("connection_id", connectionId);
+      const value = await request(
+        `/sql-connections/mock-fixtures?${params.toString()}`,
+      );
+      try {
+        if (!Array.isArray(value) || value.length > 50) throw new Error();
+        return value.map((item) =>
+          parseSqlFixtureMetadata(item, organizationId, environmentId),
+        );
       } catch {
         throw new ProjectApiError("invalid_response");
       }

@@ -8,6 +8,7 @@ import type {
   HttpNodeConfig,
   ProjectDocument,
   ProjectNode,
+  SqlNodeConfig,
 } from "./model";
 import { isIdentifier } from "./project-api";
 import { allocateStepId, canInsertAfter } from "./workflow-edit";
@@ -16,11 +17,13 @@ import {
   branchNumber,
   decisionConfigProblem,
   defaultHttpConfig,
+  defaultSqlConfig,
   httpConfigProblem,
   MAX_BRANCHES,
   MAX_RULES,
   MIN_BRANCHES,
   ruleProblem,
+  sqlConfigProblem,
 } from "./workflow-edit-wire";
 
 export type GraphEditResult =
@@ -172,6 +175,42 @@ export function insertHttpStep(
       maximumIntervalSeconds: null,
       nonRetryableErrorTypes: [],
     },
+  };
+  return {
+    ok: true,
+    selectedId: id,
+    document: {
+      nodes: [...document.nodes, node],
+      edges: [
+        ...document.edges.map((edge) =>
+          edge.id === outgoing.id ? { ...strip(edge), target: id } : edge,
+        ),
+        {
+          id: `${id}-next`,
+          source: id,
+          target: outgoing.target,
+          ...(outgoing.targetPort ? { targetPort: outgoing.targetPort } : {}),
+        },
+      ],
+    },
+  };
+}
+
+export function insertSqlStep(
+  document: ProjectDocument,
+  afterId: string,
+): GraphEditResult {
+  const pre = insertPreconditions(document, afterId, 1);
+  if (typeof pre === "string") return fail(pre);
+  const { source, outgoing } = pre;
+  const id = allocateStepId(document, "sql");
+  const node: ProjectNode = {
+    id,
+    kind: "sql",
+    label: "SQL query",
+    description: "Mock fixture not selected",
+    ...placed(source, 120, 96),
+    sql: defaultSqlConfig(),
   };
   return {
     ok: true,
@@ -492,6 +531,27 @@ export function setHttpConfig(
     document: {
       nodes: document.nodes.map((item) =>
         item.id === nodeId ? { ...item, http: { ...config } } : item,
+      ),
+      edges: document.edges,
+    },
+  };
+}
+
+export function setSqlConfig(
+  document: ProjectDocument,
+  nodeId: string,
+  config: SqlNodeConfig,
+): GraphEditResult {
+  const node = document.nodes.find((item) => item.id === nodeId);
+  if (!node || node.kind !== "sql") return fail("Select a SQL Query step.");
+  const problem = sqlConfigProblem(config);
+  if (problem) return fail(problem);
+  return {
+    ok: true,
+    selectedId: nodeId,
+    document: {
+      nodes: document.nodes.map((item) =>
+        item.id === nodeId ? { ...item, sql: { ...config } } : item,
       ),
       edges: document.edges,
     },

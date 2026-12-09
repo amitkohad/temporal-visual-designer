@@ -1,10 +1,10 @@
 """Built-in activity descriptors served beside the scoped catalog (ADR 0073, F08-T05s).
 
-Built-in HTTP JSON and blob get/put descriptors are metadata only: they have no Python
-artifact, no publish operation and no worker capability of their own. They are visible and
-pinnable in Dev, resolve to themselves without a source bundle, and never widen what the
-scoped catalog serves for any other reference. Live HTTP/blob, email and custom activities
-are not registered here.
+Built-in HTTP JSON, blob get/put, and SQL query descriptors are metadata only: they have
+no Python artifact, no publish operation and no worker capability of their own. They are
+visible and pinnable in Dev, resolve to themselves without a source bundle, and never
+widen what the scoped catalog serves for any other reference. Live HTTP/blob/SQL egress,
+email and custom activities are not registered here.
 """
 
 from collections.abc import Callable
@@ -17,6 +17,7 @@ from nexusflow.modules.connectors.blob_descriptor import (
     blob_get_activity_descriptor,
     blob_put_activity_descriptor,
 )
+from nexusflow.modules.connectors.sql_descriptor import sql_query_activity_descriptor
 from nexusflow.modules.project_versioning.types import ResolvedArtifact
 
 BUILTIN_PALETTE_ENVIRONMENTS: frozenset[str] = frozenset({"dev"})
@@ -25,6 +26,7 @@ _FACTORIES: tuple[Callable[[], ActivityDescriptor], ...] = (
     http_json_activity_descriptor,
     blob_get_activity_descriptor,
     blob_put_activity_descriptor,
+    sql_query_activity_descriptor,
 )
 
 

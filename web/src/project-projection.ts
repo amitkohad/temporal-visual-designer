@@ -1,5 +1,5 @@
 /** Project content projection: layout-only and MVP executable writeback. */
-import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import { HTTP_JSON_ACTIVITY_REF, SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
 import {
   BLOB_GET_ACTIVITY_REF,
   BLOB_PUT_ACTIVITY_REF,
@@ -23,9 +23,11 @@ import { parseChildWorkflowConfig } from "./child-workflow";
 import { defaultVariableAssign, parseVariableAssign } from "./variables-edit";
 import {
   isHttpActivityRef,
+  isSqlActivityRef,
   parseDecisionConfig,
   parseHttpConfig,
   parseOnReject,
+  parseSqlConfig,
   parseWaitConfig,
 } from "./workflow-edit-wire";
 import { parseRetryPolicy } from "./retry-policy";
@@ -45,6 +47,7 @@ const kinds: Record<string, VisualKind> = {
 
 function activityVisualKind(activityRef: unknown): VisualKind {
   if (isHttpActivityRef(activityRef)) return "http";
+  if (isSqlActivityRef(activityRef)) return "sql";
   if (isBlobGetActivityRef(activityRef)) return "blob_get";
   if (isBlobPutActivityRef(activityRef)) return "blob_put";
   throw new Error();
@@ -268,6 +271,9 @@ function project(
             policy: parseRetryPolicy(value.policy),
           }
         : {}),
+      ...(activityKind === "sql"
+        ? { sql: parseSqlConfig(value.input_mapping) }
+        : {}),
       ...(activityKind === "blob_get"
         ? {
             blobGet: parseBlobGetConfig(value.input_mapping),
@@ -473,10 +479,13 @@ function withPinnedActivityRef(
 function withBuiltinActivityRefs(content: JsonObject): JsonObject {
   return withPinnedActivityRef(
     withPinnedActivityRef(
-      withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
-      BLOB_GET_ACTIVITY_REF,
+      withPinnedActivityRef(
+        withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
+        BLOB_GET_ACTIVITY_REF,
+      ),
+      BLOB_PUT_ACTIVITY_REF,
     ),
-    BLOB_PUT_ACTIVITY_REF,
+    SQL_QUERY_ACTIVITY_REF,
   );
 }
 
@@ -542,6 +551,14 @@ function withBlobConnections(content: JsonObject): JsonObject {
   );
 }
 
+function withSqlConnections(content: JsonObject): JsonObject {
+  return withConnectorConnections(
+    content,
+    SQL_QUERY_ACTIVITY_REF.activity_id,
+    "sql",
+  );
+}
+
 /** Rewrite one workflow's executable graph and preserve layout for other workflows. */
 export function withExecutableWorkflow(
   revision: ProjectRevision,
@@ -561,12 +578,14 @@ export function withExecutableWorkflow(
     const nextWorkflows = listed.map((value, current) =>
       current === index ? rebuilt : value,
     );
-    const withWorkflows: JsonObject = withBlobConnections(
-      withHttpConnections(
-        withBuiltinActivityRefs({
-          ...content,
-          workflows: nextWorkflows,
-        }),
+    const withWorkflows: JsonObject = withSqlConnections(
+      withBlobConnections(
+        withHttpConnections(
+          withBuiltinActivityRefs({
+            ...content,
+            workflows: nextWorkflows,
+          }),
+        ),
       ),
     );
     const withLayout = writeLayoutNodes(

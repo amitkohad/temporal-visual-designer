@@ -5,10 +5,11 @@ import {
 } from "./activity-palette";
 
 describe("Designer Activity palette entries", () => {
-  it("exposes HTTP, Decision, Wait, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
+  it("exposes HTTP, Decision, SQL Query, Wait, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
     expect(DESIGNER_PALETTE_ENTRIES.map((entry) => entry.kind)).toEqual([
       "http",
       "decision",
+      "sql",
       "wait",
       "blob_get",
       "blob_put",
@@ -24,6 +25,12 @@ describe("Designer Activity palette entries", () => {
     )!;
     expect(decision.label).toBe("Decision");
     expect(decision.outsideParallel).toBe(true);
+    const sql = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "sql")!;
+    expect(sql.label).toBe("SQL Query");
+    expect(sql.proofOnly).toBe(true);
+    expect(sql.keywords).toEqual(
+      expect.arrayContaining(["sql", "select", "nexus.sql.query"]),
+    );
     const wait = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "wait")!;
     expect(wait.proofOnly).toBe(true);
     const blobGet = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "blob_get")!;
@@ -92,6 +99,16 @@ describe("Designer Activity palette entries", () => {
         (e) => e.kind,
       ),
     ).toEqual(["retry"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "nexus.sql.query").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["sql"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "database").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["sql"]);
     expect(filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "email")).toEqual([]);
   });
 });

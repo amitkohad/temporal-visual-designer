@@ -13,6 +13,7 @@ export type NodeKind =
 export type VisualKind =
   | NodeKind
   | "http"
+  | "sql"
   | "parallel"
   | "join"
   | "blob_get"
@@ -42,6 +43,17 @@ export interface HttpNodeConfig {
   method: HttpMethod;
   path: string;
   jsonBody: Record<string, unknown> | null;
+}
+
+/** Literal fields for proof.v1 SQL query activity (mock-only; ADR 0076). */
+export interface SqlNodeConfig {
+  connectionId: string;
+  connectionRevision: string;
+  fixtureDigest: string;
+  statement: string;
+  parameters: Record<string, unknown> | unknown[] | null;
+  maxRows: number;
+  maxCellChars: number;
 }
 
 /** proof.v1 blob get (ADR 0075); mock-first Dev builtin, not on graph.v1. */
@@ -140,6 +152,8 @@ export interface DesignerNode<K extends string = NodeKind> {
   decisionRoute?: DecisionRoute;
   /** Present on http nodes (wire kind activity). */
   http?: HttpNodeConfig;
+  /** Present on sql nodes (wire kind activity / nexus.sql.query); proof.v1 only. */
+  sql?: SqlNodeConfig;
   /** Present on blob_get nodes (wire kind activity / nexus.blob.get). */
   blobGet?: BlobGetNodeConfig;
   /** Present on blob_put nodes (wire kind activity / nexus.blob.put). */

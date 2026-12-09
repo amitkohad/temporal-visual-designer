@@ -67,6 +67,7 @@ import {
   DecisionRulesEditor,
   HttpStepEditor,
   ParallelEditor,
+  SqlStepEditor,
   WaitDurationEditor,
   type GraphRun,
 } from "./ProjectsGraphEditors";
@@ -82,6 +83,7 @@ import {
   insertGraphDecision,
   insertHttpStep,
   insertParallelBlock,
+  insertSqlStep,
   parallelScope,
   usesGraphRuntime,
 } from "./workflow-edit-graph";
@@ -922,7 +924,20 @@ export default function Projects({
       insertGraph("http", true);
       setPaletteOpen(false);
     } else if (kind === "decision") insertGraph("decision", true);
-    else if (kind === "wait") insertStep("timer", true);
+    else if (kind === "sql") {
+      if (!selected) return;
+      if (graphRuntime) {
+        setError(
+          "SQL Query is proof.v1 only (ADR 0073 rejects non-HTTP activities in graph.v1). Remove Decision, parallel, and join before inserting a SQL step.",
+        );
+        return;
+      }
+      runGraph(
+        (doc) => insertSqlStep(doc, selected.id),
+        "SQL Query inserted from the Activity palette (proof.v1 mock). Configure connection, fixture digest, and READ statement in step properties. Not graph.v1.",
+      );
+      setPaletteOpen(false);
+    } else if (kind === "wait") insertStep("timer", true);
     else if (kind === "blob_get" || kind === "blob_put") insertBlob(kind, true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
     else if (kind === "variables") insertVariables(true);
@@ -2086,6 +2101,15 @@ export default function Projects({
                           run={runGraph}
                         />
                       </>
+                    )}
+                    {selected.kind === "sql" && selected.sql && (
+                      <SqlStepEditor
+                        key={`${selected.id}:${JSON.stringify(selected.sql)}`}
+                        node={selected}
+                        options={fixtures.options}
+                        disabled={busy}
+                        run={runGraph}
+                      />
                     )}
                     {selected.kind === "blob_get" && selected.blobGet && (
                       <BlobGetStepEditor
