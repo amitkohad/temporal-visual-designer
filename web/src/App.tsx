@@ -16,6 +16,12 @@ import {
   type ActiveRun,
   type AppView,
 } from "./app-session";
+import {
+  copySelection,
+  duplicateSelection,
+  pasteClipboard,
+  type CanvasClipboard,
+} from "./canvas-clipboard";
 import { editorReducer, initialState } from "./model";
 import type { DesignerNode } from "./model";
 import type { ProjectConnection } from "./project-api";
@@ -29,6 +35,15 @@ import {
   type AlignCommand,
   type DistributeCommand,
 } from "./canvas-align";
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.isContentEditable
+  );
+}
 
 const baseline = JSON.stringify(initialState().document);
 const activityKinds = [
@@ -242,6 +257,7 @@ function SampleWorkspace({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [clipboard, setClipboard] = useState<CanvasClipboard | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const selected = state.document.nodes.find(
     (node) => node.id === state.selectedId,
@@ -387,6 +403,79 @@ function SampleWorkspace({
       `Snapped ${state.selectedIds.length} step${state.selectedIds.length === 1 ? "" : "s"} to the grid.`,
     );
   }
+  function copySelected() {
+    const result = copySelection(state.document, state.selectedIds);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    setClipboard(result.clipboard);
+    setError("");
+    setNotice(
+      `Copied ${result.clipboard.nodes.length} step${result.clipboard.nodes.length === 1 ? "" : "s"}.`,
+    );
+  }
+  function pasteSelected() {
+    if (!clipboard) {
+      setError("Nothing to paste. Copy steps first.");
+      return;
+    }
+    const result = pasteClipboard(state.document, clipboard);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    dispatch({
+      type: "replace",
+      document: result.document,
+      selectedId: result.selectedId,
+      selectedIds: result.selectedIds,
+    });
+    setSelectedEdgeId(null);
+    setError("");
+    setNotice(
+      `Pasted ${result.selectedIds.length} step${result.selectedIds.length === 1 ? "" : "s"}.`,
+    );
+  }
+  function duplicateSelected() {
+    const result = duplicateSelection(state.document, state.selectedIds);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    setClipboard(result.clipboard);
+    dispatch({
+      type: "replace",
+      document: result.document,
+      selectedId: result.selectedId,
+      selectedIds: result.selectedIds,
+    });
+    setSelectedEdgeId(null);
+    setError("");
+    setNotice(
+      `Duplicated ${result.selectedIds.length} step${result.selectedIds.length === 1 ? "" : "s"}.`,
+    );
+  }
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (key === "c") {
+        event.preventDefault();
+        copySelected();
+      } else if (key === "v") {
+        event.preventDefault();
+        pasteSelected();
+      } else if (key === "d") {
+        event.preventDefault();
+        duplicateSelected();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+  // Intentionally rebind each render so handlers see current document/clipboard.
   const nodeLabel = (id: string) =>
     state.document.nodes.find((node) => node.id === id)?.label ?? id;
   const displayKind = (node: DesignerNode) =>
@@ -822,9 +911,28 @@ function SampleWorkspace({
               onDistribute={distributeSelection}
               onSnapToGrid={snapSelectionToGrid}
             />
+            <fieldset className="move-controls">
+              <legend>Clipboard</legend>
+              <div>
+                <button type="button" onClick={copySelected}>
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={pasteSelected}
+                  disabled={!clipboard}
+                >
+                  Paste
+                </button>
+                <button type="button" onClick={duplicateSelected}>
+                  Duplicate
+                </button>
+              </div>
+            </fieldset>
             <p className="support-copy">
               Labels and layout only. Rules, assignments and activity settings
-              are not connected.
+              are not connected. Ctrl/Cmd+C, V, and D copy, paste, and
+              duplicate.
             </p>
           </aside>
         )}

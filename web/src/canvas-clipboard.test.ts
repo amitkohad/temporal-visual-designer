@@ -1,0 +1,250 @@
+import { describe, expect, it } from "vitest";
+import {
+  copySelection,
+  duplicateSelection,
+  incompleteParallelSelection,
+  PASTE_OFFSET,
+  pasteClipboard,
+  pasteProblem,
+  type CanvasClipboard,
+} from "./canvas-clipboard";
+import { initialState, type ProjectDocument } from "./model";
+
+function sample(): ProjectDocument {
+  return structuredClone(initialState().document);
+}
+
+function withParallel(): ProjectDocument {
+  return {
+    nodes: [
+      {
+        id: "start",
+        kind: "start",
+        label: "Start",
+        description: "",
+        x: 400,
+        y: 80,
+      },
+      {
+        id: "parallel-1",
+        kind: "parallel",
+        label: "Fork",
+        description: "",
+        x: 400,
+        y: 180,
+      },
+      {
+        id: "approval-a",
+        kind: "approval",
+        label: "A",
+        description: "",
+        x: 280,
+        y: 280,
+      },
+      {
+        id: "approval-b",
+        kind: "approval",
+        label: "B",
+        description: "",
+        x: 520,
+        y: 280,
+      },
+      {
+        id: "join-1",
+        kind: "join",
+        label: "Join",
+        description: "",
+        x: 400,
+        y: 380,
+      },
+      {
+        id: "end",
+        kind: "end",
+        label: "End",
+        description: "",
+        x: 400,
+        y: 480,
+      },
+    ],
+    edges: [
+      { id: "s-p", source: "start", target: "parallel-1" },
+      {
+        id: "p-a",
+        source: "parallel-1",
+        target: "approval-a",
+        label: "branch_0",
+      },
+      {
+        id: "p-b",
+        source: "parallel-1",
+        target: "approval-b",
+        label: "branch_1",
+      },
+      {
+        id: "a-j",
+        source: "approval-a",
+        target: "join-1",
+        targetPort: "branch_0",
+      },
+      {
+        id: "b-j",
+        source: "approval-b",
+        target: "join-1",
+        targetPort: "branch_1",
+      },
+      { id: "j-e", source: "join-1", target: "end" },
+    ],
+  };
+}
+
+describe("canvas clipboard", () => {
+  it("copies selected mid-chain nodes with only local edges", () => {
+    const document = sample();
+    const result = copySelection(document, ["approval", "decision"]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.clipboard.nodes.map((node) => node.id).sort()).toEqual([
+      "approval",
+      "decision",
+    ]);
+    expect(result.clipboard.edges.map((edge) => edge.id).sort()).toEqual([
+      "approval-decision",
+    ]);
+    expect(
+      result.clipboard.edges.every(
+        (edge) =>
+          edge.source !== "start" &&
+          edge.target !== "reference" &&
+          edge.target !== "status",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects copying only start/end and incomplete parallel scaffolds", () => {
+    expect(copySelection(sample(), ["start", "end"]).ok).toBe(false);
+    const parallel = withParallel();
+    expect(
+      incompleteParallelSelection(
+        parallel,
+        new Set(["parallel-1", "approval-a"]),
+      ),
+    ).toBe(true);
+    expect(copySelection(parallel, ["parallel-1", "approval-a"]).ok).toBe(
+      false,
+    );
+    expect(copySelection(parallel, ["approval-a"]).ok).toBe(true);
+  });
+
+  it("pastes with remapped ids, offset, and intact local edges", () => {
+    const document = sample();
+    const copied = copySelection(document, ["approval", "decision"]);
+    expect(copied.ok).toBe(true);
+    if (!copied.ok) return;
+    const pasted = pasteClipboard(document, copied.clipboard);
+    expect(pasted.ok).toBe(true);
+    if (!pasted.ok) return;
+    expect(pasted.selectedIds).toHaveLength(2);
+    expect(
+      pasted.selectedIds.every((id) => !["approval", "decision"].includes(id)),
+    ).toBe(true);
+    const approval = pasted.document.nodes.find(
+      (node) =>
+        node.id === pasted.selectedIds[0] || node.label === "Manager approval",
+    );
+    const original = document.nodes.find((node) => node.id === "approval")!;
+    const clone = pasted.document.nodes.find(
+      (node) =>
+        pasted.selectedIds.includes(node.id) && node.kind === "approval",
+    )!;
+    expect(clone.x).toBe(original.x + PASTE_OFFSET.dx);
+    expect(clone.y).toBe(original.y + PASTE_OFFSET.dy);
+    const local = pasted.document.edges.filter(
+      (edge) =>
+        pasted.selectedIds.includes(edge.source) &&
+        pasted.selectedIds.includes(edge.target),
+    );
+    expect(local).toHaveLength(1);
+    expect(approval).toBeTruthy();
+  });
+
+  it("duplicates in one step and keeps original selection topology", () => {
+    const document = sample();
+    const before = document.nodes.length;
+    const result = duplicateSelection(document, ["reference"]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.nodes).toHaveLength(before + 1);
+    expect(result.selectedIds).toHaveLength(1);
+    expect(result.document.nodes.some((node) => node.id === "reference")).toBe(
+      true,
+    );
+  });
+
+  it("blocks illegal pastes for limits and proof-only into graph.v1", () => {
+    const graph: ProjectDocument = {
+      nodes: [
+        {
+          id: "start",
+          kind: "start",
+          label: "Start",
+          description: "",
+          x: 200,
+          y: 80,
+        },
+        {
+          id: "decision-1",
+          kind: "decision",
+          label: "Route",
+          description: "",
+          x: 200,
+          y: 200,
+        },
+        {
+          id: "end",
+          kind: "end",
+          label: "End",
+          description: "",
+          x: 200,
+          y: 320,
+        },
+      ],
+      edges: [
+        { id: "s-d", source: "start", target: "decision-1" },
+        { id: "d-e", source: "decision-1", target: "end", label: "default" },
+      ],
+    };
+    const timerClip: CanvasClipboard = {
+      nodes: [
+        {
+          id: "timer-1",
+          kind: "timer",
+          label: "Wait",
+          description: "",
+          x: 300,
+          y: 300,
+          wait: { seconds: 30 },
+        },
+      ],
+      edges: [],
+    };
+    expect(pasteProblem(graph, timerClip)).toMatch(/proof\.v1 only/i);
+    expect(pasteClipboard(graph, timerClip).ok).toBe(false);
+
+    const full: ProjectDocument = {
+      nodes: Array.from({ length: 50 }, (_, index) => ({
+        id: index === 0 ? "start" : index === 49 ? "end" : `approval-${index}`,
+        kind:
+          index === 0 ? "start" : index === 49 ? "end" : ("approval" as const),
+        label: `N${index}`,
+        description: "",
+        x: 100,
+        y: 100,
+      })),
+      edges: [],
+    };
+    const clip = copySelection(sample(), ["approval"]);
+    expect(clip.ok).toBe(true);
+    if (!clip.ok) return;
+    expect(pasteClipboard(full, clip.clipboard).ok).toBe(false);
+  });
+});

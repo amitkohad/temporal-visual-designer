@@ -43,8 +43,23 @@ import {
   type ConnectionPickOption,
 } from "./connection-api";
 import type { CanvasNodeState } from "./Canvas";
+import {
+  copySelection,
+  duplicateSelection,
+  pasteClipboard,
+  type CanvasClipboard,
+} from "./canvas-clipboard";
 import type { ExecutionProgress } from "./graph-contract";
 import { subscribeRunProgress } from "./release-api";
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.isContentEditable
+  );
+}
 import { ChildWorkflowEditor } from "./child-workflow-editor";
 import {
   ApprovalOnRejectEditor,
@@ -237,6 +252,7 @@ export default function Projects({
     null,
   );
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [clipboard, setClipboard] = useState<CanvasClipboard | null>(null);
   const overlayRef = useRef<HTMLParagraphElement | null>(null);
   const overlayRun = runProgress?.execution_id ?? "";
   const [fixtures, setFixtures] = useState<{
@@ -683,6 +699,83 @@ export default function Projects({
     )
       setValidationIssues([]);
   }
+  function copySelected() {
+    if (!editor || busyRef.current) return;
+    const result = copySelection(editor.document, editor.selectedIds);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    setClipboard(result.clipboard);
+    setError("");
+    setNotice(
+      `Copied ${result.clipboard.nodes.length} step${result.clipboard.nodes.length === 1 ? "" : "s"}.`,
+    );
+  }
+  function pasteSelected() {
+    if (!editor || busyRef.current) return;
+    if (!clipboard) {
+      setError("Nothing to paste. Copy steps first.");
+      return;
+    }
+    const result = pasteClipboard(editor.document, clipboard);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    edit({
+      type: "replace",
+      document: result.document,
+      selectedId: result.selectedId,
+      selectedIds: result.selectedIds,
+    });
+    setSelectedEdgeId(null);
+    setError("");
+    setNotice(
+      `Pasted ${result.selectedIds.length} step${result.selectedIds.length === 1 ? "" : "s"}. Save project to persist layout.`,
+    );
+  }
+  function duplicateSelected() {
+    if (!editor || busyRef.current) return;
+    const result = duplicateSelection(editor.document, editor.selectedIds);
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    setClipboard(result.clipboard);
+    edit({
+      type: "replace",
+      document: result.document,
+      selectedId: result.selectedId,
+      selectedIds: result.selectedIds,
+    });
+    setSelectedEdgeId(null);
+    setError("");
+    setNotice(
+      `Duplicated ${result.selectedIds.length} step${result.selectedIds.length === 1 ? "" : "s"}. Save project to persist layout.`,
+    );
+  }
+  useEffect(() => {
+    if (!editor) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (busyRef.current) return;
+      const key = event.key.toLowerCase();
+      if (key === "c") {
+        event.preventDefault();
+        copySelected();
+      } else if (key === "v") {
+        event.preventDefault();
+        pasteSelected();
+      } else if (key === "d") {
+        event.preventDefault();
+        duplicateSelected();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
   function replaceDocument(next: ProjectDocument, selectedId: string) {
     if (busyRef.current || !editor) return;
     setEditors((previous) => {
@@ -2203,6 +2296,22 @@ export default function Projects({
                         );
                       }}
                     />
+                    <fieldset disabled={busy} className="connected-move">
+                      <legend>Clipboard</legend>
+                      <button type="button" onClick={copySelected}>
+                        Copy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={pasteSelected}
+                        disabled={!clipboard}
+                      >
+                        Paste
+                      </button>
+                      <button type="button" onClick={duplicateSelected}>
+                        Duplicate
+                      </button>
+                    </fieldset>
                     <nav
                       className="connected-outline"
                       aria-label="Workflow outline"

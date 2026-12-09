@@ -251,18 +251,21 @@ export default function WorkflowCanvas({
       : [selectedId];
   const selectedSet = new Set(selectedIds);
 
-  const applyScroll = useCallback((left: number, top: number) => {
-    const area = viewport.current;
-    if (!area) return;
-    const next = clampScroll(
-      left,
-      top,
-      { width: area.clientWidth, height: area.clientHeight },
-      zoom,
-    );
-    area.scrollTo?.({ left: next.left, top: next.top });
-    setScroll(next);
-  }, [zoom]);
+  const applyScroll = useCallback(
+    (left: number, top: number) => {
+      const area = viewport.current;
+      if (!area) return;
+      const next = clampScroll(
+        left,
+        top,
+        { width: area.clientWidth, height: area.clientHeight },
+        zoom,
+      );
+      area.scrollTo?.({ left: next.left, top: next.top });
+      setScroll(next);
+    },
+    [zoom],
+  );
 
   const fit = useCallback(() => {
     const area = viewport.current;
@@ -662,7 +665,9 @@ export default function WorkflowCanvas({
         connect or rewire; press Escape to cancel a draft connector; select a
         connector and press Delete to remove it when allowed. Drag Activity
         palette cards onto the canvas to insert at the drop point; press Escape
-        to cancel. Use the workflow outline for a text alternative.
+        to cancel. Ctrl/Cmd+C copies the selection, V pastes an offset clone
+        with remapped ids, and D duplicates. Use the workflow outline for a text
+        alternative.
       </p>
       <div
         className={`canvas-viewport ${spaceDown || panning ? "canvas-viewport-pan" : ""} ${panning ? "canvas-viewport-panning" : ""}`}

@@ -191,6 +191,7 @@ export type EditorAction =
       type: "replace";
       document: DesignerDocument<string>;
       selectedId?: string;
+      selectedIds?: string[];
     }
   | { type: "undo" }
   | { type: "redo" };
@@ -396,6 +397,7 @@ export function editorReducer<K extends string = NodeKind>(
       state,
       action.document as DesignerDocument<K>,
       action.selectedId ?? state.selectedId,
+      action.selectedIds,
     );
   }
   if (action.type === "toggleSelect") {
