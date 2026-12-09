@@ -6,7 +6,10 @@ import {
   PALETTE_HIT_RADIUS,
 } from "./palette-dnd";
 import type { ProjectDocument } from "./model";
-import { insertGraphDecision, insertParallelBlock } from "./workflow-edit-graph";
+import {
+  insertGraphDecision,
+  insertParallelBlock,
+} from "./workflow-edit-graph";
 
 function linear(): ProjectDocument {
   return {

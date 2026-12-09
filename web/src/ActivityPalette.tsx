@@ -87,10 +87,10 @@ export default function ActivityPalette({
         Select a step with one outgoing path to insert after it, or drag a card
         onto the canvas (Esc cancels). HTTP uses Dev mock fixtures by default
         (auth connection kinds are configured under Connections). Decision uses
-        graph.v1 rules. Wait, SQL Query, Blob get/put, Invoke Child Workflow, and
-        Variables use proof.v1 / proof-authoring semantics (not available once
-        Decision or parallel is on the canvas). Retry policy attaches to a selected
-        HTTP activity (not a new node).
+        graph.v1 rules. Wait, SQL Query, Blob get/put, Invoke Child Workflow,
+        and Variables use proof.v1 / proof-authoring semantics (not available
+        once Decision or parallel is on the canvas). Retry policy attaches to a
+        selected HTTP activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -98,8 +98,7 @@ export default function ActivityPalette({
         const configureOnly = Boolean(entry.configureOnly);
         const blockedConfigure = configureOnly && !canConfigureRetry;
         const insertBlocked =
-          !configureOnly &&
-          (!canInsert || blockedByParallel || blockedByGraph);
+          !configureOnly && (!canInsert || blockedByParallel || blockedByGraph);
         // Click still requires a selected insert/configure point. Drag resolves
         // the target under the pointer, so only globally impossible entries
         // (proof-only under graph.v1) stay non-draggable.
@@ -170,7 +169,9 @@ export default function ActivityPalette({
                   ↻
                 </span>
               )}{" "}
-              {configureOnly ? `Configure ${entry.label}` : `Add ${entry.label}`}
+              {configureOnly
+                ? `Configure ${entry.label}`
+                : `Add ${entry.label}`}
             </strong>
             <span>{entry.detail}</span>
             {blockedByParallel && (

@@ -89,8 +89,12 @@ export default function CanvasMinimap({
           aria-hidden="true"
         >
           {document.edges.map((edge) => {
-            const source = document.nodes.find((node) => node.id === edge.source);
-            const target = document.nodes.find((node) => node.id === edge.target);
+            const source = document.nodes.find(
+              (node) => node.id === edge.source,
+            );
+            const target = document.nodes.find(
+              (node) => node.id === edge.target,
+            );
             if (!source || !target) return null;
             return (
               <path

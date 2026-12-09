@@ -17,11 +17,7 @@ export type PaletteDragLayerProps = {
   overCanvas: boolean;
   labelFor: (kind: DesignerPaletteKind) => string;
   onMove: (clientX: number, clientY: number, active: boolean) => void;
-  onDrop: (
-    kind: DesignerPaletteKind,
-    clientX: number,
-    clientY: number,
-  ) => void;
+  onDrop: (kind: DesignerPaletteKind, clientX: number, clientY: number) => void;
   /** Escape / blur cancel. Below-threshold pointerup uses onClickFallback. */
   onCancel: () => void;
   /** Pointerup without crossing the drag threshold — keep click-to-insert. */
@@ -50,8 +46,7 @@ export default function PaletteDragLayer({
       const dx = event.clientX - current.originClientX;
       const dy = event.clientY - current.originClientY;
       const active =
-        current.active ||
-        Math.hypot(dx, dy) >= PALETTE_DRAG_THRESHOLD_PX;
+        current.active || Math.hypot(dx, dy) >= PALETTE_DRAG_THRESHOLD_PX;
       onMove(event.clientX, event.clientY, active);
     };
 

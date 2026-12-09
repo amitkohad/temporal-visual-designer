@@ -48,7 +48,9 @@ function edgeOrderKey(
     const label = edge.label ?? "";
     if (source.kind === "parallel") {
       const n = branchNumber(label);
-      return Number.isFinite(n) ? `p${String(n).padStart(4, "0")}` : `p_${label}`;
+      return Number.isFinite(n)
+        ? `p${String(n).padStart(4, "0")}`
+        : `p_${label}`;
     }
     // Decision: keep authored port order; Approved before Rejected as a fallback.
     if (label === "Approved") return "d0_Approved";
@@ -79,9 +81,7 @@ function sortEdges(
  * Longest-path ranks from start. Parallel interiors get ranks relative to their
  * fork so join sits below every branch. Cycles/unreachables fall back to 0.
  */
-export function assignLayers(
-  document: ProjectDocument,
-): Map<string, number> {
+export function assignLayers(document: ProjectDocument): Map<string, number> {
   const ranks = new Map<string, number>();
   const byId = new Map(document.nodes.map((node) => [node.id, node]));
   const regions = parallelRegions(document);
@@ -99,8 +99,7 @@ export function assignLayers(
   }
 
   const starts = document.nodes.filter(
-    (node) =>
-      node.kind === "start" || incoming(document, node.id).length === 0,
+    (node) => node.kind === "start" || incoming(document, node.id).length === 0,
   );
   for (const start of starts) ranks.set(start.id, 0);
 

@@ -72,12 +72,7 @@ describe("canvas-viewport", () => {
     );
     expect(scroll.left).toBeGreaterThan(0);
     expect(scroll.top).toBeGreaterThan(0);
-    const clamped = clampScroll(
-      99999,
-      99999,
-      { width: 400, height: 300 },
-      1,
-    );
+    const clamped = clampScroll(99999, 99999, { width: 400, height: 300 }, 1);
     expect(clamped.left).toBe(WORLD_WIDTH - 400);
     expect(clamped.top).toBe(WORLD_HEIGHT - 300);
   });

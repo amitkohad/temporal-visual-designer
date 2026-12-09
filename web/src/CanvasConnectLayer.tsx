@@ -79,9 +79,7 @@ function endpointNear(
   return (
     anchors.find(
       (item) =>
-        item.nodeId === edge.target &&
-        item.side === "in" &&
-        item.port === port,
+        item.nodeId === edge.target && item.side === "in" && item.port === port,
     ) ?? { x: target.x, y: target.y - 32 }
   );
 }
@@ -208,10 +206,7 @@ export default function CanvasConnectLayer({
       )
     : null;
 
-  function beginFromPort(
-    event: React.PointerEvent,
-    anchor: PortAnchor,
-  ) {
+  function beginFromPort(event: React.PointerEvent, anchor: PortAnchor) {
     event.preventDefault();
     event.stopPropagation();
     const world = worldRef.current;

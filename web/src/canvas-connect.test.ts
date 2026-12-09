@@ -76,7 +76,9 @@ describe("canvas-connect ports", () => {
     const withFork = insertParallelBlock(withHttp.document, "a");
     expect(withFork.ok).toBe(true);
     if (!withFork.ok) return;
-    const fork = withFork.document.nodes.find((node) => node.kind === "parallel")!;
+    const fork = withFork.document.nodes.find(
+      (node) => node.kind === "parallel",
+    )!;
     const join = withFork.document.nodes.find((node) => node.kind === "join")!;
     expect(namedPortsForNode(withFork.document, fork.id)?.outputs).toEqual([
       "branch_1",
@@ -98,10 +100,12 @@ describe("canvas-connect ports", () => {
     )!;
     expect(startOut.y).toBeGreaterThan(80);
     expect(endIn.y).toBeLessThan(360);
-    expect(anchors.some((item) => item.nodeId === "start" && item.side === "in"))
-      .toBe(false);
-    expect(anchors.some((item) => item.nodeId === "end" && item.side === "out"))
-      .toBe(false);
+    expect(
+      anchors.some((item) => item.nodeId === "start" && item.side === "in"),
+    ).toBe(false);
+    expect(
+      anchors.some((item) => item.nodeId === "end" && item.side === "out"),
+    ).toBe(false);
   });
 });
 
@@ -173,13 +177,13 @@ describe("canvas-connect connect / rewire / delete", () => {
     const moved = rewireEdge(freed, "a-end", "target", "b", "in");
     expect(moved.ok).toBe(true);
     if (!moved.ok) return;
-    expect(moved.document.edges.find((edge) => edge.id === "a-end")?.target).toBe(
-      "b",
-    );
-    // end still reachable via b-end
     expect(
-      moved.document.edges.some((edge) => edge.target === "end"),
-    ).toBe(true);
+      moved.document.edges.find((edge) => edge.id === "a-end")?.target,
+    ).toBe("b");
+    // end still reachable via b-end
+    expect(moved.document.edges.some((edge) => edge.target === "end")).toBe(
+      true,
+    );
   });
 
   it("connects a free decision port only through rewire of existing branch edges", () => {
@@ -227,8 +231,8 @@ describe("canvas-connect connect / rewire / delete", () => {
     if (!decided.ok) return;
     const decisionEdge = decided.document.edges.find(
       (edge) =>
-        decided.document.nodes.find((node) => node.id === edge.source)
-          ?.kind === "decision",
+        decided.document.nodes.find((node) => node.id === edge.source)?.kind ===
+        "decision",
     )!;
     const blocked = deleteConnector(decided.document, decisionEdge.id);
     expect(blocked.ok).toBe(false);
@@ -239,8 +243,8 @@ describe("canvas-connect connect / rewire / delete", () => {
     if (!forked.ok) return;
     const forkEdge = forked.document.edges.find(
       (edge) =>
-        forked.document.nodes.find((node) => node.id === edge.source)
-          ?.kind === "parallel",
+        forked.document.nodes.find((node) => node.id === edge.source)?.kind ===
+        "parallel",
     )!;
     const forkBlocked = deleteConnector(forked.document, forkEdge.id);
     expect(forkBlocked.ok).toBe(false);

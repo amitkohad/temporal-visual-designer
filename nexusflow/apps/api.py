@@ -594,8 +594,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         )
 
     @app.put(
-        prefix
-        + "/sql-connections/{connection_id}/revisions/{connection_revision}/mock-fixture",
+        prefix + "/sql-connections/{connection_id}/revisions/{connection_revision}/mock-fixture",
         status_code=201,
     )
     def put_sql_mock_fixture(

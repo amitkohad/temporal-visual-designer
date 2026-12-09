@@ -1,5 +1,8 @@
 /** graph.v1 wire <-> Designer config mapping (ADR 0073). Pure; shapes mirror graph-contract. */
-import { HTTP_JSON_ACTIVITY_REF, SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
+import {
+  HTTP_JSON_ACTIVITY_REF,
+  SQL_QUERY_ACTIVITY_REF,
+} from "./graph-contract";
 import type {
   ApprovalOnReject,
   ConditionLiteral,
@@ -206,7 +209,8 @@ export function parseSqlConfig(mapping: unknown): SqlNodeConfig {
         : "",
     fixtureDigest:
       typeof value.fixture_digest === "string" ? value.fixture_digest : "",
-    statement: typeof value.statement === "string" ? value.statement : "SELECT 1",
+    statement:
+      typeof value.statement === "string" ? value.statement : "SELECT 1",
     parameters,
     maxRows:
       typeof value.max_rows === "number" && Number.isInteger(value.max_rows)

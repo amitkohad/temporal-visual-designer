@@ -1,9 +1,9 @@
 /** Project content projection: layout-only and MVP executable writeback. */
-import { HTTP_JSON_ACTIVITY_REF, SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
 import {
-  BLOB_GET_ACTIVITY_REF,
-  BLOB_PUT_ACTIVITY_REF,
-} from "./blob-contract";
+  HTTP_JSON_ACTIVITY_REF,
+  SQL_QUERY_ACTIVITY_REF,
+} from "./graph-contract";
+import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
 import {
   isBlobGetActivityRef,
   isBlobPutActivityRef,
@@ -218,9 +218,7 @@ function project(
     const nodeLayout = own(nodesLayout, value.node_id);
     if (nodeLayout !== undefined && !layoutNode(nodeLayout)) throw new Error();
     const activityKind =
-      value.kind === "activity"
-        ? activityVisualKind(value.activity_ref)
-        : null;
+      value.kind === "activity" ? activityVisualKind(value.activity_ref) : null;
     const route =
       value.kind === "decision" && isObject(value.input_mapping)
         ? parseDecisionRoute(value.input_mapping.route)
@@ -435,10 +433,7 @@ export function withDesignerLayout(
   }
 }
 
-function activityUsed(
-  content: JsonObject,
-  activityId: string,
-): boolean {
+function activityUsed(content: JsonObject, activityId: string): boolean {
   return (content.workflows as JsonObject[]).some(
     (workflow) =>
       Array.isArray(workflow.nodes) &&

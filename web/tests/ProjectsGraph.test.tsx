@@ -463,9 +463,7 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     expect(
       document.querySelector('[data-palette-drag-kind="decision"]'),
     ).toBeNull();
-    expect(
-      screen.queryByRole("region", { name: "Decision rules" }),
-    ).toBeNull();
+    expect(screen.queryByRole("region", { name: "Decision rules" })).toBeNull();
 
     fireEvent.pointerDown(card, {
       pointerId: 2,
@@ -480,9 +478,7 @@ describe("graph.v1 authoring through mocked HTTP", () => {
         clientY: 140,
       });
     });
-    const ghost = document.querySelector(
-      '[data-palette-drag-kind="decision"]',
-    );
+    const ghost = document.querySelector('[data-palette-drag-kind="decision"]');
     expect(ghost).toHaveAttribute("data-palette-drag-valid", "true");
     expect(
       screen.getByRole("button", { name: "Select start" }),

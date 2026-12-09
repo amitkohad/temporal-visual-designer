@@ -7,7 +7,11 @@ import {
   setBlobPutConfig,
 } from "./blob-edit";
 import { DEFAULT_BLOB_MAX_BYTES, HARD_BLOB_MAX_BYTES } from "./blob-contract";
-import type { BlobGetNodeConfig, BlobPutNodeConfig, ProjectNode } from "./model";
+import type {
+  BlobGetNodeConfig,
+  BlobPutNodeConfig,
+  ProjectNode,
+} from "./model";
 import type { GraphRun } from "./ProjectsGraphEditors";
 
 export function BlobGetStepEditor({
@@ -149,7 +153,9 @@ export function BlobPutStepEditor({
   const [objectKey, setObjectKey] = useState(initial.objectKey);
   const [maxBytes, setMaxBytes] = useState(String(initial.maxBytes));
   const [contentDigest, setContentDigest] = useState(initial.contentDigest);
-  const [contentBytes, setContentBytes] = useState(String(initial.contentBytes));
+  const [contentBytes, setContentBytes] = useState(
+    String(initial.contentBytes),
+  );
   const [contentType, setContentType] = useState(initial.contentType ?? "");
   const [problem, setProblem] = useState("");
 
@@ -190,7 +196,8 @@ export function BlobPutStepEditor({
         Runs <code>nexus.blob.put</code> against a Dev mock fixture. Pin
         connection, object key, size limit, content digest/bytes and fixture
         digest — never paste raw file bytes into this form. Outputs stay
-        summary-only. proof.v1 only; not production Azure/S3 and not on graph.v1.
+        summary-only. proof.v1 only; not production Azure/S3 and not on
+        graph.v1.
       </p>
       <fieldset disabled={disabled}>
         <label htmlFor={`blob-put-${node.id}-connection`}>Connection id</label>
@@ -242,7 +249,9 @@ export function BlobPutStepEditor({
           spellCheck={false}
           maxLength={71}
         />
-        <label htmlFor={`blob-put-${node.id}-content-bytes`}>Content bytes</label>
+        <label htmlFor={`blob-put-${node.id}-content-bytes`}>
+          Content bytes
+        </label>
         <input
           id={`blob-put-${node.id}-content-bytes`}
           type="number"

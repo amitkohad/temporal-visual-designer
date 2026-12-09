@@ -97,9 +97,7 @@ async def test_mock_mode_is_pinned_and_identified_in_output(ports):
 @pytest.mark.parametrize("status", ["conflict", "rejected"])
 async def test_non_written_statuses_omit_content_fields(ports, status):
     live, _ = ports
-    live.execute.return_value = BlobProviderResult(
-        operation_id="step-1", status=status, body=b""
-    )
+    live.execute.return_value = BlobProviderResult(operation_id="step-1", status=status, body=b"")
     result = await BlobPutActivityAdapter(live=live).execute(SCOPE, "step-1", inputs())
     assert result.status == status
     assert result.content_digest is None and result.content_bytes is None

@@ -146,7 +146,9 @@ export function distributeNodes(
   if (picked.length < 3) return null;
 
   const axis = command === "horizontal" ? "x" : "y";
-  const ordered = [...picked].sort((a, b) => a[axis] - b[axis] || a.id.localeCompare(b.id));
+  const ordered = [...picked].sort(
+    (a, b) => a[axis] - b[axis] || a.id.localeCompare(b.id),
+  );
   const first = ordered[0]!;
   const last = ordered[ordered.length - 1]!;
   const span = last[axis] - first[axis];
@@ -184,10 +186,9 @@ export function snapNodesToGrid(
 }
 
 /** Apply absolute placements onto a document (immutable). */
-export function applyNodePlacements<T extends { id: string; x: number; y: number }>(
-  nodes: readonly T[],
-  placements: readonly NodePlacement[],
-): T[] {
+export function applyNodePlacements<
+  T extends { id: string; x: number; y: number },
+>(nodes: readonly T[], placements: readonly NodePlacement[]): T[] {
   if (placements.length === 0) return [...nodes];
   const byId = new Map(placements.map((place) => [place.id, place]));
   return nodes.map((node) => {

@@ -33,10 +33,14 @@ describe("Designer Activity palette entries", () => {
     );
     const wait = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "wait")!;
     expect(wait.proofOnly).toBe(true);
-    const blobGet = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "blob_get")!;
+    const blobGet = DESIGNER_PALETTE_ENTRIES.find(
+      (e) => e.kind === "blob_get",
+    )!;
     expect(blobGet.proofOnly).toBe(true);
     expect(blobGet.keywords).toContain("nexus.blob.get");
-    const blobPut = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "blob_put")!;
+    const blobPut = DESIGNER_PALETTE_ENTRIES.find(
+      (e) => e.kind === "blob_put",
+    )!;
     expect(blobPut.proofOnly).toBe(true);
     expect(blobPut.keywords).toContain("nexus.blob.put");
     const child = DESIGNER_PALETTE_ENTRIES.find(

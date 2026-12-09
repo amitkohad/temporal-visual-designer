@@ -59,7 +59,10 @@ export function paletteEntryFor(
   return entries.find((entry) => entry.kind === kind);
 }
 
-export function clampPalettePlacement(x: number, y: number): {
+export function clampPalettePlacement(
+  x: number,
+  y: number,
+): {
   x: number;
   y: number;
 } {
@@ -84,12 +87,7 @@ export function placeNodeAt(
   };
 }
 
-function distance2(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-): number {
+function distance2(ax: number, ay: number, bx: number, by: number): number {
   const dx = ax - bx;
   const dy = ay - by;
   return dx * dx + dy * dy;

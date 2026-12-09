@@ -191,9 +191,7 @@ def _compile_plan(
             completion = node.input_mapping.get("completion", "await")
             if completion not in {"await", "abandon"}:
                 raise PlanError("Child workflow completion must be await or abandon")
-            if "input" in node.input_mapping and not isinstance(
-                node.input_mapping["input"], dict
-            ):
+            if "input" in node.input_mapping and not isinstance(node.input_mapping["input"], dict):
                 raise PlanError("Child workflow input must be an object")
             unknown = set(node.input_mapping) - {"workflow_id", "completion", "input"}
             if unknown:
@@ -217,9 +215,7 @@ def _compile_plan(
                 initial_interval_seconds=policy.initial_interval_seconds if policy else 1.0,
                 backoff_coefficient=policy.backoff_coefficient if policy else 2.0,
                 maximum_interval_seconds=policy.maximum_interval_seconds if policy else None,
-                non_retryable_error_types=(
-                    policy.non_retryable_error_types if policy else ()
-                ),
+                non_retryable_error_types=(policy.non_retryable_error_types if policy else ()),
                 delay_seconds=delay_seconds,
                 task_approval_json=task_approval_json,
             )
@@ -231,9 +227,7 @@ def _compile_plan(
         node_id = successors[node_id]
     if len(steps) != len(nodes):
         raise PlanError("Proof workflow must be a single connected sequence")
-    executable_ids = {
-        step.node_id for step in steps if step.kind not in {"start", "end"}
-    }
+    executable_ids = {step.node_id for step in steps if step.kind not in {"start", "end"}}
     if any(node_id not in executable_ids for node_id in breakpoints):
         raise PlanError("Breakpoint must reference an executable step")
     canonical = json.dumps(
