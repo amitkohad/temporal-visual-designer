@@ -1,5 +1,5 @@
 /** graph.v1 wire <-> Designer config mapping (ADR 0073). Pure; shapes mirror graph-contract. */
-import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import { HTTP_JSON_ACTIVITY_REF, SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
 import type {
   ApprovalOnReject,
   ConditionLiteral,
@@ -9,6 +9,7 @@ import type {
   DecisionRule,
   HttpMethod,
   HttpNodeConfig,
+  SqlNodeConfig,
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
 
@@ -53,6 +54,15 @@ export function isHttpActivityRef(value: unknown): boolean {
     value.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id &&
     value.version === HTTP_JSON_ACTIVITY_REF.version &&
     value.artifact_digest === HTTP_JSON_ACTIVITY_REF.artifact_digest
+  );
+}
+
+export function isSqlActivityRef(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    value.activity_id === SQL_QUERY_ACTIVITY_REF.activity_id &&
+    value.version === SQL_QUERY_ACTIVITY_REF.version &&
+    value.artifact_digest === SQL_QUERY_ACTIVITY_REF.artifact_digest
   );
 }
 
@@ -133,6 +143,93 @@ export function httpMappingFields(config: HttpNodeConfig): JsonObject {
     method: config.method,
     path: config.path,
     json_body: config.jsonBody as JsonObject | null,
+  };
+}
+
+export function sqlConfigProblem(config: SqlNodeConfig): string | null {
+  if (!isIdentifier(config.connectionId))
+    return "Choose a SQL connection with a mock fixture.";
+  if (!isIdentifier(config.connectionRevision))
+    return "Choose a SQL connection revision.";
+  if (!FIXTURE_DIGEST.test(config.fixtureDigest))
+    return "The selected connection has no mock fixture digest.";
+  if (
+    typeof config.statement !== "string" ||
+    !config.statement.trim() ||
+    config.statement.length > 65536
+  )
+    return "Enter a parameterized READ SQL statement.";
+  if (
+    config.parameters !== null &&
+    !(isObject(config.parameters) || Array.isArray(config.parameters))
+  )
+    return "Parameters must be a JSON object or array.";
+  if (
+    !Number.isInteger(config.maxRows) ||
+    config.maxRows < 1 ||
+    config.maxRows > 1000
+  )
+    return "max_rows must be an integer from 1 to 1000.";
+  if (
+    !Number.isInteger(config.maxCellChars) ||
+    config.maxCellChars < 1 ||
+    config.maxCellChars > 4096
+  )
+    return "max_cell_chars must be an integer from 1 to 4096.";
+  return null;
+}
+
+export function defaultSqlConfig(): SqlNodeConfig {
+  return {
+    connectionId: "",
+    connectionRevision: "",
+    fixtureDigest: "",
+    statement: "SELECT 1",
+    parameters: {},
+    maxRows: 100,
+    maxCellChars: 256,
+  };
+}
+
+export function parseSqlConfig(mapping: unknown): SqlNodeConfig {
+  const value = isObject(mapping) ? mapping : {};
+  const parameters =
+    Array.isArray(value.parameters) || isObject(value.parameters)
+      ? (value.parameters as Record<string, unknown> | unknown[])
+      : {};
+  return {
+    connectionId:
+      typeof value.connection_id === "string" ? value.connection_id : "",
+    connectionRevision:
+      typeof value.connection_revision === "string"
+        ? value.connection_revision
+        : "",
+    fixtureDigest:
+      typeof value.fixture_digest === "string" ? value.fixture_digest : "",
+    statement: typeof value.statement === "string" ? value.statement : "SELECT 1",
+    parameters,
+    maxRows:
+      typeof value.max_rows === "number" && Number.isInteger(value.max_rows)
+        ? value.max_rows
+        : 100,
+    maxCellChars:
+      typeof value.max_cell_chars === "number" &&
+      Number.isInteger(value.max_cell_chars)
+        ? value.max_cell_chars
+        : 256,
+  };
+}
+
+export function sqlMappingFields(config: SqlNodeConfig): JsonObject {
+  return {
+    connection_id: config.connectionId,
+    connection_revision: config.connectionRevision,
+    execution_mode: "mock",
+    fixture_digest: config.fixtureDigest,
+    statement: config.statement,
+    parameters: (config.parameters ?? {}) as JsonObject | unknown[],
+    max_rows: config.maxRows,
+    max_cell_chars: config.maxCellChars,
   };
 }
 

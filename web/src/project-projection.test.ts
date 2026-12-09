@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ProjectDocument } from "./model";
 import {
   listWorkflows,
   projectContentForSave,
@@ -445,5 +446,71 @@ describe("presentation-only project projection", () => {
       ),
     ).toEqual(["start", "review", "end", "timer-1"]);
     expect(() => withExecutableWorkflow(source, "hr", baseline)).not.toThrow();
+  });
+
+  it("projects and declares SQL Query activity refs and connections", () => {
+    const source = withMetadata(fixture());
+    const document = projectDocument(source, "hr");
+    const withSql: ProjectDocument = {
+      nodes: [
+        ...document.nodes.filter((node) => node.id !== "end"),
+        {
+          id: "sql-1",
+          kind: "sql",
+          label: "Lookup",
+          description: "Mock SQL read",
+          x: 400,
+          y: 400,
+          sql: {
+            connectionId: "hr-db",
+            connectionRevision: "v1",
+            fixtureDigest: "sha256:" + "b".repeat(64),
+            statement: "SELECT id FROM employees WHERE dept = :dept",
+            parameters: { dept: "engineering" },
+            maxRows: 25,
+            maxCellChars: 128,
+          },
+        },
+        document.nodes.find((node) => node.id === "end")!,
+      ],
+      edges: [
+        ...document.edges.filter((edge) => edge.target !== "end"),
+        { id: "edge-insert", source: "review", target: "sql-1" },
+        { id: "sql-1-next", source: "sql-1", target: "end" },
+      ],
+    };
+    const saved = withExecutableWorkflow(source, "hr", withSql);
+    const sqlNode = (
+      (saved.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.node_id === "sql-1")!;
+    expect(sqlNode).toMatchObject({
+      kind: "activity",
+      activity_ref: {
+        activity_id: "nexus.sql.query",
+        version: "1.0.0",
+      },
+      input_mapping: {
+        execution_mode: "mock",
+        connection_id: "hr-db",
+      },
+    });
+    expect(saved.activity_refs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ activity_id: "nexus.sql.query" }),
+      ]),
+    );
+    expect(saved.connections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          connection_id: "hr-db",
+          connector_type: "sql",
+        }),
+      ]),
+    );
+    const projected = projectDocument({ ...source, content: saved }, "hr");
+    const visual = projected.nodes.find((node) => node.id === "sql-1")!;
+    expect(visual.kind).toBe("sql");
+    expect(visual.sql?.connectionId).toBe("hr-db");
+    expect(visual.sql?.parameters).toEqual({ dept: "engineering" });
   });
 });

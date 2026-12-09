@@ -20,12 +20,14 @@ import {
   projectDocument,
   withExecutableWorkflow,
 } from "./project-projection";
+import { SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
 import {
   addDecisionRule,
   addParallelBranch,
   insertGraphDecision,
   insertHttpStep,
   insertParallelBlock,
+  insertSqlStep,
   parallelRegions,
   removeDecisionRule,
   removeParallelBranch,
@@ -33,6 +35,7 @@ import {
   setApprovalOnReject,
   setDecisionDefaultPort,
   setHttpConfig,
+  setSqlConfig,
   updateDecisionRule,
   usesGraphRuntime,
   type GraphEditResult,
@@ -301,6 +304,45 @@ describe("authoring operations on a linear workflow", () => {
     });
     expect(http).toMatchObject({ maximum_iterations: null });
     expect(wire.edges).toHaveLength(2);
+    expect(usesGraphRuntime(configured)).toBe(false);
+    expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
+  });
+
+  it("inserts a SQL Query step with forced mock mapping (proof.v1)", () => {
+    const inserted = ok(insertSqlStep(base, "start"));
+    const node = inserted.nodes.find((item) => item.kind === "sql")!;
+    expect(node.id).toBe("sql-1");
+    expect(node.sql?.maxRows).toBe(100);
+    expect(node.sql?.maxCellChars).toBe(256);
+    const configured = ok(
+      setSqlConfig(inserted, node.id, {
+        connectionId: "hr-db",
+        connectionRevision: "v1",
+        fixtureDigest: digest,
+        statement: "SELECT id FROM employees WHERE dept = :dept",
+        parameters: { dept: "engineering" },
+        maxRows: 50,
+        maxCellChars: 128,
+      }),
+    );
+    const wire = rebuildWorkflowFromDocument(baseWire, configured);
+    const sql = (wire.nodes as JsonObject[]).find(
+      (item) => item.node_id === "sql-1",
+    )!;
+    expect(sql).toMatchObject({
+      kind: "activity",
+      activity_ref: { ...SQL_QUERY_ACTIVITY_REF },
+      input_mapping: {
+        connection_id: "hr-db",
+        connection_revision: "v1",
+        execution_mode: "mock",
+        fixture_digest: digest,
+        statement: "SELECT id FROM employees WHERE dept = :dept",
+        parameters: { dept: "engineering" },
+        max_rows: 50,
+        max_cell_chars: 128,
+      },
+    });
     expect(usesGraphRuntime(configured)).toBe(false);
     expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
   });

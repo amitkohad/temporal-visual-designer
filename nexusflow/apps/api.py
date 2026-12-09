@@ -72,6 +72,17 @@ from nexusflow.modules.connectors.mock_admin_types import (
     HTTPMockFixturePage,
     HTTPMockFixtureWrite,
 )
+from nexusflow.modules.connectors.sql_connection_types import (
+    SQLConnectionMetadata,
+    SQLConnectionPage,
+    SQLConnectionWrite,
+)
+from nexusflow.modules.connectors.sql_mock_admin_types import (
+    SQLMockFixtureAdminError,
+    SQLMockFixtureMetadata,
+    SQLMockFixtureReceipt,
+    SQLMockFixtureWrite,
+)
 from nexusflow.modules.connectors.types import (
     ConnectionError,
     ConnectionMetadata,
@@ -245,7 +256,9 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
             "import_limit": 409,
         }.get(code, 422)
         if (
-            isinstance(error, (ConnectionError, HTTPMockFixtureAdminError))
+            isinstance(
+                error, (ConnectionError, HTTPMockFixtureAdminError, SQLMockFixtureAdminError)
+            )
             and code == "limit_exceeded"
         ):
             status = 409
@@ -280,6 +293,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         DebugError,
         ConnectionError,
         HTTPMockFixtureAdminError,
+        SQLMockFixtureAdminError,
         RPCError,
         OSError,
         sqlite3.Error,
@@ -525,6 +539,93 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
             raise ConnectionError("invalid_request", "Invalid email connection pagination")
         return backend.email_connection_service(context.authorization, context.scope).list(
             context.scope, connection_id, limit=limit, before_revision=before_revision
+        )
+
+    @app.put(
+        prefix + "/sql-connections/{connection_id}/revisions/{connection_revision}",
+        status_code=201,
+    )
+    def put_sql_connection(
+        connection_id: Identifier,
+        connection_revision: Identifier,
+        payload: SQLConnectionWrite,
+        request: Request,
+        context: SessionDependency,
+    ) -> SQLConnectionMetadata:
+        if request.query_params:
+            raise ConnectionError(
+                "invalid_request", "SQL connection query parameters are unsupported"
+            )
+        return backend.sql_connection_service(context.authorization, context.scope).put(
+            context.scope, connection_id, connection_revision, payload
+        )
+
+    @app.get(prefix + "/sql-connections/{connection_id}/revisions/{connection_revision}")
+    def get_sql_connection(
+        connection_id: Identifier,
+        connection_revision: Identifier,
+        request: Request,
+        context: SessionDependency,
+    ) -> SQLConnectionMetadata:
+        if request.query_params:
+            raise ConnectionError(
+                "invalid_request", "SQL connection query parameters are unsupported"
+            )
+        return backend.sql_connection_service(context.authorization, context.scope).get(
+            context.scope, connection_id, connection_revision
+        )
+
+    @app.get(prefix + "/sql-connections/{connection_id}/revisions")
+    def list_sql_connections(
+        connection_id: Identifier,
+        request: Request,
+        context: SessionDependency,
+        limit: Annotated[int, Query(ge=1, le=50)] = 25,
+        before_revision: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+    ) -> SQLConnectionPage:
+        pairs = list(request.query_params.multi_items())
+        if len({name for name, _ in pairs}) != len(pairs) or any(
+            name not in {"limit", "before_revision"} or not value.isascii() or not value.isdecimal()
+            for name, value in pairs
+        ):
+            raise ConnectionError("invalid_request", "Invalid SQL connection pagination")
+        return backend.sql_connection_service(context.authorization, context.scope).list(
+            context.scope, connection_id, limit=limit, before_revision=before_revision
+        )
+
+    @app.put(
+        prefix
+        + "/sql-connections/{connection_id}/revisions/{connection_revision}/mock-fixture",
+        status_code=201,
+    )
+    def put_sql_mock_fixture(
+        connection_id: Identifier,
+        connection_revision: Identifier,
+        payload: SQLMockFixtureWrite,
+        request: Request,
+        context: SessionDependency,
+    ) -> SQLMockFixtureReceipt:
+        if request.query_params:
+            raise SQLMockFixtureAdminError("invalid_request")
+        return backend.sql_mock_fixture_admin(context.authorization, context.scope).put(
+            context.scope, connection_id, connection_revision, payload
+        )
+
+    @app.get(prefix + "/sql-connections/mock-fixtures")
+    def list_sql_mock_fixtures(
+        request: Request,
+        context: SessionDependency,
+        connection_id: Annotated[str | None, Query()] = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 50,
+    ) -> tuple[SQLMockFixtureMetadata, ...]:
+        pairs = list(request.query_params.multi_items())
+        allowed = {"connection_id", "limit"}
+        if len({name for name, _ in pairs}) != len(pairs) or any(
+            name not in allowed for name, _ in pairs
+        ):
+            raise SQLMockFixtureAdminError("invalid_request")
+        return backend.sql_mock_fixture_admin(context.authorization, context.scope).list(
+            context.scope, connection_id=connection_id, limit=limit
         )
 
     @app.put(

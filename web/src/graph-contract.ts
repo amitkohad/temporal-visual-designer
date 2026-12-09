@@ -15,6 +15,14 @@ export const HTTP_JSON_ACTIVITY_REF = {
     "sha256:fd1e7307dff1a791a095e58d9014110e4bf52fd40e4829da835f00f04227be82",
 } as const;
 
+/** Proof.v1 SQL query pin (ADR 0076). Not a graph.v1 widen (ADR 0073 stays HTTP-only). */
+export const SQL_QUERY_ACTIVITY_REF = {
+  activity_id: "nexus.sql.query",
+  version: "1.0.0",
+  artifact_digest:
+    "sha256:07837ef0c11695e1fc3e3f50f243257d134ed141fc19fb64fef9c6d038dee34e",
+} as const;
+
 export const GRAPH_NODE_KINDS = [
   "start",
   "activity",
