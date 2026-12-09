@@ -38,6 +38,14 @@ def normalize_sql_statement(value: object) -> str:
         raise ValueError("Only parameterized READ queries are supported")
     if not re.match(r"^(select|with)\b", head, flags=re.IGNORECASE):
         raise ValueError("Only parameterized READ queries are supported")
+    # Reject write verbs anywhere after a WITH/SELECT head (CTE mutations, SELECT INTO, etc.).
+    if re.search(
+        r"\b(insert|update|delete|merge|replace|truncate|drop|alter|create|grant|revoke|"
+        r"call|exec|execute|into)\b",
+        head,
+        flags=re.IGNORECASE,
+    ):
+        raise ValueError("Only parameterized READ queries are supported")
     return value.strip()
 
 

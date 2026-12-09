@@ -40,6 +40,10 @@ def test_accepts_select_and_with_statements():
         "DROP TABLE t",
         "SELECT 1; SELECT 2",
         "PRAGMA table_info(t)",
+        "WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x",
+        "WITH x AS (SELECT 1) UPDATE t SET a = 1",
+        "SELECT id INTO OUTFILE '/tmp/x' FROM t",
+        "SELECT * INTO TEMP TABLE dump FROM t",
     ],
 )
 def test_rejects_writes_and_multi_statement(statement):

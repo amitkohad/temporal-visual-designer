@@ -41,6 +41,8 @@ import {
 import {
   createConnectionClient,
   pickOptionsFromFixtures,
+  pickOptionsFromSqlFixtures,
+  pickOptionsFromSqlExecuteFixtures,
   type ConnectionPickOption,
 } from "./connection-api";
 import type { CanvasNodeState } from "./Canvas";
@@ -267,6 +269,12 @@ export default function Projects({
   const overlayRun = runProgress?.execution_id ?? "";
   const [fixtures, setFixtures] = useState<{
     session: Session | null;
+    kind: "http" | "sql" | null;
+    options: ConnectionPickOption[];
+    failed: boolean;
+  }>({ session: null, kind: null, options: [], failed: false });
+  const [sqlExecuteFixtures, setSqlExecuteFixtures] = useState<{
+    session: Session | null;
     options: ConnectionPickOption[];
     failed: boolean;
   }>({ session: null, options: [], failed: false });
@@ -364,6 +372,8 @@ export default function Projects({
       ? parallelScope(editor.document).has(selected.id)
       : false;
   const selectedIsHttp = selected?.kind === "http";
+  const selectedIsSql = selected?.kind === "sql";
+  const selectedIsSqlExecute = selected?.kind === "sql_execute";
   const projectId = snapshot?.project_id ?? null;
 
   useEffect(
@@ -398,29 +408,75 @@ export default function Projects({
     return subscribeRunProgress(projectId, setRunProgress);
   }, [projectId]);
   useEffect(() => {
-    if (!session || !selectedIsHttp || fixtures.session === session) return;
+    const kind = selectedIsHttp ? "http" : selectedIsSql ? "sql" : null;
+    if (
+      !session ||
+      !kind ||
+      (fixtures.session === session && fixtures.kind === kind)
+    )
+      return;
+    let cancelled = false;
+    const client = createConnectionClient({
+      organizationId: session.organizationId,
+      environmentId: session.environmentId,
+      token: session.token,
+    });
+    const load =
+      kind === "http"
+        ? client
+            .listMockFixtures(50)
+            .then((page) => pickOptionsFromFixtures(page.items))
+        : client
+            .listSqlMockFixtures(null, 50)
+            .then((items) => pickOptionsFromSqlFixtures(items));
+    load
+      .then((options) => {
+        if (!cancelled) setFixtures({ session, kind, options, failed: false });
+      })
+      .catch(() => {
+        if (!cancelled)
+          setFixtures({ session, kind, options: [], failed: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    session,
+    selectedIsHttp,
+    selectedIsSql,
+    fixtures.session,
+    fixtures.kind,
+  ]);
+  useEffect(() => {
+    if (
+      !session ||
+      !selectedIsSqlExecute ||
+      sqlExecuteFixtures.session === session
+    )
+      return;
     let cancelled = false;
     createConnectionClient({
       organizationId: session.organizationId,
       environmentId: session.environmentId,
       token: session.token,
     })
-      .listMockFixtures(50)
-      .then((page) => {
+      .listSqlExecuteMockFixtures(null, 50)
+      .then((items) => {
         if (!cancelled)
-          setFixtures({
+          setSqlExecuteFixtures({
             session,
-            options: pickOptionsFromFixtures(page.items),
+            options: pickOptionsFromSqlExecuteFixtures(items),
             failed: false,
           });
       })
       .catch(() => {
-        if (!cancelled) setFixtures({ session, options: [], failed: true });
+        if (!cancelled)
+          setSqlExecuteFixtures({ session, options: [], failed: true });
       });
     return () => {
       cancelled = true;
     };
-  }, [session, selectedIsHttp, fixtures.session]);
+  }, [session, selectedIsSqlExecute, sqlExecuteFixtures.session]);
   useEffect(() => {
     if (!onPublishGateChange) return;
     onPublishGateChange({
@@ -2205,7 +2261,7 @@ export default function Projects({
                     </form>
                     {selected.kind === "http" && selected.http && (
                       <>
-                        {fixtures.failed && (
+                        {fixtures.failed && fixtures.kind === "http" && (
                           <p className="project-notice">
                             Mock fixtures could not be listed; type the
                             connection, revision and fixture digest instead.
@@ -2214,7 +2270,9 @@ export default function Projects({
                         <HttpStepEditor
                           key={`${selected.id}:${JSON.stringify(selected.http)}`}
                           node={selected}
-                          options={fixtures.options}
+                          options={
+                            fixtures.kind === "http" ? fixtures.options : []
+                          }
                           disabled={busy}
                           run={runGraph}
                         />
@@ -2228,13 +2286,23 @@ export default function Projects({
                       </>
                     )}
                     {selected.kind === "sql" && selected.sql && (
-                      <SqlStepEditor
-                        key={`${selected.id}:${JSON.stringify(selected.sql)}`}
-                        node={selected}
-                        options={fixtures.options}
-                        disabled={busy}
-                        run={runGraph}
-                      />
+                      <>
+                        {fixtures.failed && fixtures.kind === "sql" && (
+                          <p className="project-notice">
+                            SQL mock fixtures could not be listed; type the
+                            connection, revision and fixture digest instead.
+                          </p>
+                        )}
+                        <SqlStepEditor
+                          key={`${selected.id}:${JSON.stringify(selected.sql)}`}
+                          node={selected}
+                          options={
+                            fixtures.kind === "sql" ? fixtures.options : []
+                          }
+                          disabled={busy}
+                          run={runGraph}
+                        />
+                      </>
                     )}
                     {selected.kind === "sql_execute" && selected.sqlExecute && (
                       <>
