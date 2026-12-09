@@ -152,7 +152,7 @@ class BlobMockExecutor:
                 if scenario is None:
                     raise BlobMockError("not_found") from None
                 snap = checked_blob_scenario(scenario, max_bytes=self.max_bytes)
-                if blob_scenario_digest(snap) != fixture_digest:
+                if blob_scenario_digest(snap, max_bytes=self.max_bytes) != fixture_digest:
                     raise BlobMockError("fixture_mismatch") from None
                 if (
                     snap.expected_object_key != normalize_object_key(selected.object_key)

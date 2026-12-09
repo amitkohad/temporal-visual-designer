@@ -222,3 +222,28 @@ async def test_put_expected_content_pin_mismatch_is_fixture_mismatch(ports):
 async def test_missing_fixture_is_not_found_without_live_fallback(ports):
     ports[1].get.return_value = None
     await failure(ports, "not_found", fixture_digest="sha256:" + "c" * 64)
+
+
+@pytest.mark.asyncio
+async def test_fixture_digest_supports_bodies_above_one_mib_when_limits_raised():
+    body = b"x" * (1_048_576 + 64)
+    scenario = get_scenario(
+        body=body,
+        content_bytes=None,
+        content_digest=None,
+        content_type="application/octet-stream",
+    )
+    digest = blob_scenario_digest(scenario, max_bytes=2_097_152)
+    executor = BlobMockExecutor(
+        Policy(),
+        StaticBlobMockScenarios((scenario,), max_bytes=2_097_152),
+        max_bytes=2_097_152,
+    )
+    result = await executor.execute(
+        SCOPE,
+        destination(),
+        fixture_digest=digest,
+        max_bytes=2_097_152,
+    )
+    assert result.status == "found"
+    assert result.content_bytes == len(body)

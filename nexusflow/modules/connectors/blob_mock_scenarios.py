@@ -136,17 +136,25 @@ def _definition(value: BlobMockScenario) -> dict[str, Any]:
     }
 
 
-def blob_scenario_digest(value: BlobMockScenario) -> str:
-    return digest(_definition(checked_blob_scenario(value)))
+def blob_scenario_digest(
+    value: BlobMockScenario, *, max_bytes: int = HARD_MAX_BYTES
+) -> str:
+    """Hash a validated scenario. Default ceiling is the hard 4 MiB bound."""
+    return digest(_definition(checked_blob_scenario(value, max_bytes=max_bytes)))
 
 
 class StaticBlobMockScenarios:
     """In-memory scenario catalog keyed by scope/connection/revision/operation."""
 
-    def __init__(self, scenarios: tuple[BlobMockScenario, ...] = ()) -> None:
+    def __init__(
+        self,
+        scenarios: tuple[BlobMockScenario, ...] = (),
+        *,
+        max_bytes: int = HARD_MAX_BYTES,
+    ) -> None:
         self._items: dict[tuple[str, str, str, str, str], BlobMockScenario] = {}
         for scenario in scenarios:
-            snap = checked_blob_scenario(scenario)
+            snap = checked_blob_scenario(scenario, max_bytes=max_bytes)
             key = (
                 snap.scope.organization_id,
                 snap.scope.environment_id,

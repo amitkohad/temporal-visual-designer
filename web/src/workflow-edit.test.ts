@@ -222,6 +222,101 @@ describe("workflow edit helpers", () => {
     ).toEqual({ seconds: 15 });
   });
 
+  it("rebuilds executable workflow JSON for inserted blob get/put steps", () => {
+    const document = linear();
+    const digest = `sha256:${"a".repeat(64)}`;
+    document.nodes.push(
+      {
+        id: "blob-get-1",
+        kind: "blob_get",
+        label: "Blob get",
+        description: "",
+        x: 520,
+        y: 260,
+        blobGet: {
+          connectionId: "files",
+          connectionRevision: "v1",
+          fixtureDigest: digest,
+          objectKey: "docs/a.txt",
+          maxBytes: 1024,
+          contentType: null,
+        },
+        policy: {
+          timeoutSeconds: 30,
+          maximumAttempts: 1,
+          initialIntervalSeconds: 1,
+          backoffCoefficient: 2,
+          maximumIntervalSeconds: null,
+          nonRetryableErrorTypes: [],
+        },
+      },
+      {
+        id: "blob-put-1",
+        kind: "blob_put",
+        label: "Blob put",
+        description: "",
+        x: 520,
+        y: 360,
+        blobPut: {
+          connectionId: "files",
+          connectionRevision: "v1",
+          fixtureDigest: digest,
+          objectKey: "docs/out.txt",
+          maxBytes: 1024,
+          contentDigest: digest,
+          contentBytes: 12,
+          contentType: null,
+        },
+        policy: {
+          timeoutSeconds: 30,
+          maximumAttempts: 1,
+          initialIntervalSeconds: 1,
+          backoffCoefficient: 2,
+          maximumIntervalSeconds: null,
+          nonRetryableErrorTypes: [],
+        },
+      },
+    );
+    document.edges = [
+      { id: "e0", source: "start", target: "manager" },
+      { id: "e1", source: "manager", target: "blob-get-1" },
+      { id: "blob-get-1-next", source: "blob-get-1", target: "blob-put-1" },
+      { id: "blob-put-1-next", source: "blob-put-1", target: "hr" },
+      { id: "e2", source: "hr", target: "end" },
+    ];
+    const rebuilt = rebuildWorkflowFromDocument(wire(), document);
+    const getNode = (rebuilt.nodes as JsonObject[]).find(
+      (node) => node.node_id === "blob-get-1",
+    );
+    const putNode = (rebuilt.nodes as JsonObject[]).find(
+      (node) => node.node_id === "blob-put-1",
+    );
+    expect(getNode).toMatchObject({
+      kind: "activity",
+      activity_ref: {
+        activity_id: "nexus.blob.get",
+        version: "1.0.0",
+      },
+      input_mapping: {
+        execution_mode: "mock",
+        object_key: "docs/a.txt",
+        fixture_digest: digest,
+      },
+    });
+    expect(putNode).toMatchObject({
+      kind: "activity",
+      activity_ref: {
+        activity_id: "nexus.blob.put",
+        version: "1.0.0",
+      },
+      input_mapping: {
+        execution_mode: "mock",
+        content_digest: digest,
+        content_bytes: 12,
+      },
+    });
+  });
+
   it("rebuilds executable workflow JSON for inserted set_data Variables steps", () => {
     const document = linear();
     document.nodes.push({
