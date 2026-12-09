@@ -20,6 +20,7 @@ from nexusflow.modules.connectors.builtin_catalog import (
     BuiltinActivityCatalog,
     builtin_activity_descriptors,
 )
+from nexusflow.modules.connectors.sql_descriptor import SQL_QUERY_ACTIVITY_REF
 from nexusflow.modules.designer_forms.validation import AuthoringValidator
 from nexusflow.modules.project_versioning.repository import SQLiteProjectRepository
 from nexusflow.modules.project_versioning.service import ProjectService
@@ -53,31 +54,35 @@ class Inner:
         return ResolvedArtifact(reference) if reference == CUSTOM else None
 
 
-def test_descriptors_include_http_and_blob_builtins():
+def test_descriptors_include_http_blob_and_sql_builtins():
     descriptors = builtin_activity_descriptors()
-    assert len(descriptors) == 3
+    assert len(descriptors) == 4
     refs = [descriptor.activity_ref for descriptor in descriptors]
     assert refs == [
         HTTP_JSON_ACTIVITY_REF,
         blob_get_activity_ref(),
         blob_put_activity_ref(),
+        SQL_QUERY_ACTIVITY_REF,
     ]
     assert refs[0].activity_id == "nexus.http.json"
     assert refs[1].activity_id == "nexus.blob.get"
     assert refs[2].activity_id == "nexus.blob.put"
+    assert refs[3].activity_id == "nexus.sql.query"
 
 
-def test_palette_lists_all_three_builtins_for_dev_only():
+def test_palette_lists_all_four_builtins_for_dev_only():
     assert [d.activity_ref for d in BuiltinActivityCatalog(DEV).palette()] == [
         HTTP_JSON_ACTIVITY_REF,
         blob_get_activity_ref(),
         blob_put_activity_ref(),
+        SQL_QUERY_ACTIVITY_REF,
     ]
     assert BuiltinActivityCatalog(DEV).palette("http")
     assert {d.activity_ref.activity_id for d in BuiltinActivityCatalog(DEV).palette("blob")} == {
         "nexus.blob.get",
         "nexus.blob.put",
     }
+    assert BuiltinActivityCatalog(DEV).palette("sql")
     assert BuiltinActivityCatalog(DEV).palette("no-such-activity") == ()
     assert BuiltinActivityCatalog(STAGING).palette() == ()
 
@@ -106,6 +111,8 @@ def test_builtin_resolves_without_a_python_artifact():
     assert catalog.resolve(blob_put_activity_ref()) == ResolvedArtifact(blob_put_activity_ref())
     assert catalog.descriptor(blob_get_activity_ref()) is not None
     assert catalog.descriptor(blob_put_activity_ref()) is not None
+    assert catalog.resolve(SQL_QUERY_ACTIVITY_REF) == ResolvedArtifact(SQL_QUERY_ACTIVITY_REF)
+    assert catalog.descriptor(SQL_QUERY_ACTIVITY_REF) is not None
 
 
 def test_non_matching_digest_and_other_scopes_fall_through_to_the_inner_catalog():

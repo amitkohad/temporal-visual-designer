@@ -7,7 +7,7 @@ import type {
   VisualKind,
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
-import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import { HTTP_JSON_ACTIVITY_REF, SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
 import {
   BLOB_GET_ACTIVITY_REF,
   BLOB_PUT_ACTIVITY_REF,
@@ -23,6 +23,7 @@ import {
   decisionMappingFields,
   decisionPorts,
   httpMappingFields,
+  sqlMappingFields,
 } from "./workflow-edit-wire";
 import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
 import { defaultVariableAssign, variableMappingFields } from "./variables-edit";
@@ -38,6 +39,7 @@ const visualToWire: Partial<Record<VisualKind, string>> = {
   decision: "decision",
   timer: "wait",
   http: "activity",
+  sql: "activity",
   blob_get: "activity",
   blob_put: "activity",
   parallel: "parallel",
@@ -51,6 +53,7 @@ export type AllocatableKind =
   | InsertableKind
   | "decision"
   | "http"
+  | "sql"
   | "parallel"
   | "join"
   | "update";
@@ -77,6 +80,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.kind,
       node.decisionRoute ?? null,
       node.http ?? null,
+      node.sql ?? null,
       node.blobGet ?? null,
       node.blobPut ?? null,
       node.decisionConfig ?? null,
@@ -546,6 +550,23 @@ function graphWireNode(
       input_mapping: {
         ...priorMapping(existing),
         ...httpMappingFields(node.http),
+      },
+    };
+  }
+  if (node.kind === "sql") {
+    if (!node.sql) throw new Error();
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "activity",
+      activity_ref: { ...SQL_QUERY_ACTIVITY_REF },
+      policy: isObject(base.policy)
+        ? base.policy
+        : { timeout_seconds: 30, maximum_attempts: 1 },
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: {
+        ...priorMapping(existing),
+        ...sqlMappingFields(node.sql),
       },
     };
   }
