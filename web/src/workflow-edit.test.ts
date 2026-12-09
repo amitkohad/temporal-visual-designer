@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { DesignerDocument } from "./model";
+import { editorReducer, type DesignerDocument } from "./model";
 import {
   canDeleteStep,
   canInsertAfter,
   canReorderStep,
-  commitDocument,
   defaultWireNode,
   deleteDesignerStep,
   insertDecisionStep,
@@ -307,18 +306,22 @@ describe("workflow edit helpers", () => {
     });
   });
 
-  it("commitDocument can reset multi-select to the focus node", () => {
+  it("replace via editorReducer resets multi-select to the focus node", () => {
     const current = linear();
     const next = insertDecisionStep(current, "manager")!;
     const decision = next.nodes.find((node) => node.kind === "decision")!;
-    const committed = commitDocument(
-      [],
-      current,
-      next,
-      decision.id,
-      [decision.id],
+    const state = editorReducer(
+      {
+        document: current,
+        past: [],
+        future: [],
+        selectedId: "manager",
+        selectedIds: ["manager", "start"],
+      },
+      { type: "replace", document: next, selectedId: decision.id },
     );
-    expect(committed.selectedId).toBe(decision.id);
-    expect(committed.selectedIds).toEqual([decision.id]);
+    expect(state.selectedId).toBe(decision.id);
+    expect(state.selectedIds).toEqual([decision.id]);
+    expect(state.past).toHaveLength(1);
   });
 });

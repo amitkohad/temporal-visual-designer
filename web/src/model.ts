@@ -203,7 +203,11 @@ export type EditorAction =
   | { type: "edit"; id: string; label: string; description: string }
   | { type: "move"; id: string; dx: number; dy: number }
   | { type: "moveMany"; ids: string[]; dx: number; dy: number }
-  /** Absolute layout placement for align/distribute/snap (TVD-30). */
+  /**
+   * Absolute layout placement — one history entry for align/distribute/snap
+   * (TVD-30). Auto-layout Apply (TVD-33) uses `replace` with the full document
+   * instead. Prefer either over multiple moves or a parallel undo stack.
+   */
   | {
       type: "placeMany";
       positions: { id: string; x: number; y: number }[];
@@ -222,7 +226,8 @@ export type EditorAction =
   | { type: "undo" }
   | { type: "redo" };
 
-const HISTORY_LIMIT = 50;
+/** Max document snapshots retained for undo/redo (shared by sample + Projects). */
+export const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));

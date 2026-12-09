@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { deleteConnector, rewireEdge } from "./canvas-connect";
 import {
   editorReducer,
   initialState,
+  type DesignerDocument,
   type EditorAction,
   type EditorState,
 } from "./model";
+import { deleteDesignerStep } from "./workflow-edit";
 
 function freeze(state: EditorState): EditorState {
   for (const node of state.document.nodes) Object.freeze(node);
@@ -445,6 +448,148 @@ describe("local designer document", () => {
     expect(secondRedo.future).toEqual([]);
     expect(editorReducer(secondRedo, { type: "redo" })).toBe(secondRedo);
     expect(editorReducer(initial, { type: "undo" })).toBe(initial);
+  });
+
+  it("undoes move and moveMany as single history steps", () => {
+    const initial = freeze(initialState());
+    const moved = editorReducer(initial, {
+      type: "move",
+      id: "approval",
+      dx: 40,
+      dy: -20,
+    });
+    expect(moved.past).toHaveLength(1);
+    const undoneMove = editorReducer(freeze(moved), { type: "undo" });
+    expect(undoneMove.document).toBe(initial.document);
+    const multi = editorReducer(initial, {
+      type: "selectMany",
+      ids: ["approval", "decision"],
+      primary: "approval",
+    });
+    const movedMany = editorReducer(freeze(multi), {
+      type: "moveMany",
+      ids: ["approval", "decision"],
+      dx: 30,
+      dy: 10,
+    });
+    expect(movedMany.past).toHaveLength(1);
+    const undoneMany = editorReducer(freeze(movedMany), { type: "undo" });
+    expect(undoneMany.document).toBe(multi.document);
+  });
+
+  it("undoes placeMany as one absolute layout step", () => {
+    const initial = freeze(initialState());
+    const placed = editorReducer(initial, {
+      type: "placeMany",
+      positions: [
+        { id: "approval", x: 200, y: 200 },
+        { id: "decision", x: 200, y: 360 },
+      ],
+    });
+    expect(placed.past).toHaveLength(1);
+    expect(
+      placed.document.nodes.find((node) => node.id === "approval"),
+    ).toMatchObject({ x: 200, y: 200 });
+    const undone = editorReducer(freeze(placed), { type: "undo" });
+    expect(undone.document).toBe(initial.document);
+    const redone = editorReducer(freeze(undone), { type: "redo" });
+    expect(redone.document).toBe(placed.document);
+  });
+
+  it("undoes connect/rewire, disconnect, and delete through replace", () => {
+    const graph: DesignerDocument = {
+      nodes: [
+        {
+          id: "start",
+          kind: "start",
+          label: "Start",
+          description: "",
+          x: 200,
+          y: 80,
+        },
+        {
+          id: "a",
+          kind: "approval",
+          label: "A",
+          description: "",
+          x: 200,
+          y: 220,
+        },
+        {
+          id: "b",
+          kind: "approval",
+          label: "B",
+          description: "",
+          x: 420,
+          y: 220,
+        },
+        {
+          id: "end",
+          kind: "end",
+          label: "End",
+          description: "",
+          x: 200,
+          y: 400,
+        },
+      ],
+      edges: [
+        { id: "start-a", source: "start", target: "a" },
+        { id: "a-end", source: "a", target: "end" },
+        { id: "b-end", source: "b", target: "end" },
+      ],
+    };
+    const initial: EditorState = {
+      document: graph,
+      past: [],
+      future: [],
+      selectedId: "a",
+      selectedIds: ["a"],
+    };
+    const disconnected = deleteConnector(graph, "b-end");
+    expect(disconnected.ok).toBe(true);
+    if (!disconnected.ok) return;
+    const afterDisconnect = editorReducer(freeze(initial), {
+      type: "replace",
+      document: disconnected.document,
+      selectedId: disconnected.selectedId,
+    });
+    expect(afterDisconnect.past).toHaveLength(1);
+    expect(
+      afterDisconnect.document.edges.some((edge) => edge.id === "b-end"),
+    ).toBe(false);
+    const undoDisconnect = editorReducer(freeze(afterDisconnect), {
+      type: "undo",
+    });
+    expect(undoDisconnect.document).toBe(initial.document);
+
+    const rewired = rewireEdge(graph, "a-end", "target", "b", "in");
+    expect(rewired.ok).toBe(true);
+    if (!rewired.ok) return;
+    const afterConnect = editorReducer(freeze(initial), {
+      type: "replace",
+      document: rewired.document,
+      selectedId: rewired.selectedId,
+    });
+    expect(afterConnect.past).toHaveLength(1);
+    expect(
+      afterConnect.document.edges.find((edge) => edge.id === "a-end")?.target,
+    ).toBe("b");
+    const undoConnect = editorReducer(freeze(afterConnect), { type: "undo" });
+    expect(undoConnect.document).toBe(initial.document);
+
+    const sample = freeze(initialState());
+    const deleted = deleteDesignerStep(sample.document, "status");
+    expect(deleted).not.toBeNull();
+    const afterDelete = editorReducer(sample, {
+      type: "replace",
+      document: deleted!,
+      selectedId: "reference",
+    });
+    expect(
+      afterDelete.document.nodes.some((node) => node.id === "status"),
+    ).toBe(false);
+    const undoDelete = editorReducer(freeze(afterDelete), { type: "undo" });
+    expect(undoDelete.document).toBe(sample.document);
   });
 
   it("clears the redo branch only after an effective edit and bounds history", () => {

@@ -27,7 +27,6 @@ import {
 import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
 import { defaultVariableAssign, variableMappingFields } from "./variables-edit";
 
-const HISTORY_LIMIT = 50;
 const NODE_LIMIT = 50;
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));
@@ -885,40 +884,6 @@ export function rebuildWorkflowFromDocument(
     error_routes: Array.isArray(workflow.error_routes)
       ? workflow.error_routes
       : [],
-  };
-}
-
-export function commitDocument(
-  past: ProjectDocument[],
-  current: ProjectDocument,
-  next: ProjectDocument,
-  selectedId: string,
-  selectedIds?: readonly string[],
-): {
-  document: ProjectDocument;
-  past: ProjectDocument[];
-  future: ProjectDocument[];
-  selectedId: string;
-  selectedIds: string[];
-} {
-  const selection = next.nodes.some((node) => node.id === selectedId)
-    ? selectedId
-    : (next.nodes[0]?.id ?? "");
-  const kept = (selectedIds ?? [selection]).filter(
-    (id, index, all) =>
-      all.indexOf(id) === index && next.nodes.some((node) => node.id === id),
-  );
-  const ids = kept.includes(selection)
-    ? kept
-    : selection
-      ? [selection, ...kept]
-      : kept;
-  return {
-    document: next,
-    past: [...past, current].slice(-HISTORY_LIMIT),
-    future: [],
-    selectedId: selection,
-    selectedIds: ids.length > 0 ? ids : selection ? [selection] : [],
   };
 }
 

@@ -95,6 +95,9 @@ describe("canvas align and distribute", () => {
       .map((node) => node.x);
     expect(new Set(xs).size).toBe(1);
     expect(aligned.document.edges).toBe(original.document.edges);
+    const undone = editorReducer(aligned, { type: "undo" });
+    expect(undone.document).toBe(selected.document);
+    expect(undone.past).toHaveLength(0);
   });
 
   it("applyNodePlacements is immutable and targeted", () => {

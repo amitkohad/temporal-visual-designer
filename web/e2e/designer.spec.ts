@@ -100,6 +100,45 @@ test("shift-click multi-select and drag reposition keep edges live", async ({
   expect(nudged!.x).toBeLessThan(afterApproval!.x);
 });
 
+test("inspector nudge undoes and redoes as one canvas history step", async ({
+  page,
+}) => {
+  const approval = page.getByRole("button", {
+    name: "Select Manager approval",
+    exact: true,
+  });
+  await approval.click({ force: true });
+  await expect(approval).toHaveAttribute("aria-pressed", "true");
+  const node = page.locator('[data-node-id="approval"]');
+  const beforeLeft = await node.evaluate((el) =>
+    Number.parseFloat((el as HTMLElement).style.left || "0"),
+  );
+  await page.getByRole("button", { name: "Move step right", exact: true }).click();
+  await expect
+    .poll(async () =>
+      node.evaluate((el) =>
+        Number.parseFloat((el as HTMLElement).style.left || "0"),
+      ),
+    )
+    .toBeGreaterThan(beforeLeft + 10);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect
+    .poll(async () =>
+      node.evaluate((el) =>
+        Number.parseFloat((el as HTMLElement).style.left || "0"),
+      ),
+    )
+    .toBe(beforeLeft);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect
+    .poll(async () =>
+      node.evaluate((el) =>
+        Number.parseFloat((el as HTMLElement).style.left || "0"),
+      ),
+    )
+    .toBeGreaterThan(beforeLeft + 10);
+});
+
 test("align and distribute multi-selection from the inspector", async ({
   page,
 }) => {
