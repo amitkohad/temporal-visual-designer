@@ -343,6 +343,17 @@ OAuth token URL / client ID / scopes, public `auth_kind` on metadata, Basic besi
 Bearer in the local-demo secret map, and mock-first Designer palette HTTP authoring.
 Live token-endpoint exchange and production Entra remain outside this subset.
 
+## C09 blob get/put activity metadata and mock subset
+
+[ADR 0075](../../docs/decisions/0075-blob-activity-contracts.md) freezes
+`BlobGetActivityInput` / `BlobPutActivityInput`, summary-only outputs, closed
+`BlobActivityError`, Dev mock scenario/executor ports and content-addressed
+`nexus.blob.get` / `nexus.blob.put` descriptors. Business input carries connection
+pin, object key, size limits and mock fixture digest; put pins content digest/size
+and never carries raw bytes. Outputs omit provider bodies. Live object-store SDKs,
+persistent fixture administration, Temporal registration and `graph.v1` widening
+remain outside this subset.
+
 ## MVP Dev-loop subset (UI coordination)
 
 Phase 0 freezes the business-user Dev closed loop for parallel React work

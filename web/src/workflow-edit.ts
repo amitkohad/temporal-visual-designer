@@ -8,6 +8,14 @@ import type {
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
 import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import {
+  BLOB_GET_ACTIVITY_REF,
+  BLOB_PUT_ACTIVITY_REF,
+} from "./blob-contract";
+import {
+  blobGetMappingFields,
+  blobPutMappingFields,
+} from "./blob-edit";
 import { childWorkflowWireNode } from "./child-workflow";
 import {
   BRANCH_PORT,
@@ -31,6 +39,8 @@ const visualToWire: Partial<Record<VisualKind, string>> = {
   decision: "decision",
   timer: "wait",
   http: "activity",
+  blob_get: "activity",
+  blob_put: "activity",
   parallel: "parallel",
   join: "join",
   update: "set_data",
@@ -68,6 +78,8 @@ export function topologyKey(document: ProjectDocument): string {
       node.kind,
       node.decisionRoute ?? null,
       node.http ?? null,
+      node.blobGet ?? null,
+      node.blobPut ?? null,
       node.decisionConfig ?? null,
       node.onReject ?? null,
       node.wait ?? null,
@@ -535,6 +547,56 @@ function graphWireNode(
       input_mapping: {
         ...priorMapping(existing),
         ...httpMappingFields(node.http),
+      },
+    };
+  }
+  if (node.kind === "blob_get") {
+    if (!node.blobGet) throw new Error();
+    const authored = node.policy ? retryPolicyWire(node.policy) : null;
+    const policy =
+      authored &&
+      isObject(base.policy) &&
+      sameRetryPolicyWire(authored, base.policy)
+        ? base.policy
+        : (authored ??
+          (isObject(base.policy)
+            ? base.policy
+            : { timeout_seconds: 30, maximum_attempts: 1 }));
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "activity",
+      activity_ref: { ...BLOB_GET_ACTIVITY_REF },
+      policy,
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: {
+        ...priorMapping(existing),
+        ...blobGetMappingFields(node.blobGet),
+      },
+    };
+  }
+  if (node.kind === "blob_put") {
+    if (!node.blobPut) throw new Error();
+    const authored = node.policy ? retryPolicyWire(node.policy) : null;
+    const policy =
+      authored &&
+      isObject(base.policy) &&
+      sameRetryPolicyWire(authored, base.policy)
+        ? base.policy
+        : (authored ??
+          (isObject(base.policy)
+            ? base.policy
+            : { timeout_seconds: 30, maximum_attempts: 1 }));
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "activity",
+      activity_ref: { ...BLOB_PUT_ACTIVITY_REF },
+      policy,
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: {
+        ...priorMapping(existing),
+        ...blobPutMappingFields(node.blobPut),
       },
     };
   }

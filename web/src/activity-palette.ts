@@ -7,8 +7,10 @@
  * Retry policy attaches to a selected HTTP activity via Node.policy (configure
  * pattern, not a wrapper). HTTP is the built-in `nexus.http.json` activity
  * (mock-first Dev; auth-header/OAuth connection kinds are connection metadata —
- * live stays opt-in, not production Entra). Variables inserts proof-authoring
- * `set_data` (visual update); ADR 0073 rejects set_data in graph.v1.
+ * live stays opt-in, not production Entra). Blob get/put are Dev builtins
+ * (`nexus.blob.get` / `nexus.blob.put`, ADR 0075) on proof.v1 only. Variables
+ * inserts proof-authoring `set_data` (visual update); ADR 0073 rejects set_data
+ * in graph.v1.
  */
 
 import { RETRY_PALETTE_ENTRY } from "./retry-palette";
@@ -17,6 +19,8 @@ export type DesignerPaletteKind =
   | "decision"
   | "wait"
   | "http"
+  | "blob_get"
+  | "blob_put"
   | "child_workflow"
   | "retry"
   | "variables";
@@ -30,8 +34,9 @@ export type DesignerPaletteEntry = {
   /** Decision/fork cannot be placed inside a parallel branch body. */
   outsideParallel: boolean;
   /**
-   * Wait / child workflow / Variables (and future proof-only blocks) cannot run
-   * under graph.v1. Disabled when the workflow already has decision/parallel/join.
+   * Wait / child workflow / Variables / Blob (and future proof-only blocks)
+   * cannot run under graph.v1. Disabled when the workflow already has
+   * decision/parallel/join.
    */
   proofOnly: boolean;
   /**
@@ -76,6 +81,42 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     detail:
       "Durable delay with Temporal timer semantics (proof.v1; duration in seconds).",
     keywords: ["timer", "delay", "sleep", "duration", "seconds"],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "blob_get",
+    label: "Blob get",
+    detail:
+      "Download one object by key from a Dev mock fixture (summary output; proof.v1).",
+    keywords: [
+      "blob",
+      "file",
+      "download",
+      "get",
+      "storage",
+      "object",
+      "mock",
+      "nexus.blob.get",
+    ],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "blob_put",
+    label: "Blob put",
+    detail:
+      "Upload one object by key to a Dev mock fixture (digest/size pin; proof.v1).",
+    keywords: [
+      "blob",
+      "file",
+      "upload",
+      "put",
+      "storage",
+      "object",
+      "mock",
+      "nexus.blob.put",
+    ],
     outsideParallel: false,
     proofOnly: true,
   },

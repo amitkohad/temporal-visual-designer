@@ -10,7 +10,13 @@ export type NodeKind =
   | "timer";
 
 /** Kinds that exist only in connected projects (wire activity, parallel and join). */
-export type VisualKind = NodeKind | "http" | "parallel" | "join";
+export type VisualKind =
+  | NodeKind
+  | "http"
+  | "parallel"
+  | "join"
+  | "blob_get"
+  | "blob_put";
 
 /** Minimal decision route subset — approval outcome only; not a general expression language. */
 export type DecisionRoute = {
@@ -36,6 +42,22 @@ export interface HttpNodeConfig {
   method: HttpMethod;
   path: string;
   jsonBody: Record<string, unknown> | null;
+}
+
+/** proof.v1 blob get (ADR 0075); mock-first Dev builtin, not on graph.v1. */
+export interface BlobGetNodeConfig {
+  connectionId: string;
+  connectionRevision: string;
+  fixtureDigest: string;
+  objectKey: string;
+  maxBytes: number;
+  contentType: string | null;
+}
+
+/** proof.v1 blob put (ADR 0075); pins content digest/size, never raw bytes. */
+export interface BlobPutNodeConfig extends BlobGetNodeConfig {
+  contentDigest: string;
+  contentBytes: number;
 }
 
 export type ConditionLiteral = string | number | boolean;
@@ -118,6 +140,10 @@ export interface DesignerNode<K extends string = NodeKind> {
   decisionRoute?: DecisionRoute;
   /** Present on http nodes (wire kind activity). */
   http?: HttpNodeConfig;
+  /** Present on blob_get nodes (wire kind activity / nexus.blob.get). */
+  blobGet?: BlobGetNodeConfig;
+  /** Present on blob_put nodes (wire kind activity / nexus.blob.put). */
+  blobPut?: BlobPutNodeConfig;
   /** Present on graph.v1 decision nodes; distinct from the legacy decisionRoute. */
   decisionConfig?: DecisionConfig;
   /** Present on approval nodes whose wire input_mapping declares on_reject. */
@@ -126,7 +152,7 @@ export interface DesignerNode<K extends string = NodeKind> {
   wait?: WaitConfig;
   /** Present on subworkflow nodes (wire kind child_workflow); proof.v1 only. */
   childWorkflow?: ChildWorkflowConfig;
-  /** Present on http activity nodes; maps to wire Node.policy. */
+  /** Present on http / blob activity nodes; maps to wire Node.policy. */
   policy?: ActivityRetryPolicy;
   /** Present on update nodes (wire kind set_data); Variables assign. */
   variable?: VariableAssignConfig;

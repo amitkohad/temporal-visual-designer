@@ -5,11 +5,13 @@ import {
 } from "./activity-palette";
 
 describe("Designer Activity palette entries", () => {
-  it("exposes HTTP, Decision, Wait, Child Workflow, Variables, and Retry as first-class palette entries", () => {
+  it("exposes HTTP, Decision, Wait, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
     expect(DESIGNER_PALETTE_ENTRIES.map((entry) => entry.kind)).toEqual([
       "http",
       "decision",
       "wait",
+      "blob_get",
+      "blob_put",
       "child_workflow",
       "variables",
       "retry",
@@ -24,6 +26,12 @@ describe("Designer Activity palette entries", () => {
     expect(decision.outsideParallel).toBe(true);
     const wait = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "wait")!;
     expect(wait.proofOnly).toBe(true);
+    const blobGet = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "blob_get")!;
+    expect(blobGet.proofOnly).toBe(true);
+    expect(blobGet.keywords).toContain("nexus.blob.get");
+    const blobPut = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "blob_put")!;
+    expect(blobPut.proofOnly).toBe(true);
+    expect(blobPut.keywords).toContain("nexus.blob.put");
     const child = DESIGNER_PALETTE_ENTRIES.find(
       (e) => e.kind === "child_workflow",
     )!;
@@ -69,6 +77,16 @@ describe("Designer Activity palette entries", () => {
         (e) => e.kind,
       ),
     ).toEqual(["variables"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "nexus.blob.get").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["blob_get"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "upload").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["blob_put"]);
     expect(
       filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "backoff").map(
         (e) => e.kind,

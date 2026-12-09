@@ -87,10 +87,10 @@ export default function ActivityPalette({
         Select a step with one outgoing path to insert after it, or drag a card
         onto the canvas (Esc cancels). HTTP uses Dev mock fixtures by default
         (auth connection kinds are configured under Connections). Decision uses
-        graph.v1 rules. Wait, Invoke Child Workflow, and Variables use proof.v1 /
-        proof-authoring semantics (not available once Decision or parallel is on
-        the canvas). Retry policy attaches to a selected HTTP activity (not a new
-        node).
+        graph.v1 rules. Wait, Blob get/put, Invoke Child Workflow, and Variables
+        use proof.v1 / proof-authoring semantics (not available once Decision or
+        parallel is on the canvas). Retry policy attaches to a selected HTTP
+        activity (not a new node).
       </p>
       {visible.map((entry) => {
         const blockedByParallel = entry.outsideParallel && inParallel;
@@ -147,6 +147,11 @@ export default function ActivityPalette({
                   ◷
                 </span>
               )}
+              {(entry.kind === "blob_get" || entry.kind === "blob_put") && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ▤
+                </span>
+              )}
               {entry.kind === "child_workflow" && (
                 <img src={childAsset} alt="" width={18} height={18} />
               )}
@@ -176,6 +181,14 @@ export default function ActivityPalette({
                 keep Wait on a linear proof workflow.
               </span>
             )}
+            {blockedByGraph &&
+              (entry.kind === "blob_get" || entry.kind === "blob_put") && (
+                <span>
+                  Blob get/put are proof.v1 only (ADR 0073 keeps graph.v1
+                  HTTP-mock-only). Remove Decision, parallel, and join to use
+                  blob activities on a linear proof workflow.
+                </span>
+              )}
             {blockedByGraph && entry.kind === "child_workflow" && (
               <span>
                 Invoke Child Workflow is proof.v1 only (ADR 0073 rejects
@@ -202,7 +215,7 @@ export default function ActivityPalette({
       {visible.length === 0 && <p>No activities match your search.</p>}
       {!canInsert && (
         <p className="support-copy">
-          Choose a step with one outgoing path to insert Decision, Wait,
+          Choose a step with one outgoing path to insert Decision, Wait, Blob,
           Variables, or Child Workflow — or drag a card onto the canvas. Limit:
           50 steps. Retry policy needs a selected HTTP activity.
         </p>
