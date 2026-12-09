@@ -123,6 +123,8 @@ describe("local designer document", () => {
     ).toMatchObject({ x: 610, y: 343 });
     expect(moved.document.edges).toBe(original.document.edges);
     expect(moved.past).toHaveLength(1);
+    expect(moved.selectedIds).toEqual(["approval", "decision"]);
+    expect(moved.selectedId).toBe("decision");
     const blocked = editorReducer(freeze(moved), {
       type: "moveMany",
       ids: ["approval", "decision"],
@@ -137,6 +139,38 @@ describe("local designer document", () => {
     )!.x;
     expect(decisionX - approvalX).toBe(0);
     expect(approvalX).toBe(80);
+  });
+
+  it("syncs selection to the moved set when drag moves a subset", () => {
+    const multi = editorReducer(freeze(initialState()), {
+      type: "selectMany",
+      ids: ["approval", "decision", "reference"],
+      primary: "decision",
+    });
+    const moved = editorReducer(freeze(multi), {
+      type: "moveMany",
+      ids: ["reference"],
+      dx: 20,
+      dy: 0,
+    });
+    expect(moved.selectedId).toBe("reference");
+    expect(moved.selectedIds).toEqual(["reference"]);
+  });
+
+  it("resets multi-select on document replace", () => {
+    const multi = editorReducer(freeze(initialState()), {
+      type: "selectMany",
+      ids: ["approval", "decision"],
+      primary: "decision",
+    });
+    const replaced = editorReducer(freeze(multi), {
+      type: "replace",
+      document: multi.document,
+      selectedId: "approval",
+    });
+    expect(replaced.selectedId).toBe("approval");
+    expect(replaced.selectedIds).toEqual(["approval"]);
+    expect(replaced.document).toBe(multi.document);
   });
 
   it("renames and describes immutably, retaining graph semantics and bounded plain text", () => {

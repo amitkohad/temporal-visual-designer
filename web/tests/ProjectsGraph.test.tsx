@@ -327,6 +327,35 @@ describe("graph.v1 authoring through mocked HTTP", () => {
     expect(screen.queryByText(/Default branch renamed/)).toBeNull();
   });
 
+  it("resets multi-select when a graph insert replaces the document", async () => {
+    const store: Store = {
+      projectId: "flow",
+      revision: 1,
+      content: linearContent(),
+    };
+    server(store);
+    render(<Projects onClose={vi.fn()} />);
+    const user = await open(store, "start");
+    await user.click(screen.getByRole("button", { name: "Insert HTTP step" }));
+    await screen.findByRole("form", { name: "HTTP step settings" });
+    const start = screen.getByRole("button", { name: "Select start" });
+    const http = screen.getByRole("button", { name: "Select HTTP request" });
+    await user.click(start);
+    await user.keyboard("{Shift>}");
+    await user.click(http);
+    await user.keyboard("{/Shift}");
+    expect(start).toHaveAttribute("aria-pressed", "true");
+    expect(http).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Insert Decision" }));
+    await screen.findByRole("region", { name: "Decision rules" });
+    const decision = screen.getByRole("button", {
+      name: "Select Route on rules",
+    });
+    expect(decision).toHaveAttribute("aria-pressed", "true");
+    expect(start).toHaveAttribute("aria-pressed", "false");
+    expect(http).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("inserts and configures Decision from the Activity palette", async () => {
     const store: Store = {
       projectId: "flow",

@@ -418,10 +418,13 @@ export function editorReducer<K extends string = NodeKind>(
       action.document.edges.length > 200
     )
       return state;
+    const focus = action.selectedId ?? state.selectedId;
+    // Document replacement (connectors / graph edits) resets multi-select.
     return commit(
       state,
       action.document as DesignerDocument<K>,
-      action.selectedId ?? state.selectedId,
+      focus,
+      [focus],
     );
   }
   if (action.type === "toggleSelect") {
@@ -510,6 +513,10 @@ export function editorReducer<K extends string = NodeKind>(
     }
     if (dx === 0 && dy === 0) return state;
     const idSet = new Set(ids);
+    const primary = ids.includes(state.selectedId)
+      ? state.selectedId
+      : ids[ids.length - 1]!;
+    // Drag/nudge owns the selection: sync selectedIds to the moved set.
     return commit(
       state,
       {
@@ -520,10 +527,8 @@ export function editorReducer<K extends string = NodeKind>(
         ),
         edges: state.document.edges,
       },
-      state.selectedId,
-      ids.length > state.selectedIds.length
-        ? uniqueIds([...state.selectedIds, ...ids])
-        : state.selectedIds,
+      primary,
+      ids,
     );
   }
   if (action.type === "placeMany") {
