@@ -37,6 +37,9 @@ Host-provided in-memory scenarios match on scope, connection revision, operation
 (`get`/`put`), object key and fixture digest. Get scenarios may hold private
 payload bytes for digest/size projection; those bytes never appear in the
 activity output. Put scenarios verify the authored content digest/size.
+Fixture digests are hashed under the executor’s `max_bytes` ceiling (hard max
+4 MiB), so bodies above the 1 MiB default still match when that ceiling is
+raised.
 
 ## Designer
 
