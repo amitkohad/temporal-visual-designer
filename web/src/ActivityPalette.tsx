@@ -141,7 +141,7 @@ export default function ActivityPalette({
               {entry.kind === "decision" && (
                 <img src={decisionAsset} alt="" width={18} height={18} />
               )}
-              {entry.kind === "sql" && (
+              {(entry.kind === "sql" || entry.kind === "sql_execute") && (
                 <span aria-hidden="true" className="activity-card-glyph">
                   ⊠
                 </span>
@@ -197,6 +197,11 @@ export default function ActivityPalette({
                 JSON map is proof.v1 only (ADR 0073 keeps graph.v1
                 HTTP-mock-only). Remove Decision, parallel, and join to use JSON
                 map on a linear proof workflow.
+            {blockedByGraph && entry.kind === "sql_execute" && (
+              <span>
+                SQL Execute is proof.v1 only (ADR 0073 rejects non-HTTP
+                activities in graph.v1). Remove Decision, parallel, and join to
+                use SQL Execute on a linear proof workflow.
               </span>
             )}
             {blockedByGraph && entry.kind === "wait" && (

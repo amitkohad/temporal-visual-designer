@@ -905,6 +905,7 @@ export default function WorkflowCanvas({
                     ) : node.kind === "http" ||
                       node.kind === "sql" ||
                       node.kind === "json_map" ||
+                      node.kind === "sql_execute" ||
                       node.kind === "blob_get" ||
                       node.kind === "blob_put" ? (
                       <HttpIcon />

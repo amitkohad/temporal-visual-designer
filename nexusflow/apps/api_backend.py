@@ -35,6 +35,11 @@ from nexusflow.modules.connectors.mock_admin_types import (
 from nexusflow.modules.connectors.service import ConnectionService
 from nexusflow.modules.connectors.sql_connection_service import SQLConnectionService
 from nexusflow.modules.connectors.sql_connection_types import SQLConnectionRepository
+from nexusflow.modules.connectors.sql_execute_mock_admin import SQLExecuteMockFixtureAdmin
+from nexusflow.modules.connectors.sql_execute_mock_admin_types import (
+    SQLExecuteMockFixtureAdminError,
+    SQLExecuteMockFixtureStore,
+)
 from nexusflow.modules.connectors.sql_mock_admin import SQLMockFixtureAdmin
 from nexusflow.modules.connectors.sql_mock_admin_types import (
     SQLMockFixtureAdminError,
@@ -289,6 +294,7 @@ class ApiBackend:
     email_connections: EmailConnectionRepository | None = None
     sql_connections: SQLConnectionRepository | None = None
     sql_mock_fixtures: SQLMockFixtureStore | None = None
+    sql_execute_mock_fixtures: SQLExecuteMockFixtureStore | None = None
     browser_auth: BrowserAuthPublicConfig | None = None
     schedules: SQLiteScheduleRepository | None = None
     webhooks: SQLiteWebhookRepository | None = None
@@ -394,6 +400,16 @@ class ApiBackend:
         if self.sql_mock_fixtures is None:
             raise SQLMockFixtureAdminError("unavailable")
         return SQLMockFixtureAdmin(self.sql_mock_fixtures, authorization)
+
+    def sql_execute_mock_fixture_admin(
+        self, authorization: RequestAuthorization, scope: Scope
+    ) -> SQLExecuteMockFixtureAdmin:
+        authorization.authorize(scope, "connection.manage", "connections")
+        if scope.environment_id != "dev":
+            raise SQLExecuteMockFixtureAdminError("forbidden") from None
+        if self.sql_execute_mock_fixtures is None:
+            raise SQLExecuteMockFixtureAdminError("unavailable")
+        return SQLExecuteMockFixtureAdmin(self.sql_execute_mock_fixtures, authorization)
 
     def mock_fixture_service(
         self, authorization: RequestAuthorization, scope: Scope

@@ -15,6 +15,7 @@ export type VisualKind =
   | "http"
   | "sql"
   | "json_map"
+  | "sql_execute"
   | "parallel"
   | "join"
   | "blob_get"
@@ -68,6 +69,16 @@ export interface JsonMapNodeConfig {
   fixtureDigest: string;
   source: Record<string, unknown>;
   mappings: JsonFieldMapping[];
+/** Literal fields for proof.v1 SQL execute activity (mock-only; ADR 0078). */
+export interface SqlExecuteNodeConfig {
+  connectionId: string;
+  connectionRevision: string;
+  fixtureDigest: string;
+  statement: string;
+  parameters: Record<string, unknown> | unknown[] | null;
+  /** Optional business dedupe token; empty means omitted on the wire. */
+  idempotencyKey: string | null;
+  maxRowsAffected: number;
 }
 
 /** proof.v1 blob get (ADR 0075); mock-first Dev builtin, not on graph.v1. */
@@ -170,6 +181,8 @@ export interface DesignerNode<K extends string = NodeKind> {
   sql?: SqlNodeConfig;
   /** Present on json_map nodes (wire kind activity / nexus.json.map); proof.v1 only. */
   jsonMap?: JsonMapNodeConfig;
+  /** Present on sql_execute nodes (wire kind activity / nexus.sql.execute); proof.v1 only. */
+  sqlExecute?: SqlExecuteNodeConfig;
   /** Present on blob_get nodes (wire kind activity / nexus.blob.get). */
   blobGet?: BlobGetNodeConfig;
   /** Present on blob_put nodes (wire kind activity / nexus.blob.put). */

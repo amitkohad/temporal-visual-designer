@@ -566,4 +566,74 @@ describe("presentation-only project projection", () => {
     expect(visual.kind).toBe("json_map");
     expect(visual.jsonMap?.mappings[0]?.targetPath).toBe("/email");
   });
+  it("projects and declares SQL Execute activity refs and connections", () => {
+    const source = withMetadata(fixture());
+    const document = projectDocument(source, "hr");
+    const withSqlExecute: ProjectDocument = {
+      nodes: [
+        ...document.nodes.filter((node) => node.id !== "end"),
+        {
+          id: "sql-execute-1",
+          kind: "sql_execute",
+          label: "Insert",
+          description: "Mock SQL execute",
+          x: 400,
+          y: 400,
+          sqlExecute: {
+            connectionId: "hr-db",
+            connectionRevision: "v1",
+            fixtureDigest: "sha256:" + "c".repeat(64),
+            statement: "INSERT INTO employees (id) VALUES (:id)",
+            parameters: { id: "42" },
+            idempotencyKey: "hire-42",
+            maxRowsAffected: 1,
+          },
+        },
+        document.nodes.find((node) => node.id === "end")!,
+      ],
+      edges: [
+        ...document.edges.filter((edge) => edge.target !== "end"),
+        { id: "edge-insert", source: "review", target: "sql-execute-1" },
+        { id: "sql-execute-1-next", source: "sql-execute-1", target: "end" },
+      ],
+    };
+    const saved = withExecutableWorkflow(source, "hr", withSqlExecute);
+    const sqlNode = (
+      (saved.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.node_id === "sql-execute-1")!;
+    expect(sqlNode).toMatchObject({
+      kind: "activity",
+      activity_ref: {
+        activity_id: "nexus.sql.execute",
+        version: "1.0.0",
+        artifact_digest:
+          "sha256:6fdc0fb99c8fe605b87e8adb716775d70143f3a35bd5e7363ec12bb12a26b534",
+      },
+      input_mapping: {
+        execution_mode: "mock",
+        connection_id: "hr-db",
+        idempotency_key: "hire-42",
+        max_rows_affected: 1,
+      },
+    });
+    expect(saved.activity_refs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ activity_id: "nexus.sql.execute" }),
+      ]),
+    );
+    expect(saved.connections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          connection_id: "hr-db",
+          connector_type: "sql",
+        }),
+      ]),
+    );
+    const projected = projectDocument({ ...source, content: saved }, "hr");
+    const visual = projected.nodes.find((node) => node.id === "sql-execute-1")!;
+    expect(visual.kind).toBe("sql_execute");
+    expect(visual.sqlExecute?.connectionId).toBe("hr-db");
+    expect(visual.sqlExecute?.parameters).toEqual({ id: "42" });
+    expect(visual.sqlExecute?.idempotencyKey).toBe("hire-42");
+  });
 });

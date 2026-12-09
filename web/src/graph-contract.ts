@@ -31,6 +31,14 @@ export const JSON_MAP_ACTIVITY_REF = {
     "sha256:756d2a602df6a369bdef013533500b66a1950eac5794f75eda7bb3fe5ed0a2c5",
 } as const;
 
+/** Proof.v1 SQL execute pin (ADR 0078). Writes/DDL-safe; not a graph.v1 widen. */
+export const SQL_EXECUTE_ACTIVITY_REF = {
+  activity_id: "nexus.sql.execute",
+  version: "1.0.0",
+  artifact_digest:
+    "sha256:6fdc0fb99c8fe605b87e8adb716775d70143f3a35bd5e7363ec12bb12a26b534",
+} as const;
+
 export const GRAPH_NODE_KINDS = [
   "start",
   "activity",

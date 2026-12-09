@@ -2,6 +2,7 @@
 import {
   HTTP_JSON_ACTIVITY_REF,
   JSON_MAP_ACTIVITY_REF,
+  SQL_EXECUTE_ACTIVITY_REF,
   SQL_QUERY_ACTIVITY_REF,
 } from "./graph-contract";
 import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
@@ -22,6 +23,10 @@ import {
 } from "./workflow-edit";
 import { parseChildWorkflowConfig } from "./child-workflow";
 import { defaultVariableAssign, parseVariableAssign } from "./variables-edit";
+import {
+  isSqlExecuteActivityRef,
+  parseSqlExecuteConfig,
+} from "./sql-execute-edit";
 import {
   isHttpActivityRef,
   isJsonMapActivityRef,
@@ -51,6 +56,7 @@ const kinds: Record<string, VisualKind> = {
 function activityVisualKind(activityRef: unknown): VisualKind {
   if (isHttpActivityRef(activityRef)) return "http";
   if (isSqlActivityRef(activityRef)) return "sql";
+  if (isSqlExecuteActivityRef(activityRef)) return "sql_execute";
   if (isJsonMapActivityRef(activityRef)) return "json_map";
   if (isBlobGetActivityRef(activityRef)) return "blob_get";
   if (isBlobPutActivityRef(activityRef)) return "blob_put";
@@ -279,6 +285,9 @@ function project(
       ...(activityKind === "json_map"
         ? { jsonMap: parseJsonMapConfig(value.input_mapping) }
         : {}),
+      ...(activityKind === "sql_execute"
+        ? { sqlExecute: parseSqlExecuteConfig(value.input_mapping) }
+        : {}),
       ...(activityKind === "blob_get"
         ? {
             blobGet: parseBlobGetConfig(value.input_mapping),
@@ -483,12 +492,15 @@ function withBuiltinActivityRefs(content: JsonObject): JsonObject {
     withPinnedActivityRef(
       withPinnedActivityRef(
         withPinnedActivityRef(
-          withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
-          BLOB_GET_ACTIVITY_REF,
+          withPinnedActivityRef(
+            withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
+            BLOB_GET_ACTIVITY_REF,
+          ),
+          BLOB_PUT_ACTIVITY_REF,
         ),
-        BLOB_PUT_ACTIVITY_REF,
+        SQL_QUERY_ACTIVITY_REF,
       ),
-      SQL_QUERY_ACTIVITY_REF,
+      SQL_EXECUTE_ACTIVITY_REF,
     ),
     JSON_MAP_ACTIVITY_REF,
   );
@@ -558,8 +570,12 @@ function withBlobConnections(content: JsonObject): JsonObject {
 
 function withSqlConnections(content: JsonObject): JsonObject {
   return withConnectorConnections(
-    content,
-    SQL_QUERY_ACTIVITY_REF.activity_id,
+    withConnectorConnections(
+      content,
+      SQL_QUERY_ACTIVITY_REF.activity_id,
+      "sql",
+    ),
+    SQL_EXECUTE_ACTIVITY_REF.activity_id,
     "sql",
   );
 }

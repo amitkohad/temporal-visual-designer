@@ -9,7 +9,8 @@
  * (mock-first Dev; auth-header/OAuth connection kinds are connection metadata —
  * live stays opt-in, not production Entra). Blob get/put are Dev builtins
  * (`nexus.blob.get` / `nexus.blob.put`, ADR 0075) on proof.v1 only. SQL Query
- * is `nexus.sql.query` (ADR 0076) on proof.v1 only. JSON map is
+ * is `nexus.sql.query` (ADR 0076) on proof.v1 only. SQL Execute is
+ * `nexus.sql.execute` (ADR 0078) on proof.v1 only. JSON map is
  * `nexus.json.map` (ADR 0077) on proof.v1 only. Variables inserts
  * proof-authoring `set_data` (visual update); ADR 0073 rejects set_data in
  * graph.v1.
@@ -22,6 +23,7 @@ export type DesignerPaletteKind =
   | "wait"
   | "http"
   | "sql"
+  | "sql_execute"
   | "json_map"
   | "blob_get"
   | "blob_put"
@@ -85,6 +87,24 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     detail:
       "Parameterized READ query against a Dev SQL mock fixture (proof.v1; not graph.v1).",
     keywords: ["sql", "query", "select", "database", "mock", "nexus.sql.query"],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "sql_execute",
+    label: "SQL Execute",
+    detail:
+      "Parameterized write or DDL-safe execute against a Dev SQL mock fixture (proof.v1; not graph.v1).",
+    keywords: [
+      "sql",
+      "execute",
+      "insert",
+      "update",
+      "ddl",
+      "database",
+      "mock",
+      "nexus.sql.execute",
+    ],
     outsideParallel: false,
     proofOnly: true,
   },
