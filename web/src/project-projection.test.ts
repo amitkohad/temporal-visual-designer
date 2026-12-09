@@ -566,6 +566,7 @@ describe("presentation-only project projection", () => {
     expect(visual.kind).toBe("json_map");
     expect(visual.jsonMap?.mappings[0]?.targetPath).toBe("/email");
   });
+
   it("projects and declares SQL Execute activity refs and connections", () => {
     const source = withMetadata(fixture());
     const document = projectDocument(source, "hr");
@@ -635,5 +636,55 @@ describe("presentation-only project projection", () => {
     expect(visual.sqlExecute?.connectionId).toBe("hr-db");
     expect(visual.sqlExecute?.parameters).toEqual({ id: "42" });
     expect(visual.sqlExecute?.idempotencyKey).toBe("hire-42");
+  });
+
+  it("projects delay_until calendar wait separately from duration timer", () => {
+    const source = withMetadata(fixture());
+    const document = projectDocument(source, "hr");
+    const withDelay: ProjectDocument = {
+      nodes: [
+        ...document.nodes.filter((node) => node.id !== "end"),
+        {
+          id: "delay_until-1",
+          kind: "delay_until",
+          label: "Delay until",
+          description: "Wait until a wall-clock datetime",
+          x: 400,
+          y: 400,
+          delayUntil: {
+            until: "2026-12-10T09:30:00",
+            timezone: "Asia/Kolkata",
+          },
+        },
+        document.nodes.find((node) => node.id === "end")!,
+      ],
+      edges: [
+        ...document.edges.filter((edge) => edge.target !== "end"),
+        { id: "edge-insert", source: "review", target: "delay_until-1" },
+        {
+          id: "delay_until-1-next",
+          source: "delay_until-1",
+          target: "end",
+        },
+      ],
+    };
+    const saved = withExecutableWorkflow(source, "hr", withDelay);
+    const waitNode = (
+      (saved.workflows as JsonObject[])[0].nodes as JsonObject[]
+    ).find((node) => node.node_id === "delay_until-1")!;
+    expect(waitNode).toMatchObject({
+      kind: "wait",
+      input_mapping: {
+        until: "2026-12-10T09:30:00",
+        timezone: "Asia/Kolkata",
+      },
+    });
+    const projected = projectDocument({ ...source, content: saved }, "hr");
+    const visual = projected.nodes.find((node) => node.id === "delay_until-1")!;
+    expect(visual.kind).toBe("delay_until");
+    expect(visual.delayUntil).toEqual({
+      until: "2026-12-10T09:30:00",
+      timezone: "Asia/Kolkata",
+    });
   });
 });

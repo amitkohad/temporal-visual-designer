@@ -128,6 +128,9 @@ function insertBlockedReason(
     if (entry.kind === "wait") {
       return "Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1).";
     }
+    if (entry.kind === "delay_until") {
+      return "Delay until is proof.v1 only (ADR 0073 rejects wait in graph.v1).";
+    }
     if (entry.kind === "sql") {
       return "SQL Query is proof.v1 only (ADR 0073 rejects non-HTTP activities in graph.v1).";
     }

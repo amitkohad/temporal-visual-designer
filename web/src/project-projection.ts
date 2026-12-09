@@ -31,7 +31,9 @@ import {
   isHttpActivityRef,
   isJsonMapActivityRef,
   isSqlActivityRef,
+  isCalendarWaitMapping,
   parseDecisionConfig,
+  parseDelayUntilConfig,
   parseHttpConfig,
   parseJsonMapConfig,
   parseOnReject,
@@ -249,9 +251,15 @@ function project(
       value.kind === "approval"
         ? parseOnReject(value.input_mapping)
         : undefined;
+    const waitVisual: VisualKind | null =
+      value.kind === "wait"
+        ? isCalendarWaitMapping(value.input_mapping)
+          ? "delay_until"
+          : "timer"
+        : null;
     return {
       id: value.node_id,
-      kind: activityKind ?? kinds[value.kind],
+      kind: activityKind ?? waitVisual ?? kinds[value.kind],
       label:
         nodeLayout === undefined
           ? value.node_id
@@ -302,8 +310,11 @@ function project(
         : {}),
       ...(decisionConfig ? { decisionConfig } : {}),
       ...(onReject ? { onReject } : {}),
-      ...(value.kind === "wait"
+      ...(waitVisual === "timer"
         ? { wait: parseWaitConfig(value.input_mapping) }
+        : {}),
+      ...(waitVisual === "delay_until"
+        ? { delayUntil: parseDelayUntilConfig(value.input_mapping) }
         : {}),
       ...(value.kind === "child_workflow"
         ? { childWorkflow: parseChildWorkflowConfig(value.input_mapping) }

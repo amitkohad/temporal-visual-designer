@@ -67,6 +67,7 @@ import {
   DecisionRulesEditor,
   HttpStepEditor,
   ParallelEditor,
+  DelayUntilEditor,
   JsonMapStepEditor,
   SqlExecuteStepEditor,
   SqlStepEditor,
@@ -116,6 +117,7 @@ import {
   canReorderStep,
   deleteDesignerStep,
   insertDecisionStep,
+  insertDelayUntilStep,
   renameDecisionBranch,
   reorderDesignerStep,
   sameTopology,
@@ -959,6 +961,19 @@ export default function Projects({
         "JSON map inserted from the Activity palette (proof.v1). Configure source JSON, mappings, and expected result digest in step properties. Not graph.v1.",
       );
       setPaletteOpen(false);
+    } else if (kind === "delay_until") {
+      if (!selected) return;
+      if (graphRuntime) {
+        setError(
+          "Delay until is proof.v1 only (ADR 0073 rejects wait in graph.v1). Remove Decision, parallel, and join before inserting a calendar wait.",
+        );
+        return;
+      }
+      runGraph(
+        (doc) => insertDelayUntilStep(doc, selected.id),
+        "Delay until inserted from the Activity palette (proof.v1 calendar wait). Configure until + IANA timezone in step properties. Duration Wait stays separate.",
+      );
+      setPaletteOpen(false);
     } else if (kind === "wait") insertStep("timer", true);
     else if (kind === "blob_get" || kind === "blob_put") insertBlob(kind, true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
@@ -1171,6 +1186,28 @@ export default function Projects({
       setPaletteOpen(false);
       setNotice(
         "JSON map inserted from the Activity palette at the drop point (proof.v1). Configure source JSON, mappings, and expected result digest in step properties.",
+      );
+      return;
+    }
+    if (kind === "delay_until") {
+      if (runtime) {
+        setError(
+          "Delay until is proof.v1 only (ADR 0073 rejects wait in graph.v1). Remove Decision, parallel, and join before inserting a calendar wait.",
+        );
+        return;
+      }
+      const result = insertDelayUntilStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "Delay until inserted from the Activity palette at the drop point (proof.v1). Configure until + IANA timezone in step properties.",
       );
       return;
     }
@@ -2243,6 +2280,15 @@ export default function Projects({
                     {selected.kind === "timer" && (
                       <WaitDurationEditor
                         key={`${selected.id}:${selected.wait?.seconds ?? 60}`}
+                        node={selected}
+                        disabled={busy}
+                        graphRuntime={graphRuntime}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "delay_until" && (
+                      <DelayUntilEditor
+                        key={`${selected.id}:${JSON.stringify(selected.delayUntil ?? null)}`}
                         node={selected}
                         disabled={busy}
                         graphRuntime={graphRuntime}
