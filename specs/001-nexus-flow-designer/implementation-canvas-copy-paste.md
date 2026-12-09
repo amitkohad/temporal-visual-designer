@@ -23,9 +23,17 @@ Pure helpers: `web/src/canvas-clipboard.ts`. Coexists with TVD-39 drag sync:
 `replace` keeps `selectedIds` when paste/duplicate supplies them; other replaces
 still reset multi-select.
 
+## Follow-up (post #117)
+
+Bugbot on #117: paste omitted remaps for `decisionConfig.rules[].left.nodeId`
+and `variable.source.nodeId`, and could reuse clipboard ids when free in the
+destination. This branch reserves clipboard ids and rewrites in-clipboard step
+refs. Vitest `canvas-clipboard`: **6 passed**.
+
 ## Verification
 
 - Local after rebase onto main (#118 + #116): `canvas-clipboard`, `model`,
-  `canvas-align`, `App` — **79 passed**
+  `canvas-align`, `App` — **79 passed** (#117)
+- Follow-up remap suite: **6 passed**
 - Does **not** claim system clipboard integration, WCAG/AT certification,
   production-provider acceptance, or auto-rewire of external edges after paste
