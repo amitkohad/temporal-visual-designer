@@ -26,6 +26,6 @@ still reset multi-select.
 ## Verification
 
 - Local after rebase onto main (#118 + #116): `canvas-clipboard`, `model`,
-  `canvas-align`, `App` (re-measure on tip)
+  `canvas-align`, `App` — **79 passed**
 - Does **not** claim system clipboard integration, WCAG/AT certification,
   production-provider acceptance, or auto-rewire of external edges after paste

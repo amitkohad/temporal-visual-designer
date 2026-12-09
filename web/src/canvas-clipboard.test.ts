@@ -230,6 +230,31 @@ describe("canvas clipboard", () => {
     expect(pasteProblem(graph, timerClip)).toMatch(/proof\.v1 only/i);
     expect(pasteClipboard(graph, timerClip).ok).toBe(false);
 
+    const blobClip: CanvasClipboard = {
+      nodes: [
+        {
+          id: "blob-get-1",
+          kind: "blob_get",
+          label: "Blob get",
+          description: "",
+          x: 300,
+          y: 300,
+          blobGet: {
+            connectionId: "conn",
+            connectionRevision: "rev-1",
+            fixtureDigest:
+              "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            objectKey: "path/object",
+            maxBytes: 1024,
+            contentType: null,
+          },
+        },
+      ],
+      edges: [],
+    };
+    expect(pasteProblem(graph, blobClip)).toMatch(/Blob/i);
+    expect(pasteClipboard(graph, blobClip).ok).toBe(false);
+
     const full: ProjectDocument = {
       nodes: Array.from({ length: 50 }, (_, index) => ({
         id: index === 0 ? "start" : index === 49 ? "end" : `approval-${index}`,
