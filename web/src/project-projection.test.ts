@@ -687,4 +687,77 @@ describe("presentation-only project projection", () => {
       timezone: "Asia/Kolkata",
     });
   });
+
+  it("round-trips blob get activity pins and declares the builtin ref", () => {
+    const source = withMetadata(fixture());
+    const baseline = projectDocument(source, "hr");
+    const digest = `sha256:${"b".repeat(64)}`;
+    const document = {
+      ...baseline,
+      nodes: [
+        ...baseline.nodes,
+        {
+          id: "blob-get-1",
+          kind: "blob_get" as const,
+          label: "Blob get",
+          description: "files/v1",
+          x: 520,
+          y: 320,
+          blobGet: {
+            connectionId: "files",
+            connectionRevision: "v1",
+            fixtureDigest: digest,
+            objectKey: "docs/a.txt",
+            maxBytes: 1024,
+            contentType: null,
+          },
+          policy: {
+            timeoutSeconds: 30,
+            maximumAttempts: 1,
+            initialIntervalSeconds: 1,
+            backoffCoefficient: 2,
+            maximumIntervalSeconds: null,
+            nonRetryableErrorTypes: [] as string[],
+          },
+        },
+      ],
+      edges: [
+        { id: "edge-0", source: "start", target: "review" },
+        { id: "edge-insert", source: "review", target: "blob-get-1" },
+        { id: "blob-get-1-next", source: "blob-get-1", target: "end" },
+      ],
+    };
+    const saved = projectContentForSave(source, "hr", document, baseline);
+    expect(saved.executable).toBe(true);
+    const nodes = (saved.content.workflows as JsonObject[])[0]
+      .nodes as JsonObject[];
+    expect(nodes.find((node) => node.node_id === "blob-get-1")).toMatchObject({
+      kind: "activity",
+      activity_ref: { activity_id: "nexus.blob.get", version: "1.0.0" },
+      input_mapping: {
+        execution_mode: "mock",
+        object_key: "docs/a.txt",
+        fixture_digest: digest,
+      },
+    });
+    expect(saved.content.activity_refs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ activity_id: "nexus.blob.get" }),
+      ]),
+    );
+    const projected = projectDocument(
+      { ...source, content: saved.content },
+      "hr",
+    );
+    expect(
+      projected.nodes.find((node) => node.id === "blob-get-1"),
+    ).toMatchObject({
+      kind: "blob_get",
+      blobGet: {
+        connectionId: "files",
+        objectKey: "docs/a.txt",
+        fixtureDigest: digest,
+      },
+    });
+  });
 });
