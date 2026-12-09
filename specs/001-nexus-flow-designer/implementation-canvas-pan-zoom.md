@@ -41,6 +41,7 @@ npm run build
 ## Non-claims
 
 - jsdom pan/zoom ≠ Playwright Chromium or assistive-technology certification.
-- Does not implement snap/align (TVD-30) or auto-layout (TVD-33).
+- Does not implement snap/align (TVD-30). Auto-layout is TVD-33
+  ([implementation-canvas-auto-layout.md](./implementation-canvas-auto-layout.md)).
 - Initial mount still auto-fits once; later Fit is explicit (resize no longer
   resets the author's zoom).

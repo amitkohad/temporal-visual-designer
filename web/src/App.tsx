@@ -20,6 +20,7 @@ import { editorReducer, initialState } from "./model";
 import type { DesignerNode } from "./model";
 import type { ProjectConnection } from "./project-api";
 import type { ExecutionProgress } from "./graph-contract";
+import { autoLayoutDocument } from "./canvas-auto-layout";
 import CanvasAlignControls from "./CanvasAlignControls";
 import {
   alignNodes,
@@ -623,6 +624,22 @@ function SampleWorkspace({
                 setError("");
               },
               onConnectError: (message) => setError(message),
+            }}
+            onAutoLayout={() => {
+              const next = autoLayoutDocument(state.document);
+              if (next === state.document) {
+                setNotice("Layout is already layered.");
+                return;
+              }
+              dispatch({
+                type: "replace",
+                document: next,
+                selectedId: state.selectedId,
+              });
+              setNotice(
+                "Auto layout applied. Undo restores previous positions.",
+              );
+              setError("");
             }}
           />
           {palette && (

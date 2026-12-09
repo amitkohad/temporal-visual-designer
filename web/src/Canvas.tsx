@@ -70,6 +70,8 @@ interface CanvasProps {
     ) => void;
     onConnectError: (message: string) => void;
   };
+  /** One-click hierarchical layout (TVD-33); parent owns history/undo. */
+  onAutoLayout?: () => void;
 }
 
 const WIDTH = WORLD_WIDTH;
@@ -232,6 +234,7 @@ export default function WorkflowCanvas({
   paletteDropValid = false,
   paletteDropActive = false,
   connectors,
+  onAutoLayout,
 }: CanvasProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
@@ -657,12 +660,14 @@ export default function WorkflowCanvas({
         step is focused, use arrow keys to nudge the selection, or Shift and an
         arrow key for a larger move. Hold Space and drag, or drag with the
         middle mouse button, to pan. Use the mouse wheel or zoom controls to
-        zoom; Fit frames the workflow content. The minimap pans on click and
-        fits on double-click. Drag from an output port to an input port to
-        connect or rewire; press Escape to cancel a draft connector; select a
-        connector and press Delete to remove it when allowed. Drag Activity
-        palette cards onto the canvas to insert at the drop point; press Escape
-        to cancel. Use the workflow outline for a text alternative.
+        zoom; Fit frames the workflow content. Auto layout rearranges steps by
+        layer while keeping branches and fork/join structure; use Undo to
+        restore previous positions. The minimap pans on click and fits on
+        double-click. Drag from an output port to an input port to connect or
+        rewire; press Escape to cancel a draft connector; select a connector and
+        press Delete to remove it when allowed. Drag Activity palette cards onto
+        the canvas to insert at the drop point; press Escape to cancel. Use the
+        workflow outline for a text alternative.
       </p>
       <div
         className={`canvas-viewport ${spaceDown || panning ? "canvas-viewport-pan" : ""} ${panning ? "canvas-viewport-panning" : ""}`}
@@ -974,6 +979,16 @@ export default function WorkflowCanvas({
         <button type="button" onClick={fit} aria-label="Fit workflow">
           Fit <span aria-hidden="true">⌗</span>
         </button>
+        {onAutoLayout && (
+          <button
+            type="button"
+            onClick={onAutoLayout}
+            aria-label="Auto layout workflow"
+            title="Layered layout · Undo restores positions"
+          >
+            Auto layout
+          </button>
+        )}
       </div>
       <CanvasMinimap
         document={{ nodes: displayNodes, edges: document.edges }}
