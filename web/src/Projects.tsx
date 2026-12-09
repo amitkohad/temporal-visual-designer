@@ -9,6 +9,7 @@ import {
 import WorkflowCanvas from "./Canvas";
 import ActivityPalette from "./ActivityPalette";
 import PaletteDragLayer from "./PaletteDragLayer";
+import { autoLayoutDocument } from "./canvas-auto-layout";
 import CanvasAlignControls from "./CanvasAlignControls";
 import {
   alignNodes,
@@ -1839,6 +1840,18 @@ export default function Projects({
                           if (message) setNotice(message);
                         },
                         onConnectError: (message) => setError(message),
+                      }}
+                      onAutoLayout={() => {
+                        if (busy || !editor) return;
+                        const next = autoLayoutDocument(editor.document);
+                        if (next === editor.document) {
+                          setNotice("Layout is already layered.");
+                          return;
+                        }
+                        replaceDocument(next, editor.selectedId);
+                        setNotice(
+                          "Auto layout applied. Undo restores previous positions.",
+                        );
                       }}
                     />
                     <ActivityPalette
