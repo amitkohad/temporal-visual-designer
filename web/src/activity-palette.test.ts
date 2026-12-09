@@ -5,11 +5,12 @@ import {
 } from "./activity-palette";
 
 describe("Designer Activity palette entries", () => {
-  it("exposes HTTP, Decision, SQL Query, JSON map, Wait, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
+  it("exposes HTTP, Decision, SQL Query, SQL Execute, JSON map, Wait, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
     expect(DESIGNER_PALETTE_ENTRIES.map((entry) => entry.kind)).toEqual([
       "http",
       "decision",
       "sql",
+      "sql_execute",
       "json_map",
       "wait",
       "blob_get",
@@ -32,6 +33,15 @@ describe("Designer Activity palette entries", () => {
     expect(sql.keywords).toEqual(
       expect.arrayContaining(["sql", "select", "nexus.sql.query"]),
     );
+    const sqlExecute = DESIGNER_PALETTE_ENTRIES.find(
+      (e) => e.kind === "sql_execute",
+    )!;
+    expect(sqlExecute.label).toBe("SQL Execute");
+    expect(sqlExecute.proofOnly).toBe(true);
+    expect(sqlExecute.keywords).toEqual(
+      expect.arrayContaining(["nexus.sql.execute", "execute", "insert"]),
+    );
+
     const jsonMap = DESIGNER_PALETTE_ENTRIES.find(
       (e) => e.kind === "json_map",
     )!;
@@ -118,10 +128,18 @@ describe("Designer Activity palette entries", () => {
       ),
     ).toEqual(["sql"]);
     expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "sql").map((e) => e.kind),
+    ).toEqual(["sql", "sql_execute"]);
+    expect(
       filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "database").map(
         (e) => e.kind,
       ),
-    ).toEqual(["sql"]);
+    ).toEqual(["sql", "sql_execute"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "nexus.sql.execute").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["sql_execute"]);
     expect(
       filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "nexus.json.map").map(
         (e) => e.kind,

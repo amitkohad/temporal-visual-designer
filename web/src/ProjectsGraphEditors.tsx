@@ -27,6 +27,7 @@ import {
   type GraphEditResult,
   type RulePatch,
 } from "./workflow-edit-graph";
+import { setSqlExecuteConfig } from "./sql-execute-edit";
 import { setWaitSeconds } from "./workflow-edit";
 import { isObject } from "./project-api";
 import {
@@ -368,6 +369,188 @@ export function SqlStepEditor({
       </fieldset>
     </form>
   );
+}
+
+export function SqlExecuteStepEditor({
+  node,
+  options,
+  disabled,
+  run,
+}: {
+  node: ProjectNode;
+  options: ConnectionPickOption[];
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const sqlExecute = node.sqlExecute!;
+  const [connectionId, setConnectionId] = useState(sqlExecute.connectionId);
+  const [revision, setRevision] = useState(sqlExecute.connectionRevision);
+  const [digest, setDigest] = useState(sqlExecute.fixtureDigest);
+  const [statement, setStatement] = useState(sqlExecute.statement);
+  const [parametersText, setParametersText] = useState(
+    sqlExecute.parameters === null ||
+      (typeof sqlExecute.parameters === "object" &&
+        !Array.isArray(sqlExecute.parameters) &&
+        Object.keys(sqlExecute.parameters).length === 0)
+      ? ""
+      : JSON.stringify(sqlExecute.parameters, null, 2),
+  );
+  const [idempotencyKey, setIdempotencyKey] = useState(
+    sqlExecute.idempotencyKey ?? "",
+  );
+  const [maxRowsAffected, setMaxRowsAffected] = useState(
+    String(sqlExecute.maxRowsAffected),
+  );
+  const [problem, setProblem] = useState("");
+
+  function pick(id: string, nextRevision: string) {
+    setConnectionId(id);
+    setRevision(nextRevision);
+    const match = options.find(
+      (item) =>
+        item.connection_id === id &&
+        item.connection_revision === nextRevision &&
+        item.fixture_digest,
+    );
+    if (match?.fixture_digest) setDigest(match.fixture_digest);
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    let parameters: Record<string, unknown> | unknown[] | null = {};
+    if (parametersText.trim() !== "") {
+      try {
+        const parsed: unknown = JSON.parse(parametersText);
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          !(isObject(parsed) || Array.isArray(parsed))
+        ) {
+          setProblem("Parameters must be a JSON object or array.");
+          return;
+        }
+        parameters = parsed as Record<string, unknown> | unknown[];
+      } catch {
+        setProblem("Parameters are not valid JSON.");
+        return;
+      }
+    }
+    const rows = Number(maxRowsAffected);
+    if (!Number.isInteger(rows) || rows < 0 || rows > 1_000_000) {
+      setProblem("max_rows_affected must be an integer from 0 to 1000000.");
+      return;
+    }
+    setProblem("");
+    run(
+      (document) =>
+        setSqlExecuteConfig(document, node.id, {
+          connectionId: connectionId.trim(),
+          connectionRevision: revision.trim(),
+          fixtureDigest: digest.trim(),
+          statement,
+          parameters,
+          idempotencyKey:
+            idempotencyKey.trim() === "" ? null : idempotencyKey.trim(),
+          maxRowsAffected: rows,
+        }),
+      "SQL Execute step updated locally (proof.v1 mock). Save project to update the executable workflow.",
+    );
+  }
+
+  return (
+    <form
+      className="graph-editor sql-authoring"
+      aria-label="SQL Execute step settings"
+      onSubmit={submit}
+    >
+      <h4>SQL Execute (mock fixture · proof.v1)</h4>
+      <p className="decision-limit">
+        Runs <code>nexus.sql.execute</code> against a Dev SQL execute mock
+        fixture (ADR 0077) as a parameterized write or DDL-safe statement.
+        Acceptance metadata only — no result sets. Optional{" "}
+        <code>idempotency_key</code> documents a business dedupe token; retries
+        still reuse the trusted host <code>operation_id</code>. Prefer{" "}
+        <code>IF NOT EXISTS</code> / natural keys for safe retries. This form
+        does not accept credentials, passwords, DSNs, or connection strings —
+        register opaque SQL connection metadata under Connections. ADR 0073
+        rejects non-HTTP activities in graph.v1; keep SQL Execute on a linear
+        proof.v1 workflow. Live database egress is not implemented.
+      </p>
+      <fieldset disabled={disabled}>
+        <ConnectionPicker
+          connectionId={connectionId}
+          connectionRevision={revision}
+          options={options}
+          onChange={pick}
+          idPrefix={`sql-execute-${node.id}`}
+          label="SQL connection and execute mock fixture"
+        />
+        <label htmlFor={`sql-execute-${node.id}-digest`}>Fixture digest</label>
+        <input
+          id={`sql-execute-${node.id}-digest`}
+          value={digest}
+          onChange={(event) => setDigest(event.target.value)}
+          placeholder="sha256:…"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={71}
+        />
+        <label htmlFor={`sql-execute-${node.id}-statement`}>
+          Statement (write / DDL-safe)
+        </label>
+        <textarea
+          id={`sql-execute-${node.id}-statement`}
+          value={statement}
+          onChange={(event) => setStatement(event.target.value)}
+          spellCheck={false}
+          rows={4}
+        />
+        <label htmlFor={`sql-execute-${node.id}-parameters`}>
+          Parameters (JSON object or array)
+        </label>
+        <textarea
+          id={`sql-execute-${node.id}-parameters`}
+          value={parametersText}
+          onChange={(event) => setParametersText(event.target.value)}
+          spellCheck={false}
+          rows={3}
+          placeholder='{"id":"42"}'
+        />
+        <label htmlFor={`sql-execute-${node.id}-idempotency`}>
+          idempotency_key (optional)
+        </label>
+        <input
+          id={`sql-execute-${node.id}-idempotency`}
+          value={idempotencyKey}
+          onChange={(event) => setIdempotencyKey(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="business-dedupe-token"
+        />
+        <label htmlFor={`sql-execute-${node.id}-max-rows`}>
+          max_rows_affected
+        </label>
+        <input
+          id={`sql-execute-${node.id}-max-rows`}
+          type="number"
+          min={0}
+          max={1000000}
+          value={maxRowsAffected}
+          onChange={(event) => setMaxRowsAffected(event.target.value)}
+        />
+        {problem && (
+          <p className="project-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit">Apply SQL Execute settings</button>
+      </fieldset>
+    </form>
+  );
+}
+
+function operandNodes(document: ProjectDocument, kind: "http" | "approval") {
+  return document.nodes.filter((node) => node.kind === kind);
 }
 
 export function JsonMapStepEditor({

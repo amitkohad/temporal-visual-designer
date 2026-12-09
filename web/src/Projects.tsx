@@ -68,6 +68,7 @@ import {
   HttpStepEditor,
   ParallelEditor,
   JsonMapStepEditor,
+  SqlExecuteStepEditor,
   SqlStepEditor,
   WaitDurationEditor,
   type GraphRun,
@@ -77,6 +78,7 @@ import VariablesEditor from "./VariablesEditor";
 import { insertSetDataStep } from "./variables-edit";
 import { BlobGetStepEditor, BlobPutStepEditor } from "./BlobStepEditor";
 import { insertBlobGetStep, insertBlobPutStep } from "./blob-edit";
+import { insertSqlExecuteStep } from "./sql-execute-edit";
 import {
   insertGraphDecision,
   insertHttpStep,
@@ -931,6 +933,19 @@ export default function Projects({
         "SQL Query inserted from the Activity palette (proof.v1 mock). Configure connection, fixture digest, and READ statement in step properties. Not graph.v1.",
       );
       setPaletteOpen(false);
+    } else if (kind === "sql_execute") {
+      if (!selected) return;
+      if (graphRuntime) {
+        setError(
+          "SQL Execute is proof.v1 only (ADR 0073 rejects non-HTTP activities in graph.v1). Remove Decision, parallel, and join before inserting a SQL Execute step.",
+        );
+        return;
+      }
+      runGraph(
+        (doc) => insertSqlExecuteStep(doc, selected.id),
+        "SQL Execute inserted from the Activity palette (proof.v1 mock). Configure connection, execute fixture digest, statement, and optional idempotency key in step properties. Not graph.v1.",
+      );
+      setPaletteOpen(false);
     } else if (kind === "json_map") {
       if (!selected) return;
       if (graphRuntime) {
@@ -1112,6 +1127,28 @@ export default function Projects({
       setPaletteOpen(false);
       setNotice(
         "SQL Query inserted from the Activity palette at the drop point (proof.v1 mock). Configure connection, fixture digest, and READ statement in step properties.",
+      );
+      return;
+    }
+    if (kind === "sql_execute") {
+      if (runtime) {
+        setError(
+          "SQL Execute is proof.v1 only (ADR 0073 rejects non-HTTP activities in graph.v1). Remove Decision, parallel, and join before inserting a SQL Execute step.",
+        );
+        return;
+      }
+      const result = insertSqlExecuteStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        "SQL Execute inserted from the Activity palette at the drop point (proof.v1 mock). Configure connection, execute fixture digest, statement, and optional idempotency key in step properties.",
       );
       return;
     }
@@ -2161,6 +2198,23 @@ export default function Projects({
                         disabled={busy}
                         run={runGraph}
                       />
+                    )}
+                    {selected.kind === "sql_execute" && selected.sqlExecute && (
+                      <>
+                        {sqlExecuteFixtures.failed && (
+                          <p className="project-notice">
+                            SQL execute mock fixtures could not be listed; type
+                            the connection, revision and fixture digest instead.
+                          </p>
+                        )}
+                        <SqlExecuteStepEditor
+                          key={`${selected.id}:${JSON.stringify(selected.sqlExecute)}`}
+                          node={selected}
+                          options={sqlExecuteFixtures.options}
+                          disabled={busy}
+                          run={runGraph}
+                        />
+                      </>
                     )}
                     {selected.kind === "json_map" && selected.jsonMap && (
                       <JsonMapStepEditor

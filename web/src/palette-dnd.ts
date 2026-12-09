@@ -133,6 +133,8 @@ function insertBlockedReason(
     }
     if (entry.kind === "json_map") {
       return "JSON map is proof.v1 only (ADR 0073 keeps graph.v1 HTTP-mock-only).";
+    if (entry.kind === "sql_execute") {
+      return "SQL Execute is proof.v1 only (ADR 0073 rejects non-HTTP activities in graph.v1).";
     }
     if (entry.kind === "blob_get" || entry.kind === "blob_put") {
       return "Blob get/put are proof.v1 only (ADR 0073 keeps graph.v1 HTTP-mock-only).";

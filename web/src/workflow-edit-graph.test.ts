@@ -22,6 +22,7 @@ import {
 } from "./project-projection";
 import {
   JSON_MAP_ACTIVITY_REF,
+  SQL_EXECUTE_ACTIVITY_REF,
   SQL_QUERY_ACTIVITY_REF,
 } from "./graph-contract";
 import {
@@ -45,6 +46,10 @@ import {
   usesGraphRuntime,
   type GraphEditResult,
 } from "./workflow-edit-graph";
+import {
+  insertSqlExecuteStep,
+  setSqlExecuteConfig,
+} from "./sql-execute-edit";
 import {
   deleteDesignerStep,
   rebuildWorkflowFromDocument,
@@ -351,6 +356,49 @@ describe("authoring operations on a linear workflow", () => {
     expect(usesGraphRuntime(configured)).toBe(false);
     expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
   });
+
+  it("inserts a SQL Execute step with forced mock mapping (proof.v1)", () => {
+    const inserted = insertSqlExecuteStep(base, "start");
+    expect(inserted.ok).toBe(true);
+    if (!inserted.ok) throw new Error(inserted.message);
+    const node = inserted.document.nodes.find(
+      (item) => item.kind === "sql_execute",
+    )!;
+    expect(node.id).toBe("sql-execute-1");
+    expect(node.sqlExecute?.maxRowsAffected).toBe(10_000);
+    const configured = setSqlExecuteConfig(inserted.document, node.id, {
+      connectionId: "hr-db",
+      connectionRevision: "v1",
+      fixtureDigest: digest,
+      statement: "INSERT INTO employees (id) VALUES (:id)",
+      parameters: { id: "42" },
+      idempotencyKey: "hire-42",
+      maxRowsAffected: 1,
+    });
+    expect(configured.ok).toBe(true);
+    if (!configured.ok) throw new Error(configured.message);
+    const wire = rebuildWorkflowFromDocument(baseWire, configured.document);
+    const sqlExecute = (wire.nodes as JsonObject[]).find(
+      (item) => item.node_id === "sql-execute-1",
+    )!;
+    expect(sqlExecute).toMatchObject({
+      kind: "activity",
+      activity_ref: { ...SQL_EXECUTE_ACTIVITY_REF },
+      input_mapping: {
+        connection_id: "hr-db",
+        connection_revision: "v1",
+        execution_mode: "mock",
+        fixture_digest: digest,
+        statement: "INSERT INTO employees (id) VALUES (:id)",
+        parameters: { id: "42" },
+        idempotency_key: "hire-42",
+        max_rows_affected: 1,
+      },
+    });
+    expect(usesGraphRuntime(configured.document)).toBe(false);
+    expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
+  });
+
 
   it("inserts a JSON map step with forced mock mapping (proof.v1)", () => {
     const inserted = ok(insertJsonMapStep(base, "start"));

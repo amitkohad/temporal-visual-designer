@@ -156,6 +156,28 @@ export interface SQLMockFixtureMetadata {
   stored_bytes: number;
 }
 
+export type SqlExecuteStatus =
+  | "applied"
+  | "already_applied"
+  | "rejected"
+  | "ambiguous";
+
+export interface SQLExecuteMockFixtureWrite {
+  statement: string;
+  parameters?: JsonObject | JsonValue[] | null;
+  status: SqlExecuteStatus;
+  rows_affected: number;
+  idempotency_key?: string | null;
+  max_rows_affected?: number;
+}
+
+export interface SQLExecuteMockFixtureMetadata {
+  connection_id: string;
+  connection_revision: string;
+  fixture_digest: string;
+  stored_bytes: number;
+}
+
 export interface ConnectionClient {
   putConnection(
     connectionId: string,
@@ -208,6 +230,15 @@ export interface ConnectionClient {
     connectionId?: string | null,
     limit?: number,
   ): Promise<SQLMockFixtureMetadata[]>;
+  putSqlExecuteMockFixture(
+    connectionId: string,
+    revision: string,
+    body: SQLExecuteMockFixtureWrite,
+  ): Promise<SQLExecuteMockFixtureMetadata>;
+  listSqlExecuteMockFixtures(
+    connectionId?: string | null,
+    limit?: number,
+  ): Promise<SQLExecuteMockFixtureMetadata[]>;
   putMockFixture(
     connectionId: string,
     revision: string,
@@ -388,6 +419,36 @@ function parseSqlFixtureMetadata(
   organizationId: string,
   environmentId: string,
 ): SQLMockFixtureMetadata {
+  if (
+    !isObject(value) ||
+    !isIdentifier(value.connection_id) ||
+    !isIdentifier(value.connection_revision) ||
+    !isDigest(value.fixture_digest) ||
+    !positive(value.stored_bytes)
+  )
+    throw new Error();
+  if (isObject(value.scope))
+    parseScope(value.scope, organizationId, environmentId);
+  return {
+    connection_id: value.connection_id,
+    connection_revision: value.connection_revision,
+    fixture_digest: value.fixture_digest,
+    stored_bytes: value.stored_bytes as number,
+  };
+}
+
+const SQL_EXECUTE_STATUSES = new Set<SqlExecuteStatus>([
+  "applied",
+  "already_applied",
+  "rejected",
+  "ambiguous",
+]);
+
+function parseSqlExecuteFixtureMetadata(
+  value: unknown,
+  organizationId: string,
+  environmentId: string,
+): SQLExecuteMockFixtureMetadata {
   if (
     !isObject(value) ||
     !isIdentifier(value.connection_id) ||
@@ -681,6 +742,17 @@ export function pickOptionsFromSqlFixtures(
     connection_revision: item.connection_revision,
     fixture_digest: item.fixture_digest,
     label: `${item.connection_id} / ${item.connection_revision} · sql mock ${item.fixture_digest.slice(0, 18)}…`,
+  }));
+}
+
+export function pickOptionsFromSqlExecuteFixtures(
+  fixtures: SQLExecuteMockFixtureMetadata[],
+): ConnectionPickOption[] {
+  return fixtures.map((item) => ({
+    connection_id: item.connection_id,
+    connection_revision: item.connection_revision,
+    fixture_digest: item.fixture_digest,
+    label: `${item.connection_id} / ${item.connection_revision} · sql execute mock ${item.fixture_digest.slice(0, 18)}…`,
   }));
 }
 
@@ -1122,6 +1194,64 @@ export function createConnectionClient(
         if (!Array.isArray(value) || value.length > 50) throw new Error();
         return value.map((item) =>
           parseSqlFixtureMetadata(item, organizationId, environmentId),
+        );
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async putSqlExecuteMockFixture(connectionId, revision, body) {
+      if (!isIdentifier(connectionId) || !isIdentifier(revision))
+        throw new ProjectApiError("invalid_request");
+      if (
+        typeof body.statement !== "string" ||
+        typeof body.status !== "string" ||
+        !SQL_EXECUTE_STATUSES.has(body.status) ||
+        !Number.isSafeInteger(body.rows_affected) ||
+        body.rows_affected < 0
+      )
+        throw new ProjectApiError("invalid_request");
+      const payload: JsonObject = {
+        statement: body.statement,
+        parameters: (body.parameters ?? {}) as JsonValue,
+        status: body.status,
+        rows_affected: body.rows_affected,
+      };
+      if (body.idempotency_key != null && body.idempotency_key !== "")
+        payload.idempotency_key = body.idempotency_key;
+      if (body.max_rows_affected != null)
+        payload.max_rows_affected = body.max_rows_affected;
+      const value = await request(
+        `/sql-connections/${connectionId}/revisions/${revision}/execute-mock-fixture`,
+        "PUT",
+        JSON.stringify(payload),
+      );
+      try {
+        return parseSqlExecuteFixtureMetadata(
+          value,
+          organizationId,
+          environmentId,
+        );
+      } catch {
+        throw new ProjectApiError("invalid_response");
+      }
+    },
+    async listSqlExecuteMockFixtures(connectionId = null, limit = 50) {
+      if (
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 50 ||
+        (connectionId != null && !isIdentifier(connectionId))
+      )
+        throw new ProjectApiError("invalid_request");
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (connectionId) params.set("connection_id", connectionId);
+      const value = await request(
+        `/sql-connections/execute-mock-fixtures?${params.toString()}`,
+      );
+      try {
+        if (!Array.isArray(value) || value.length > 50) throw new Error();
+        return value.map((item) =>
+          parseSqlExecuteFixtureMetadata(item, organizationId, environmentId),
         );
       } catch {
         throw new ProjectApiError("invalid_response");

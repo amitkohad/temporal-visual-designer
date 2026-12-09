@@ -272,6 +272,7 @@ def _backend(
     from nexusflow.modules.connectors.sql_connection_repository import (
         SQLiteSQLConnectionRepository,
     )
+    from nexusflow.modules.connectors.sql_execute_mock_store import MemorySQLExecuteMockStore
     from nexusflow.modules.connectors.sql_mock_store import MemorySQLMockStore
     from nexusflow.modules.designer_debugger.repository import SQLiteDebugSessionRepository
     from nexusflow.modules.designer_debugger.temporal import TemporalDebugRuntime
@@ -311,6 +312,7 @@ def _backend(
         sql_connections = SQLiteSQLConnectionRepository(directory / "sql-connections.db")
         stack.callback(sql_connections.close)
         sql_mock_fixtures = MemorySQLMockStore()
+        sql_execute_mock_fixtures = MemorySQLExecuteMockStore()
         schedules = None
         if schedule_profile is not None:
             schedules = SQLiteScheduleRepository(directory / schedule_profile.schedules_database)
@@ -383,6 +385,7 @@ def _backend(
             email_connections=email_connections,
             sql_connections=sql_connections,
             sql_mock_fixtures=sql_mock_fixtures,
+            sql_execute_mock_fixtures=sql_execute_mock_fixtures,
             mock_fixtures=mock_fixtures,
             mock_fixture_dev_scopes=(mock_profile.scope,) if mock_profile else (),
             browser_auth=browser_auth,

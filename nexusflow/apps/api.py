@@ -83,6 +83,12 @@ from nexusflow.modules.connectors.sql_mock_admin_types import (
     SQLMockFixtureReceipt,
     SQLMockFixtureWrite,
 )
+from nexusflow.modules.connectors.sql_execute_mock_admin_types import (
+    SQLExecuteMockFixtureAdminError,
+    SQLExecuteMockFixtureMetadata,
+    SQLExecuteMockFixtureReceipt,
+    SQLExecuteMockFixtureWrite,
+)
 from nexusflow.modules.connectors.types import (
     ConnectionError,
     ConnectionMetadata,
@@ -257,7 +263,13 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         }.get(code, 422)
         if (
             isinstance(
-                error, (ConnectionError, HTTPMockFixtureAdminError, SQLMockFixtureAdminError)
+                error,
+                (
+                    ConnectionError,
+                    HTTPMockFixtureAdminError,
+                    SQLMockFixtureAdminError,
+                    SQLExecuteMockFixtureAdminError,
+                ),
             )
             and code == "limit_exceeded"
         ):
@@ -294,6 +306,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         ConnectionError,
         HTTPMockFixtureAdminError,
         SQLMockFixtureAdminError,
+        SQLExecuteMockFixtureAdminError,
         RPCError,
         OSError,
         sqlite3.Error,
@@ -626,6 +639,41 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         return backend.sql_mock_fixture_admin(context.authorization, context.scope).list(
             context.scope, connection_id=connection_id, limit=limit
         )
+
+    @app.put(
+        prefix
+        + "/sql-connections/{connection_id}/revisions/{connection_revision}/execute-mock-fixture",
+        status_code=201,
+    )
+    def put_sql_execute_mock_fixture(
+        connection_id: Identifier,
+        connection_revision: Identifier,
+        payload: SQLExecuteMockFixtureWrite,
+        request: Request,
+        context: SessionDependency,
+    ) -> SQLExecuteMockFixtureReceipt:
+        if request.query_params:
+            raise SQLExecuteMockFixtureAdminError("invalid_request")
+        return backend.sql_execute_mock_fixture_admin(
+            context.authorization, context.scope
+        ).put(context.scope, connection_id, connection_revision, payload)
+
+    @app.get(prefix + "/sql-connections/execute-mock-fixtures")
+    def list_sql_execute_mock_fixtures(
+        request: Request,
+        context: SessionDependency,
+        connection_id: Annotated[str | None, Query()] = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 50,
+    ) -> tuple[SQLExecuteMockFixtureMetadata, ...]:
+        pairs = list(request.query_params.multi_items())
+        allowed = {"connection_id", "limit"}
+        if len({name for name, _ in pairs}) != len(pairs) or any(
+            name not in allowed for name, _ in pairs
+        ):
+            raise SQLExecuteMockFixtureAdminError("invalid_request")
+        return backend.sql_execute_mock_fixture_admin(
+            context.authorization, context.scope
+        ).list(context.scope, connection_id=connection_id, limit=limit)
 
     @app.put(
         prefix + "/connections/{connection_id}/revisions/{connection_revision}", status_code=201

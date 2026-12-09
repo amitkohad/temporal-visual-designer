@@ -10,11 +10,13 @@ import { isIdentifier, isObject, type JsonObject } from "./project-api";
 import {
   HTTP_JSON_ACTIVITY_REF,
   JSON_MAP_ACTIVITY_REF,
+  SQL_EXECUTE_ACTIVITY_REF,
   SQL_QUERY_ACTIVITY_REF,
 } from "./graph-contract";
 import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
 import { blobGetMappingFields, blobPutMappingFields } from "./blob-edit";
 import { childWorkflowWireNode } from "./child-workflow";
+import { sqlExecuteMappingFields } from "./sql-execute-edit";
 import {
   BRANCH_PORT,
   branchNumber,
@@ -40,6 +42,7 @@ const visualToWire: Partial<Record<VisualKind, string>> = {
   http: "activity",
   sql: "activity",
   json_map: "activity",
+  sql_execute: "activity",
   blob_get: "activity",
   blob_put: "activity",
   parallel: "parallel",
@@ -55,6 +58,7 @@ export type AllocatableKind =
   | "http"
   | "sql"
   | "json_map"
+  | "sql_execute"
   | "parallel"
   | "join"
   | "update";
@@ -83,6 +87,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.http ?? null,
       node.sql ?? null,
       node.jsonMap ?? null,
+      node.sqlExecute ?? null,
       node.blobGet ?? null,
       node.blobPut ?? null,
       node.decisionConfig ?? null,
@@ -586,6 +591,23 @@ function graphWireNode(
       input_mapping: {
         ...priorMapping(existing),
         ...jsonMapMappingFields(node.jsonMap),
+      },
+    };
+  }
+  if (node.kind === "sql_execute") {
+    if (!node.sqlExecute) throw new Error();
+    return {
+      ...base,
+      node_id: node.id,
+      kind: "activity",
+      activity_ref: { ...SQL_EXECUTE_ACTIVITY_REF },
+      policy: isObject(base.policy)
+        ? base.policy
+        : { timeout_seconds: 30, maximum_attempts: 1 },
+      named_ports: { inputs: ["in"], outputs: ["out"] },
+      input_mapping: {
+        ...priorMapping(existing),
+        ...sqlExecuteMappingFields(node.sqlExecute),
       },
     };
   }
