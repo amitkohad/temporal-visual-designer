@@ -20,7 +20,10 @@ reposition with live edge updates; focused-node arrow keys (Shift moves farther)
 or the inspector's labeled buttons nudge the whole selection. Hold Space and drag
 (or middle-mouse drag) to pan; use the wheel or +/− controls to zoom toward the
 cursor; Fit frames the workflow content. The minimap shows the live viewport —
-click to pan, double-click or Fit to frame content.
+click to pan, double-click or Fit to frame content. Copy, paste, and duplicate
+(Ctrl/Cmd+C / V / D or Clipboard controls) clone mid-chain steps with remapped
+ids, local edges, and a visible offset; start/end, incomplete parallel scaffolds,
+proof-only kinds in graph.v1, and over-limit pastes are blocked.
 
 Open Activities, search for approval or timer, and insert after a selected step
 with exactly one outgoing path. A decision or end cannot be used as that insertion
