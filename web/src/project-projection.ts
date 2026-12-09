@@ -1,5 +1,15 @@
 /** Project content projection: layout-only and MVP executable writeback. */
 import { HTTP_JSON_ACTIVITY_REF } from "./graph-contract";
+import {
+  BLOB_GET_ACTIVITY_REF,
+  BLOB_PUT_ACTIVITY_REF,
+} from "./blob-contract";
+import {
+  isBlobGetActivityRef,
+  isBlobPutActivityRef,
+  parseBlobGetConfig,
+  parseBlobPutConfig,
+} from "./blob-edit";
 import type { ProjectDocument, ProjectNode, VisualKind } from "./model";
 import { isIdentifier, isObject, ProjectApiError } from "./project-api";
 import type { JsonObject, JsonValue, ProjectRevision } from "./project-api";
@@ -32,6 +42,13 @@ const kinds: Record<string, VisualKind> = {
   parallel: "parallel",
   join: "join",
 };
+
+function activityVisualKind(activityRef: unknown): VisualKind {
+  if (isHttpActivityRef(activityRef)) return "http";
+  if (isBlobGetActivityRef(activityRef)) return "blob_get";
+  if (isBlobPutActivityRef(activityRef)) return "blob_put";
+  throw new Error();
+}
 function own(object: JsonObject, key: string): JsonValue | undefined {
   return Object.hasOwn(object, key) ? object[key] : undefined;
 }
@@ -197,8 +214,10 @@ function project(
     });
     const nodeLayout = own(nodesLayout, value.node_id);
     if (nodeLayout !== undefined && !layoutNode(nodeLayout)) throw new Error();
-    if (value.kind === "activity" && !isHttpActivityRef(value.activity_ref))
-      throw new Error();
+    const activityKind =
+      value.kind === "activity"
+        ? activityVisualKind(value.activity_ref)
+        : null;
     const route =
       value.kind === "decision" && isObject(value.input_mapping)
         ? parseDecisionRoute(value.input_mapping.route)
@@ -221,7 +240,7 @@ function project(
         : undefined;
     return {
       id: value.node_id,
-      kind: kinds[value.kind],
+      kind: activityKind ?? kinds[value.kind],
       label:
         nodeLayout === undefined
           ? value.node_id
@@ -243,9 +262,21 @@ function project(
             : 160 + Math.floor(index / 4) * 160
           : ((nodeLayout as JsonObject).y as number),
       ...(route ? { decisionRoute: route } : {}),
-      ...(value.kind === "activity"
+      ...(activityKind === "http"
         ? {
             http: parseHttpConfig(value.input_mapping),
+            policy: parseRetryPolicy(value.policy),
+          }
+        : {}),
+      ...(activityKind === "blob_get"
+        ? {
+            blobGet: parseBlobGetConfig(value.input_mapping),
+            policy: parseRetryPolicy(value.policy),
+          }
+        : {}),
+      ...(activityKind === "blob_put"
+        ? {
+            blobPut: parseBlobPutConfig(value.input_mapping),
             policy: parseRetryPolicy(value.policy),
           }
         : {}),
@@ -398,36 +429,62 @@ export function withDesignerLayout(
   }
 }
 
-/** The project must declare the built-in HTTP activity once any workflow uses it. */
-function withHttpActivityRef(content: JsonObject): JsonObject {
-  const used = (content.workflows as JsonObject[]).some(
+function activityUsed(
+  content: JsonObject,
+  activityId: string,
+): boolean {
+  return (content.workflows as JsonObject[]).some(
     (workflow) =>
       Array.isArray(workflow.nodes) &&
       workflow.nodes.some(
         (node) =>
           isObject(node) &&
           isObject(node.activity_ref) &&
-          node.activity_ref.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id,
+          node.activity_ref.activity_id === activityId,
       ),
   );
-  if (!used) return content;
+}
+
+function withPinnedActivityRef(
+  content: JsonObject,
+  pin: {
+    activity_id: string;
+    version: string;
+    artifact_digest: string;
+  },
+): JsonObject {
+  if (!activityUsed(content, pin.activity_id)) return content;
   const refs = Array.isArray(content.activity_refs)
     ? content.activity_refs
     : [];
   const declared = refs.some(
     (ref) =>
       isObject(ref) &&
-      ref.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id &&
-      ref.version === HTTP_JSON_ACTIVITY_REF.version &&
-      ref.artifact_digest === HTTP_JSON_ACTIVITY_REF.artifact_digest,
+      ref.activity_id === pin.activity_id &&
+      ref.version === pin.version &&
+      ref.artifact_digest === pin.artifact_digest,
   );
   return declared
     ? content
-    : { ...content, activity_refs: [...refs, { ...HTTP_JSON_ACTIVITY_REF }] };
+    : { ...content, activity_refs: [...refs, { ...pin }] };
 }
 
-/** Every connection an HTTP step names must also be declared by the project. */
-function withHttpConnections(content: JsonObject): JsonObject {
+/** The project must declare built-in activities once any workflow uses them. */
+function withBuiltinActivityRefs(content: JsonObject): JsonObject {
+  return withPinnedActivityRef(
+    withPinnedActivityRef(
+      withPinnedActivityRef(content, HTTP_JSON_ACTIVITY_REF),
+      BLOB_GET_ACTIVITY_REF,
+    ),
+    BLOB_PUT_ACTIVITY_REF,
+  );
+}
+
+function withConnectorConnections(
+  content: JsonObject,
+  activityId: string,
+  connectorType: string,
+): JsonObject {
   const used = new Set<string>();
   for (const workflow of content.workflows as JsonObject[]) {
     if (!Array.isArray(workflow.nodes)) continue;
@@ -435,7 +492,7 @@ function withHttpConnections(content: JsonObject): JsonObject {
       if (
         isObject(node) &&
         isObject(node.activity_ref) &&
-        node.activity_ref.activity_id === HTTP_JSON_ACTIVITY_REF.activity_id &&
+        node.activity_ref.activity_id === activityId &&
         isObject(node.input_mapping) &&
         typeof node.input_mapping.connection_id === "string" &&
         node.input_mapping.connection_id !== ""
@@ -457,11 +514,32 @@ function withHttpConnections(content: JsonObject): JsonObject {
       ...declared,
       ...missing.map((connection_id) => ({
         connection_id,
-        connector_type: "http",
+        connector_type: connectorType,
         configuration_schema: { type: "object" },
       })),
     ],
   };
+}
+
+/** Every connection an HTTP step names must also be declared by the project. */
+function withHttpConnections(content: JsonObject): JsonObject {
+  return withConnectorConnections(
+    content,
+    HTTP_JSON_ACTIVITY_REF.activity_id,
+    "http",
+  );
+}
+
+function withBlobConnections(content: JsonObject): JsonObject {
+  return withConnectorConnections(
+    withConnectorConnections(
+      content,
+      BLOB_GET_ACTIVITY_REF.activity_id,
+      "blob",
+    ),
+    BLOB_PUT_ACTIVITY_REF.activity_id,
+    "blob",
+  );
 }
 
 /** Rewrite one workflow's executable graph and preserve layout for other workflows. */
@@ -483,11 +561,13 @@ export function withExecutableWorkflow(
     const nextWorkflows = listed.map((value, current) =>
       current === index ? rebuilt : value,
     );
-    const withWorkflows: JsonObject = withHttpConnections(
-      withHttpActivityRef({
-        ...content,
-        workflows: nextWorkflows,
-      }),
+    const withWorkflows: JsonObject = withBlobConnections(
+      withHttpConnections(
+        withBuiltinActivityRefs({
+          ...content,
+          workflows: nextWorkflows,
+        }),
+      ),
     );
     const withLayout = writeLayoutNodes(
       withWorkflows,

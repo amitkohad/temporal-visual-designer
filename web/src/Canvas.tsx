@@ -890,7 +890,9 @@ export default function WorkflowCanvas({
                       />
                     ) : node.kind === "end" ? (
                       <span className="canvas-end-square" />
-                    ) : node.kind === "http" ? (
+                    ) : node.kind === "http" ||
+                      node.kind === "blob_get" ||
+                      node.kind === "blob_put" ? (
                       <HttpIcon />
                     ) : node.kind === "parallel" || node.kind === "join" ? (
                       <BarIcon fork={node.kind === "parallel"} />

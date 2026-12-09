@@ -59,6 +59,11 @@ import { RetryPolicyEditor } from "./RetryPolicyEditor";
 import VariablesEditor from "./VariablesEditor";
 import { insertSetDataStep } from "./variables-edit";
 import {
+  BlobGetStepEditor,
+  BlobPutStepEditor,
+} from "./BlobStepEditor";
+import { insertBlobGetStep, insertBlobPutStep } from "./blob-edit";
+import {
   insertGraphDecision,
   insertHttpStep,
   insertParallelBlock,
@@ -799,12 +804,32 @@ export default function Projects({
     );
     if (fromPalette) setPaletteOpen(false);
   }
+  function insertBlob(kind: "blob_get" | "blob_put", fromPalette = false) {
+    if (!selected) return;
+    if (graphRuntime) {
+      setError(
+        "Blob get/put are proof.v1 only (ADR 0073 keeps graph.v1 HTTP-mock-only). Remove Decision, parallel, and join before inserting a blob activity.",
+      );
+      return;
+    }
+    runGraph(
+      (doc) =>
+        kind === "blob_get"
+          ? insertBlobGetStep(doc, selected.id)
+          : insertBlobPutStep(doc, selected.id),
+      fromPalette
+        ? `${kind === "blob_get" ? "Blob get" : "Blob put"} inserted from the Activity palette (mock-first Dev). Configure connection pin, object key, size limit and fixture digest.`
+        : `${kind === "blob_get" ? "Blob get" : "Blob put"} inserted locally. Save project to update the executable workflow.`,
+    );
+    if (fromPalette) setPaletteOpen(false);
+  }
   function insertFromPalette(kind: DesignerPaletteKind) {
     if (kind === "http") {
       insertGraph("http", true);
       setPaletteOpen(false);
     } else if (kind === "decision") insertGraph("decision", true);
     else if (kind === "wait") insertStep("timer", true);
+    else if (kind === "blob_get" || kind === "blob_put") insertBlob(kind, true);
     else if (kind === "child_workflow") insertStep("subworkflow", true);
     else if (kind === "variables") insertVariables(true);
     else if (kind === "retry") {
@@ -971,6 +996,31 @@ export default function Projects({
       setPaletteOpen(false);
       setNotice(
         "Variables assign inserted from the Activity palette at the drop point. Declare the schema-typed name and assign from a literal or prior input/step.",
+      );
+      return;
+    }
+    if (kind === "blob_get" || kind === "blob_put") {
+      if (runtime) {
+        setError(
+          "Blob get/put are proof.v1 only (ADR 0073 keeps graph.v1 HTTP-mock-only). Remove Decision, parallel, and join before inserting a blob activity.",
+        );
+        return;
+      }
+      const result =
+        kind === "blob_get"
+          ? insertBlobGetStep(current.document, afterId)
+          : insertBlobPutStep(current.document, afterId);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      replaceDocument(
+        placeNodeAt(result.document, result.selectedId, world.x, world.y),
+        result.selectedId,
+      );
+      setPaletteOpen(false);
+      setNotice(
+        `${kind === "blob_get" ? "Blob get" : "Blob put"} inserted from the Activity palette at the drop point (mock-first Dev). Configure connection pin, object key, size limit and fixture digest.`,
       );
     }
   }
@@ -1942,6 +1992,22 @@ export default function Projects({
                           run={runGraph}
                         />
                       </>
+                    )}
+                    {selected.kind === "blob_get" && selected.blobGet && (
+                      <BlobGetStepEditor
+                        key={`${selected.id}:${JSON.stringify(selected.blobGet)}`}
+                        node={selected}
+                        disabled={busy}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "blob_put" && selected.blobPut && (
+                      <BlobPutStepEditor
+                        key={`${selected.id}:${JSON.stringify(selected.blobPut)}`}
+                        node={selected}
+                        disabled={busy}
+                        run={runGraph}
+                      />
                     )}
                     {selected.kind === "timer" && (
                       <WaitDurationEditor
