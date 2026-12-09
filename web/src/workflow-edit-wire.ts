@@ -1,6 +1,7 @@
 /** graph.v1 wire <-> Designer config mapping (ADR 0073). Pure; shapes mirror graph-contract. */
 import {
   HTTP_JSON_ACTIVITY_REF,
+  JSON_MAP_ACTIVITY_REF,
   SQL_QUERY_ACTIVITY_REF,
 } from "./graph-contract";
 import type {
@@ -12,6 +13,8 @@ import type {
   DecisionRule,
   HttpMethod,
   HttpNodeConfig,
+  JsonFieldMapping,
+  JsonMapNodeConfig,
   SqlNodeConfig,
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
@@ -68,6 +71,19 @@ export function isSqlActivityRef(value: unknown): boolean {
     value.artifact_digest === SQL_QUERY_ACTIVITY_REF.artifact_digest
   );
 }
+
+export function isJsonMapActivityRef(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    value.activity_id === JSON_MAP_ACTIVITY_REF.activity_id &&
+    value.version === JSON_MAP_ACTIVITY_REF.version &&
+    value.artifact_digest === JSON_MAP_ACTIVITY_REF.artifact_digest
+  );
+}
+
+/** Non-empty RFC 6901 pointer with escaped ~0/~1 tokens (ADR 0077). */
+export const JSON_MAP_POINTER = /^(\/([^/~]|~0|~1)+)+$/;
+export const MAX_JSON_MAP_MAPPINGS = 50;
 
 export function isJsonPointer(value: unknown): value is string {
   if (typeof value !== "string" || value === "" || !value.startsWith("/"))
@@ -234,6 +250,87 @@ export function sqlMappingFields(config: SqlNodeConfig): JsonObject {
     parameters: (config.parameters ?? {}) as JsonObject | unknown[],
     max_rows: config.maxRows,
     max_cell_chars: config.maxCellChars,
+  };
+}
+
+export function jsonMapConfigProblem(config: JsonMapNodeConfig): string | null {
+  if (!FIXTURE_DIGEST.test(config.fixtureDigest))
+    return "Enter the expected result digest (sha256:…).";
+  if (!isObject(config.source)) return "Source must be a JSON object.";
+  if (
+    !Array.isArray(config.mappings) ||
+    config.mappings.length < 1 ||
+    config.mappings.length > MAX_JSON_MAP_MAPPINGS
+  )
+    return "Provide between 1 and 50 field mappings.";
+  const targets = new Set<string>();
+  for (const mapping of config.mappings) {
+    if (
+      typeof mapping.sourcePath !== "string" ||
+      !JSON_MAP_POINTER.test(mapping.sourcePath) ||
+      mapping.sourcePath.length > 1024
+    )
+      return "Each source_path must be a non-empty JSON Pointer.";
+    if (
+      typeof mapping.targetPath !== "string" ||
+      !JSON_MAP_POINTER.test(mapping.targetPath) ||
+      mapping.targetPath.length > 1024
+    )
+      return "Each target_path must be a non-empty JSON Pointer.";
+    if (targets.has(mapping.targetPath))
+      return "Mapping target paths must be unique.";
+    targets.add(mapping.targetPath);
+  }
+  return null;
+}
+
+export function defaultJsonMapConfig(): JsonMapNodeConfig {
+  return {
+    fixtureDigest: "",
+    source: { user: { email: "a@example.test", name: "Ada" } },
+    mappings: [
+      { sourcePath: "/user/email", targetPath: "/email" },
+      { sourcePath: "/user/name", targetPath: "/full_name" },
+    ],
+  };
+}
+
+function parseJsonFieldMapping(value: unknown): JsonFieldMapping | null {
+  if (!isObject(value)) return null;
+  if (
+    typeof value.source_path !== "string" ||
+    typeof value.target_path !== "string"
+  )
+    return null;
+  return { sourcePath: value.source_path, targetPath: value.target_path };
+}
+
+export function parseJsonMapConfig(mapping: unknown): JsonMapNodeConfig {
+  const value = isObject(mapping) ? mapping : {};
+  const mappings = Array.isArray(value.mappings)
+    ? value.mappings
+        .map(parseJsonFieldMapping)
+        .filter((item): item is JsonFieldMapping => item !== null)
+    : defaultJsonMapConfig().mappings;
+  return {
+    fixtureDigest:
+      typeof value.fixture_digest === "string" ? value.fixture_digest : "",
+    source: isObject(value.source)
+      ? { ...value.source }
+      : defaultJsonMapConfig().source,
+    mappings: mappings.length ? mappings : defaultJsonMapConfig().mappings,
+  };
+}
+
+export function jsonMapMappingFields(config: JsonMapNodeConfig): JsonObject {
+  return {
+    execution_mode: "mock",
+    fixture_digest: config.fixtureDigest,
+    source: config.source as JsonObject,
+    mappings: config.mappings.map((item) => ({
+      source_path: item.sourcePath,
+      target_path: item.targetPath,
+    })),
   };
 }
 

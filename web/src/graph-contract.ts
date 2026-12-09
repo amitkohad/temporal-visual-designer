@@ -23,6 +23,14 @@ export const SQL_QUERY_ACTIVITY_REF = {
     "sha256:07837ef0c11695e1fc3e3f50f243257d134ed141fc19fb64fef9c6d038dee34e",
 } as const;
 
+/** Proof.v1 JSON map pin (ADR 0077). Pure transform; not a graph.v1 widen. */
+export const JSON_MAP_ACTIVITY_REF = {
+  activity_id: "nexus.json.map",
+  version: "1.0.0",
+  artifact_digest:
+    "sha256:756d2a602df6a369bdef013533500b66a1950eac5794f75eda7bb3fe5ed0a2c5",
+} as const;
+
 export const GRAPH_NODE_KINDS = [
   "start",
   "activity",

@@ -20,12 +20,16 @@ import {
   projectDocument,
   withExecutableWorkflow,
 } from "./project-projection";
-import { SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
+import {
+  JSON_MAP_ACTIVITY_REF,
+  SQL_QUERY_ACTIVITY_REF,
+} from "./graph-contract";
 import {
   addDecisionRule,
   addParallelBranch,
   insertGraphDecision,
   insertHttpStep,
+  insertJsonMapStep,
   insertParallelBlock,
   insertSqlStep,
   parallelRegions,
@@ -35,6 +39,7 @@ import {
   setApprovalOnReject,
   setDecisionDefaultPort,
   setHttpConfig,
+  setJsonMapConfig,
   setSqlConfig,
   updateDecisionRule,
   usesGraphRuntime,
@@ -341,6 +346,42 @@ describe("authoring operations on a linear workflow", () => {
         parameters: { dept: "engineering" },
         max_rows: 50,
         max_cell_chars: 128,
+      },
+    });
+    expect(usesGraphRuntime(configured)).toBe(false);
+    expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
+  });
+
+  it("inserts a JSON map step with forced mock mapping (proof.v1)", () => {
+    const inserted = ok(insertJsonMapStep(base, "start"));
+    const node = inserted.nodes.find((item) => item.kind === "json_map")!;
+    expect(node.id).toBe("json_map-1");
+    expect(node.jsonMap?.mappings).toHaveLength(2);
+    const configured = ok(
+      setJsonMapConfig(inserted, node.id, {
+        fixtureDigest: digest,
+        source: { user: { email: "a@example.test", name: "Ada" } },
+        mappings: [
+          { sourcePath: "/user/email", targetPath: "/email" },
+          { sourcePath: "/user/name", targetPath: "/full_name" },
+        ],
+      }),
+    );
+    const wire = rebuildWorkflowFromDocument(baseWire, configured);
+    const mapped = (wire.nodes as JsonObject[]).find(
+      (item) => item.node_id === "json_map-1",
+    )!;
+    expect(mapped).toMatchObject({
+      kind: "activity",
+      activity_ref: { ...JSON_MAP_ACTIVITY_REF },
+      input_mapping: {
+        execution_mode: "mock",
+        fixture_digest: digest,
+        source: { user: { email: "a@example.test", name: "Ada" } },
+        mappings: [
+          { source_path: "/user/email", target_path: "/email" },
+          { source_path: "/user/name", target_path: "/full_name" },
+        ],
       },
     });
     expect(usesGraphRuntime(configured)).toBe(false);
