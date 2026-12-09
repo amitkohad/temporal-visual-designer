@@ -4,6 +4,7 @@ import {
   canDeleteStep,
   canInsertAfter,
   canReorderStep,
+  commitDocument,
   defaultWireNode,
   deleteDesignerStep,
   insertDecisionStep,
@@ -304,5 +305,20 @@ describe("workflow edit helpers", () => {
         },
       },
     });
+  });
+
+  it("commitDocument can reset multi-select to the focus node", () => {
+    const current = linear();
+    const next = insertDecisionStep(current, "manager")!;
+    const decision = next.nodes.find((node) => node.kind === "decision")!;
+    const committed = commitDocument(
+      [],
+      current,
+      next,
+      decision.id,
+      [decision.id],
+    );
+    expect(committed.selectedId).toBe(decision.id);
+    expect(committed.selectedIds).toEqual([decision.id]);
   });
 });

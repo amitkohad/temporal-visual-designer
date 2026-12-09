@@ -381,11 +381,12 @@
   opacity: 0.5;
 }
 
-/* TVD-31 port-to-port connectors (layer sits above strokes, below nodes). */
+/* TVD-31 port-to-port connectors (layer sits above strokes, below nodes).
+   Edge-hit paths must stay under nodes so click/e2e selection reaches buttons. */
 .canvas-connect-layer {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  z-index: 1;
   pointer-events: none;
 }
 .canvas-connect-overlay {

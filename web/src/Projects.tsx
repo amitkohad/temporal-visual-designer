@@ -688,6 +688,7 @@ export default function Projects({
     setEditors((previous) => {
       const current = own(previous, workflowId);
       if (!current) return previous;
+      // Palette / graph edits own a single focus node — drop stale multi-select.
       return {
         ...previous,
         [workflowId]: commitDocument(
@@ -695,7 +696,7 @@ export default function Projects({
           current.document,
           next,
           selectedId,
-          current.selectedIds,
+          [selectedId],
         ),
       };
     });

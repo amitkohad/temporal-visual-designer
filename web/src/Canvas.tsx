@@ -502,6 +502,14 @@ export default function WorkflowCanvas({
         active.current.x - active.origin.x,
         active.current.y - active.origin.y,
       );
+      // Keep editor multi-select aligned with the set that actually moved
+      // (including single-node drags that started outside the prior selection).
+      connectors?.onSelectEdge(null);
+      if (active.ids.length > 1 && onSelectMany) {
+        onSelectMany(active.ids, anchor ?? active.ids[active.ids.length - 1]);
+      } else if (anchor) {
+        onSelect(anchor);
+      }
       return;
     }
     const rect = normalizeRect(active.origin, active.current);
