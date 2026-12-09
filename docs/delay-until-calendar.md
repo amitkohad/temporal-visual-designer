@@ -1,6 +1,6 @@
 # Delay until (calendar) wait
 
-Walkthrough for ADR 0078. **Delay until** waits until a wall-clock datetime in an
+Walkthrough for ADR 0079. **Delay until** waits until a wall-clock datetime in an
 IANA timezone. It is distinct from duration **Wait** (seconds).
 
 ## Authoring

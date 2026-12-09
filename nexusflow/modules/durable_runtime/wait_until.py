@@ -1,4 +1,4 @@
-"""Pure calendar wait helpers for proof.v1 delay-until (ADR 0078)."""
+"""Pure calendar wait helpers for proof.v1 delay-until (ADR 0079)."""
 
 from __future__ import annotations
 

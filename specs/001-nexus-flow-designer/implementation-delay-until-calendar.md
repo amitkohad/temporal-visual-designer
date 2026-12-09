@@ -9,7 +9,7 @@ widen, recurring calendars, expression-bound `until`, or SQL execute.
 Duration **Wait** (TVD-16) stays seconds-only on visual kind `timer`. Calendar
 **Delay until** is a separate palette entry on visual kind `delay_until`. Both
 rebuild to proof wire kind `wait`; mapping shape selects the runtime path
-([ADR 0078](../../docs/decisions/0078-delay-until-calendar.md)):
+([ADR 0079](../../docs/decisions/0079-delay-until-calendar.md)):
 
 | Palette | Visual | `input_mapping` | Runtime |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ ADR 0073 still rejects `wait` in graph.v1; both entries are `proofOnly`.
 
 | Surface | Change |
 | --- | --- |
-| ADR / guide | `docs/decisions/0078-delay-until-calendar.md`, `docs/delay-until-calendar.md` |
+| ADR / guide | `docs/decisions/0079-delay-until-calendar.md`, `docs/delay-until-calendar.md` |
 | Runtime helpers | `nexusflow/modules/durable_runtime/wait_until.py` |
 | Preflight / workflow | Calendar mapping compile; Temporal sleep via `workflow.now()` |
 | Designer | Palette `delay_until`, `DelayUntilEditor`, insert/drop/projection/wire |

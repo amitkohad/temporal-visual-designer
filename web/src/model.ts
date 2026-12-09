@@ -70,6 +70,8 @@ export interface JsonMapNodeConfig {
   fixtureDigest: string;
   source: Record<string, unknown>;
   mappings: JsonFieldMapping[];
+}
+
 /** Literal fields for proof.v1 SQL execute activity (mock-only; ADR 0078). */
 export interface SqlExecuteNodeConfig {
   connectionId: string;
@@ -135,7 +137,7 @@ export interface WaitConfig {
 }
 
 /**
- * proof.v1 calendar delay-until (ADR 0078). Wire kind remains `wait` with
+ * proof.v1 calendar delay-until (ADR 0079). Wire kind remains `wait` with
  * `{ until, timezone }` instead of `{ seconds }`.
  */
 export interface DelayUntilConfig {

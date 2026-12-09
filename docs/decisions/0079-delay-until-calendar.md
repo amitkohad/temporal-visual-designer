@@ -1,4 +1,4 @@
-# ADR 0078: Delay-until calendar wait (proof.v1)
+# ADR 0079: Delay-until calendar wait (proof.v1)
 
 Status: accepted for a Designer palette entry and proof.v1 wait mapping that
 sleeps until a timezone-aware wall-clock datetime. graph.v1 still rejects

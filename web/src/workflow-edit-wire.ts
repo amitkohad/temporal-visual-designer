@@ -459,7 +459,7 @@ export function parseWaitConfig(mapping: unknown): { seconds: number } {
   return { seconds };
 }
 
-/** Naive local wall clock YYYY-MM-DDTHH:MM:SS (ADR 0078). */
+/** Naive local wall clock YYYY-MM-DDTHH:MM:SS (ADR 0079). */
 export const DELAY_UNTIL_WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 export const DELAY_UNTIL_TIMEZONE = /^[A-Za-z0-9_+\-]+(?:\/[A-Za-z0-9_+\-]+)*$/;
 
