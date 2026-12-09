@@ -217,6 +217,7 @@ export type EditorAction =
       type: "replace";
       document: DesignerDocument<string>;
       selectedId?: string;
+      selectedIds?: string[];
     }
   | { type: "undo" }
   | { type: "redo" };
@@ -419,12 +420,12 @@ export function editorReducer<K extends string = NodeKind>(
     )
       return state;
     const focus = action.selectedId ?? state.selectedId;
-    // Document replacement (connectors / graph edits) resets multi-select.
+    // Paste/duplicate may pass selectedIds; other replaces reset multi-select (TVD-39).
     return commit(
       state,
       action.document as DesignerDocument<K>,
       focus,
-      [focus],
+      action.selectedIds !== undefined ? action.selectedIds : [focus],
     );
   }
   if (action.type === "toggleSelect") {

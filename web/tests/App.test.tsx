@@ -129,6 +129,22 @@ describe("business-user sample workspace", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 
+  it("duplicates a selected step with remapped id and undo", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(node("Manager approval"));
+    const before = screen.getAllByRole("button", { name: /^Select / }).length;
+    await user.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(screen.getAllByRole("button", { name: /^Select / }).length).toBe(
+      before + 1,
+    );
+    expect(screen.getByText(/Duplicated 1 step/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getAllByRole("button", { name: /^Select / }).length).toBe(
+      before,
+    );
+  });
+
   it("finds a palette activity and inserts on a single outgoing path with undo", async () => {
     const user = userEvent.setup();
     render(<App />);
