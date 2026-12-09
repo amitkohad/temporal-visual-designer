@@ -33,8 +33,8 @@ modules and an optional Canvas `connectors` prop.
 | `web/src/CanvasConnectLayer.tsx` | Port handles, draft stroke, edge hit/endpoints |
 | `web/src/Canvas.tsx` | Optional `connectors` prop + Delete key |
 | `web/src/canvas.css` | Port / draft / endpoint styles |
-| `web/src/model.ts` | `replace` editor action for sample undo history |
-| `web/src/Projects.tsx` / `web/src/App.tsx` | Wire connectors into Designer + sample |
+| `web/src/model.ts` | `replace` editor action for shared undo history (sample + Projects) |
+| `web/src/Projects.tsx` / `web/src/App.tsx` | Wire connectors into Designer + sample via `replace` / `onDocumentEdit` |
 | `web/tests/CanvasConnectors.test.tsx` | Component gesture + delete acceptance |
 
 ## Verification

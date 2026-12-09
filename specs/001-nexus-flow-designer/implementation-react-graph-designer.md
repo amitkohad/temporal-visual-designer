@@ -24,6 +24,7 @@ execution, Entra sign-in or production providers. Contract source: ADR 0073 and 
 | TVD-30 / canvas align | Align left/center/right and top/middle/bottom; horizontal/vertical distribute; optional snap-to-grid | `canvas-align.ts`, `CanvasAlignControls.tsx`, `placeMany`, [implementation-canvas-align-distribute.md](./implementation-canvas-align-distribute.md) |
 | TVD-33 / canvas auto layout | One-click hierarchical/layered layout preserving branches and fork/join; apply via editor history | `canvas-auto-layout.ts`, [implementation-canvas-auto-layout.md](./implementation-canvas-auto-layout.md) |
 | TVD-34 / canvas copy paste | Copy/paste/duplicate selection with remapped ids and local edges; proof-only paste blocked under graph.v1 | `canvas-clipboard.ts`, [implementation-canvas-copy-paste.md](./implementation-canvas-copy-paste.md) |
+| TVD-35 / canvas undo | Insert/delete/move/connect/disconnect/align/`placeMany`/auto-layout `replace` on one `editorReducer` history; save clears past | [implementation-canvas-undo-redo.md](./implementation-canvas-undo-redo.md) |
 | F03-T007e | Component and mocked-HTTP Chromium acceptance | `web/src/workflow-edit-graph.test.ts`, `web/tests/ProjectsGraph.test.tsx`, `web/e2e/graph-designer.spec.ts` |
 | F03-T008e | Runtime resolution (`graph.v1` vs `proof.v1`), activation with the resolved runtime, run deep-link, per-node progress overlay from `GET .../executions/{id}/progress` | `web/src/release-api.ts`, `web/src/ReleaseControls.tsx`, `web/src/Projects.tsx`, `web/src/Canvas.tsx` |
 

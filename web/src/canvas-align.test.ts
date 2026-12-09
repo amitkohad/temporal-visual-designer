@@ -64,11 +64,7 @@ describe("canvas align and distribute", () => {
   });
 
   it("snaps centers to the canvas grid", () => {
-    const snapped = snapNodesToGrid(
-      [{ id: "a", x: 113, y: 251 }],
-      ["a"],
-      24,
-    )!;
+    const snapped = snapNodesToGrid([{ id: "a", x: 113, y: 251 }], ["a"], 24)!;
     expect(snapped[0]).toEqual({ id: "a", x: 120, y: 240 });
   });
 
@@ -95,6 +91,9 @@ describe("canvas align and distribute", () => {
       .map((node) => node.x);
     expect(new Set(xs).size).toBe(1);
     expect(aligned.document.edges).toBe(original.document.edges);
+    const undone = editorReducer(aligned, { type: "undo" });
+    expect(undone.document).toBe(selected.document);
+    expect(undone.past).toHaveLength(0);
   });
 
   it("applyNodePlacements is immutable and targeted", () => {

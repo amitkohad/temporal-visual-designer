@@ -74,10 +74,7 @@ import {
 import { RetryPolicyEditor } from "./RetryPolicyEditor";
 import VariablesEditor from "./VariablesEditor";
 import { insertSetDataStep } from "./variables-edit";
-import {
-  BlobGetStepEditor,
-  BlobPutStepEditor,
-} from "./BlobStepEditor";
+import { BlobGetStepEditor, BlobPutStepEditor } from "./BlobStepEditor";
 import { insertBlobGetStep, insertBlobPutStep } from "./blob-edit";
 import {
   insertGraphDecision,
@@ -113,7 +110,6 @@ import {
   canDeleteStep,
   canInsertAfter,
   canReorderStep,
-  commitDocument,
   deleteDesignerStep,
   insertDecisionStep,
   renameDecisionBranch,
@@ -694,6 +690,13 @@ export default function Projects({
       setError("Apply pending property edits before using undo or redo.");
       return;
     }
+    if (action.type === "undo" || action.type === "redo") {
+      setDrafts((previous) => {
+        const next = { ...previous };
+        delete next[workflowId];
+        return next;
+      });
+    }
     setEditors((previous) => {
       const current = own(previous, workflowId);
       return current
@@ -784,24 +787,13 @@ export default function Projects({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+  /**
+   * Topology/connector/graph/auto-layout helpers commit through the same
+   * editorReducer stack. Omitting selectedIds resets multi-select (TVD-39).
+   */
   function replaceDocument(next: ProjectDocument, selectedId: string) {
     if (busyRef.current || !editor) return;
-    setEditors((previous) => {
-      const current = own(previous, workflowId);
-      if (!current) return previous;
-      // Palette / graph edits own a single focus node — drop stale multi-select.
-      return {
-        ...previous,
-        [workflowId]: commitDocument(
-          current.past,
-          current.document,
-          next,
-          selectedId,
-          [selectedId],
-        ),
-      };
-    });
-    setValidationIssues([]);
+    edit({ type: "replace", document: next, selectedId });
     setError("");
   }
   function property(field: keyof Draft, value: string) {
