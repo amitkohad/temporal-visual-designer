@@ -274,9 +274,7 @@ describe("local designer document", () => {
     const next = {
       nodes: original.document.nodes,
       edges: original.document.edges.map((edge) =>
-        edge.id === "decision-approved"
-          ? { ...edge, target: "status" }
-          : edge,
+        edge.id === "decision-approved" ? { ...edge, target: "status" } : edge,
       ),
     };
     const replaced = editorReducer(original, {

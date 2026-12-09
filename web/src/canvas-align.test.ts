@@ -64,11 +64,7 @@ describe("canvas align and distribute", () => {
   });
 
   it("snaps centers to the canvas grid", () => {
-    const snapped = snapNodesToGrid(
-      [{ id: "a", x: 113, y: 251 }],
-      ["a"],
-      24,
-    )!;
+    const snapped = snapNodesToGrid([{ id: "a", x: 113, y: 251 }], ["a"], 24)!;
     expect(snapped[0]).toEqual({ id: "a", x: 120, y: 240 });
   });
 

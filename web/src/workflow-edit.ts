@@ -7,15 +7,12 @@ import type {
   VisualKind,
 } from "./model";
 import { isIdentifier, isObject, type JsonObject } from "./project-api";
-import { HTTP_JSON_ACTIVITY_REF, SQL_QUERY_ACTIVITY_REF } from "./graph-contract";
 import {
-  BLOB_GET_ACTIVITY_REF,
-  BLOB_PUT_ACTIVITY_REF,
-} from "./blob-contract";
-import {
-  blobGetMappingFields,
-  blobPutMappingFields,
-} from "./blob-edit";
+  HTTP_JSON_ACTIVITY_REF,
+  SQL_QUERY_ACTIVITY_REF,
+} from "./graph-contract";
+import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
+import { blobGetMappingFields, blobPutMappingFields } from "./blob-edit";
 import { childWorkflowWireNode } from "./child-workflow";
 import {
   BRANCH_PORT,

@@ -74,10 +74,7 @@ import {
 import { RetryPolicyEditor } from "./RetryPolicyEditor";
 import VariablesEditor from "./VariablesEditor";
 import { insertSetDataStep } from "./variables-edit";
-import {
-  BlobGetStepEditor,
-  BlobPutStepEditor,
-} from "./BlobStepEditor";
+import { BlobGetStepEditor, BlobPutStepEditor } from "./BlobStepEditor";
 import { insertBlobGetStep, insertBlobPutStep } from "./blob-edit";
 import {
   insertGraphDecision,

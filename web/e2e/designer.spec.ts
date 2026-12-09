@@ -113,7 +113,9 @@ test("inspector nudge undoes and redoes as one canvas history step", async ({
   const beforeLeft = await node.evaluate((el) =>
     Number.parseFloat((el as HTMLElement).style.left || "0"),
   );
-  await page.getByRole("button", { name: "Move step right", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Move step right", exact: true })
+    .click();
   await expect
     .poll(async () =>
       node.evaluate((el) =>
