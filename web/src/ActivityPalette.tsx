@@ -156,6 +156,11 @@ export default function ActivityPalette({
                   ◷
                 </span>
               )}
+              {entry.kind === "delay_until" && (
+                <span aria-hidden="true" className="activity-card-glyph">
+                  ▣
+                </span>
+              )}
               {(entry.kind === "blob_get" || entry.kind === "blob_put") && (
                 <span aria-hidden="true" className="activity-card-glyph">
                   ▤
@@ -209,6 +214,13 @@ export default function ActivityPalette({
                 Wait is proof.v1 only (ADR 0073 rejects wait in graph.v1).
                 Remove Decision, parallel, and join to use a durable timer, or
                 keep Wait on a linear proof workflow.
+              </span>
+            )}
+            {blockedByGraph && entry.kind === "delay_until" && (
+              <span>
+                Delay until is proof.v1 only (ADR 0073 rejects wait in
+                graph.v1). Remove Decision, parallel, and join to use a calendar
+                wait on a linear proof workflow.
               </span>
             )}
             {blockedByGraph &&

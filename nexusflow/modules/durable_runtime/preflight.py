@@ -17,6 +17,7 @@ from nexusflow.modules.durable_runtime.form_inputs import (
 )
 from nexusflow.modules.durable_runtime.task_approval import parse_task_approval
 from nexusflow.modules.durable_runtime.types import ExecutionPlan, ReleaseBinding, Step
+from nexusflow.modules.durable_runtime.wait_until import calendar_wait_fields
 
 MAX_DEFINITION_BYTES = 131072
 
@@ -172,18 +173,28 @@ def _compile_plan(
             )
         if node.kind not in {"start", "end", "activity", "approval", "wait", "child_workflow"}:
             raise PlanError("Node kind is not supported by this proof")
-        delay = node.input_mapping.get("seconds", 0)
         delay_seconds = 0.0
-        if node.kind == "wait" and (
-            isinstance(delay, bool)
-            or not isinstance(delay, int | float)
-            or not math.isfinite(delay)
-            or not 0 <= delay <= 86400
-        ):
-            raise PlanError("Wait requires finite seconds between 0 and 86400")
         if node.kind == "wait":
-            assert isinstance(delay, int | float)
-            delay_seconds = float(delay)
+            mapping = node.input_mapping
+            has_until = "until" in mapping or "timezone" in mapping
+            has_seconds = "seconds" in mapping
+            if has_until and has_seconds:
+                raise PlanError("Wait cannot combine seconds with until/timezone")
+            if has_until:
+                try:
+                    calendar_wait_fields(mapping)
+                except ValueError as error:
+                    raise PlanError(str(error)) from error
+            else:
+                delay = mapping.get("seconds", 0)
+                if (
+                    isinstance(delay, bool)
+                    or not isinstance(delay, int | float)
+                    or not math.isfinite(delay)
+                    or not 0 <= delay <= 86400
+                ):
+                    raise PlanError("Wait requires finite seconds between 0 and 86400")
+                delay_seconds = float(delay)
         if node.kind == "child_workflow":
             target = node.input_mapping.get("workflow_id")
             if not isinstance(target, str) or not target:

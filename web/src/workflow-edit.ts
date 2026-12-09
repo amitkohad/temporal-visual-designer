@@ -22,10 +22,14 @@ import {
   branchNumber,
   decisionMappingFields,
   decisionPorts,
+  defaultDelayUntilConfig,
+  delayUntilConfigProblem,
+  delayUntilMappingFields,
   httpMappingFields,
   jsonMapMappingFields,
   sqlMappingFields,
 } from "./workflow-edit-wire";
+import type { DelayUntilConfig } from "./model";
 import { retryPolicyWire, sameRetryPolicyWire } from "./retry-policy";
 import { defaultVariableAssign, variableMappingFields } from "./variables-edit";
 
@@ -39,6 +43,7 @@ const visualToWire: Partial<Record<VisualKind, string>> = {
   approval: "approval",
   decision: "decision",
   timer: "wait",
+  delay_until: "wait",
   http: "activity",
   sql: "activity",
   json_map: "activity",
@@ -59,6 +64,7 @@ export type AllocatableKind =
   | "sql"
   | "json_map"
   | "sql_execute"
+  | "delay_until"
   | "parallel"
   | "join"
   | "update";
@@ -93,6 +99,7 @@ export function topologyKey(document: ProjectDocument): string {
       node.decisionConfig ?? null,
       node.onReject ?? null,
       node.wait ?? null,
+      node.delayUntil ?? null,
       node.childWorkflow ?? null,
       node.policy ?? null,
       node.variable ?? null,
@@ -134,6 +141,87 @@ export function setWaitSeconds(
         item.id === nodeId ? { ...item, wait: { seconds } } : item,
       ),
       edges: document.edges,
+    },
+  };
+}
+
+export function setDelayUntilConfig(
+  document: ProjectDocument,
+  nodeId: string,
+  config: DelayUntilConfig,
+):
+  | { ok: true; document: ProjectDocument; selectedId: string }
+  | { ok: false; message: string } {
+  const node = document.nodes.find((item) => item.id === nodeId);
+  if (!node || node.kind !== "delay_until")
+    return { ok: false, message: "Select a Delay until step." };
+  const problem = delayUntilConfigProblem(config);
+  if (problem) return { ok: false, message: problem };
+  return {
+    ok: true,
+    selectedId: nodeId,
+    document: {
+      nodes: document.nodes.map((item) =>
+        item.id === nodeId
+          ? {
+              ...item,
+              delayUntil: { until: config.until, timezone: config.timezone },
+            }
+          : item,
+      ),
+      edges: document.edges,
+    },
+  };
+}
+
+export function insertDelayUntilStep(
+  document: ProjectDocument,
+  afterId: string,
+):
+  | { ok: true; document: ProjectDocument; selectedId: string }
+  | { ok: false; message: string } {
+  if (!canInsertAfter(document, afterId))
+    return {
+      ok: false,
+      message:
+        "Select a step with exactly one outgoing path to insert after it.",
+    };
+  if (document.nodes.length >= NODE_LIMIT)
+    return { ok: false, message: "This workflow already has 50 steps." };
+  const source = document.nodes.find((item) => item.id === afterId);
+  const outgoing = document.edges.find((edge) => edge.source === afterId);
+  if (!source || !outgoing)
+    return {
+      ok: false,
+      message:
+        "Select a step with exactly one outgoing path to insert after it.",
+    };
+  const id = allocateStepId(document, "delay_until");
+  const node: ProjectNode = {
+    id,
+    kind: "delay_until",
+    label: "Delay until",
+    description: "Wait until a wall-clock datetime",
+    x: Math.max(80, Math.min(1090, source.x)),
+    y: Math.max(40, Math.min(740, source.y + 96)),
+    delayUntil: defaultDelayUntilConfig(),
+  };
+  return {
+    ok: true,
+    selectedId: id,
+    document: {
+      nodes: [...document.nodes, node],
+      edges: [
+        ...document.edges.map((edge) =>
+          edge.id === outgoing.id ? { ...edge, target: id } : edge,
+        ),
+        {
+          id: `${id}-next`,
+          source: id,
+          target: outgoing.target,
+          ...(outgoing.targetPort ? { targetPort: outgoing.targetPort } : {}),
+        },
+      ],
     },
   };
 }
@@ -815,13 +903,21 @@ export function rebuildWorkflowFromDocument(
         };
       }
       if (wireKind === "wait") {
+        if (node.kind === "delay_until") {
+          const config = node.delayUntil ?? defaultDelayUntilConfig();
+          return {
+            ...existing,
+            node_id: node.id,
+            kind: wireKind,
+            input_mapping: delayUntilMappingFields(config),
+          };
+        }
         const seconds = node.wait?.seconds ?? 60;
         return {
           ...existing,
           node_id: node.id,
           kind: wireKind,
           input_mapping: {
-            ...priorMapping(existing),
             seconds,
           },
         };
@@ -866,13 +962,17 @@ export function rebuildWorkflowFromDocument(
     }
     const created = defaultWireNode(wireKind, node.id, workflow);
     if (wireKind === "wait") {
+      if (node.kind === "delay_until") {
+        const config = node.delayUntil ?? defaultDelayUntilConfig();
+        return {
+          ...created,
+          input_mapping: delayUntilMappingFields(config),
+        };
+      }
       const seconds = node.wait?.seconds ?? 60;
       return {
         ...created,
-        input_mapping: {
-          ...(created.input_mapping as JsonObject),
-          seconds,
-        },
+        input_mapping: { seconds },
       };
     }
     if (wireKind === "set_data") {

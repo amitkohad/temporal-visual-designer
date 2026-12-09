@@ -5,7 +5,7 @@ import {
 } from "./activity-palette";
 
 describe("Designer Activity palette entries", () => {
-  it("exposes HTTP, Decision, SQL Query, SQL Execute, JSON map, Wait, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
+  it("exposes HTTP, Decision, SQL Query, SQL Execute, JSON map, Wait, Delay until, Blob get/put, Child Workflow, Variables, and Retry as first-class palette entries", () => {
     expect(DESIGNER_PALETTE_ENTRIES.map((entry) => entry.kind)).toEqual([
       "http",
       "decision",
@@ -13,6 +13,7 @@ describe("Designer Activity palette entries", () => {
       "sql_execute",
       "json_map",
       "wait",
+      "delay_until",
       "blob_get",
       "blob_put",
       "child_workflow",
@@ -52,6 +53,14 @@ describe("Designer Activity palette entries", () => {
     );
     const wait = DESIGNER_PALETTE_ENTRIES.find((e) => e.kind === "wait")!;
     expect(wait.proofOnly).toBe(true);
+    const delayUntil = DESIGNER_PALETTE_ENTRIES.find(
+      (e) => e.kind === "delay_until",
+    )!;
+    expect(delayUntil.label).toBe("Delay until");
+    expect(delayUntil.proofOnly).toBe(true);
+    expect(delayUntil.keywords).toEqual(
+      expect.arrayContaining(["calendar", "timezone", "until"]),
+    );
     const blobGet = DESIGNER_PALETTE_ENTRIES.find(
       (e) => e.kind === "blob_get",
     )!;
@@ -92,6 +101,16 @@ describe("Designer Activity palette entries", () => {
         (e) => e.kind,
       ),
     ).toEqual(["wait"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "calendar").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["delay_until"]);
+    expect(
+      filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "timezone").map(
+        (e) => e.kind,
+      ),
+    ).toEqual(["delay_until"]);
     expect(
       filterPaletteEntries(DESIGNER_PALETTE_ENTRIES, "subworkflow").map(
         (e) => e.kind,

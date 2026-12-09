@@ -16,8 +16,9 @@ graph.v1**. Wait stays on the existing **proof.v1** path:
 | Runtime | Existing Temporal timer / `waiting_timer` proof semantics |
 
 Honest UX: the Activity palette disables Wait once Decision / parallel / join force
-`graph.v1`, with copy that cites ADR 0073. Calendar “delay until” is out of scope
-(separate tracked task); only duration-in-seconds is configurable here.
+`graph.v1`, with copy that cites ADR 0073. Calendar “delay until” ships as a
+separate palette entry ([implementation-delay-until-calendar.md](./implementation-delay-until-calendar.md));
+only duration-in-seconds is configurable on Wait.
 
 ## What shipped
 
@@ -46,7 +47,7 @@ Covered acceptance:
 
 ## Not verified / remaining
 
-- Calendar “delay until” authoring (separate task).
+- Calendar “delay until” authoring (shipped separately; see [implementation-delay-until-calendar.md](./implementation-delay-until-calendar.md)).
 - `wait` as a first-class graph.v1 kind (explicitly deferred; would need ADR 0073 change).
 - Real Temporal / launcher acceptance of palette-authored Wait (existing proof timer
   integration remains prior evidence; this PR claims Designer palette UX + fake HTTP).

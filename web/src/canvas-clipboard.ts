@@ -23,6 +23,7 @@ export type ClipboardResult<T> = ClipboardOk<T> | ClipboardErr;
 
 const PROOF_ONLY_KINDS = new Set<ProjectNode["kind"]>([
   "timer",
+  "delay_until",
   "subworkflow",
   "update",
   "sql",

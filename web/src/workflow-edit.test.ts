@@ -12,6 +12,8 @@ import {
   reorderDesignerStep,
   sameTopology,
   setDecisionRoute,
+  insertDelayUntilStep,
+  setDelayUntilConfig,
   setWaitSeconds,
 } from "./workflow-edit";
 import type { JsonObject } from "./project-api";
@@ -220,6 +222,43 @@ describe("workflow edit helpers", () => {
     expect(
       next.document.nodes.find((node) => node.id === "timer-1")?.wait,
     ).toEqual({ seconds: 15 });
+  });
+
+  it("inserts delay_until and rebuilds calendar wait mapping", () => {
+    const inserted = insertDelayUntilStep(linear(), "manager");
+    expect(inserted.ok).toBe(true);
+    if (!inserted.ok) return;
+    const node = inserted.document.nodes.find(
+      (item) => item.kind === "delay_until",
+    )!;
+    expect(node.id).toBe("delay_until-1");
+    expect(node.delayUntil).toEqual({
+      until: "2099-01-01T09:00:00",
+      timezone: "UTC",
+    });
+    const configured = setDelayUntilConfig(inserted.document, node.id, {
+      until: "2026-12-10T09:30:00",
+      timezone: "Asia/Kolkata",
+    });
+    expect(configured.ok).toBe(true);
+    if (!configured.ok) return;
+    const rebuilt = rebuildWorkflowFromDocument(wire(), configured.document);
+    const mapped = (rebuilt.nodes as JsonObject[]).find(
+      (item) => item.node_id === "delay_until-1",
+    );
+    expect(mapped).toMatchObject({
+      kind: "wait",
+      input_mapping: {
+        until: "2026-12-10T09:30:00",
+        timezone: "Asia/Kolkata",
+      },
+    });
+    expect(
+      setDelayUntilConfig(inserted.document, node.id, {
+        until: "2026-12-10T09:30:00Z",
+        timezone: "UTC",
+      }).ok,
+    ).toBe(false);
   });
 
   it("rebuilds executable workflow JSON for inserted set_data Variables steps", () => {

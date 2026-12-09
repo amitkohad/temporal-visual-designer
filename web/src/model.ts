@@ -19,7 +19,8 @@ export type VisualKind =
   | "parallel"
   | "join"
   | "blob_get"
-  | "blob_put";
+  | "blob_put"
+  | "delay_until";
 
 /** Minimal decision route subset — approval outcome only; not a general expression language. */
 export type DecisionRoute = {
@@ -133,6 +134,17 @@ export interface WaitConfig {
   seconds: number;
 }
 
+/**
+ * proof.v1 calendar delay-until (ADR 0078). Wire kind remains `wait` with
+ * `{ until, timezone }` instead of `{ seconds }`.
+ */
+export interface DelayUntilConfig {
+  /** Naive local wall clock YYYY-MM-DDTHH:MM:SS (no Z/offset). */
+  until: string;
+  /** IANA timezone id. */
+  timezone: string;
+}
+
 /** proof.v1 child_workflow binding. ADR 0073 rejects child_workflow in graph.v1. */
 export interface ChildWorkflowConfig {
   workflowId: string;
@@ -191,8 +203,10 @@ export interface DesignerNode<K extends string = NodeKind> {
   decisionConfig?: DecisionConfig;
   /** Present on approval nodes whose wire input_mapping declares on_reject. */
   onReject?: ApprovalOnReject;
-  /** Present on timer nodes (wire kind wait); proof.v1 only. */
+  /** Present on timer nodes (wire kind wait / seconds); proof.v1 only. */
   wait?: WaitConfig;
+  /** Present on delay_until nodes (wire kind wait / until+timezone); proof.v1 only. */
+  delayUntil?: DelayUntilConfig;
   /** Present on subworkflow nodes (wire kind child_workflow); proof.v1 only. */
   childWorkflow?: ChildWorkflowConfig;
   /** Present on http / blob activity nodes; maps to wire Node.policy. */

@@ -28,10 +28,11 @@ import {
   type RulePatch,
 } from "./workflow-edit-graph";
 import { setSqlExecuteConfig } from "./sql-execute-edit";
-import { setWaitSeconds } from "./workflow-edit";
-import { isObject } from "./project-api";
+import { setDelayUntilConfig, setWaitSeconds } from "./workflow-edit";
 import {
   CONDITION_OPERATORS,
+  defaultDelayUntilConfig,
+  delayUntilConfigProblem,
   formatRight,
   HTTP_METHODS,
   MAX_BRANCHES,
@@ -39,6 +40,7 @@ import {
   MIN_BRANCHES,
   parseRightText,
 } from "./workflow-edit-wire";
+import { isObject } from "./project-api";
 
 export type GraphRun = (
   operation: (document: ProjectDocument) => GraphEditResult,
@@ -1084,7 +1086,8 @@ export function WaitDurationEditor({
         Uses Temporal timer semantics on the proof.v1 runtime (<code>wait</code>{" "}
         with <code>seconds</code>). ADR 0073 rejects wait in graph.v1 — keep
         this step on a linear proof workflow, or remove Decision/parallel/join
-        before activating.
+        before activating. For a wall-clock datetime, use{" "}
+        <strong>Delay until</strong> instead.
       </p>
       {graphRuntime && (
         <p className="project-notice" role="status">
@@ -1135,6 +1138,100 @@ export function WaitDurationEditor({
         )}
         <button type="submit" disabled={disabled}>
           Apply duration
+        </button>
+      </form>
+    </section>
+  );
+}
+
+export function DelayUntilEditor({
+  node,
+  disabled,
+  graphRuntime,
+  run,
+}: {
+  node: ProjectNode;
+  disabled: boolean;
+  graphRuntime: boolean;
+  run: GraphRun;
+}) {
+  const config = node.delayUntil ?? defaultDelayUntilConfig();
+  const [until, setUntil] = useState(config.until);
+  const [timezone, setTimezone] = useState(config.timezone);
+  const [problem, setProblem] = useState("");
+  return (
+    <section
+      className="graph-editor delay-until-authoring"
+      aria-label="Delay until calendar"
+    >
+      <h4>Delay until (calendar)</h4>
+      <p className="decision-limit">
+        Uses Temporal timer semantics on proof.v1 (<code>wait</code> with{" "}
+        <code>until</code> + <code>timezone</code>). Wall clock is naive{" "}
+        <code>YYYY-MM-DDTHH:MM:SS</code> in an IANA zone; the runtime sleeps the
+        remaining duration from Temporal <code>workflow.now()</code>. ADR 0073
+        rejects wait in graph.v1. Duration-only delays stay on{" "}
+        <strong>Wait</strong>.
+      </p>
+      {graphRuntime && (
+        <p className="project-notice" role="status">
+          This workflow already uses graph.v1 control nodes. Delay until will be
+          rejected at graph validation until those nodes are removed.
+        </p>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = { until: until.trim(), timezone: timezone.trim() };
+          const issue = delayUntilConfigProblem(next);
+          if (issue) {
+            setProblem(issue);
+            return;
+          }
+          setProblem("");
+          run(
+            (current) => setDelayUntilConfig(current, node.id, next),
+            `Delay until set to ${next.until} (${next.timezone}).`,
+          );
+        }}
+      >
+        <label htmlFor={`${node.id}-delay-until`}>
+          Until (local wall clock)
+        </label>
+        <input
+          id={`${node.id}-delay-until`}
+          value={until}
+          disabled={disabled}
+          placeholder="2099-01-01T09:00:00"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={19}
+          onChange={(event) => {
+            setUntil(event.target.value);
+            setProblem("");
+          }}
+        />
+        <label htmlFor={`${node.id}-delay-timezone`}>Timezone (IANA)</label>
+        <input
+          id={`${node.id}-delay-timezone`}
+          value={timezone}
+          disabled={disabled}
+          placeholder="UTC"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={64}
+          onChange={(event) => {
+            setTimezone(event.target.value);
+            setProblem("");
+          }}
+        />
+        {problem && (
+          <p className="project-notice" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit" disabled={disabled}>
+          Apply delay until
         </button>
       </form>
     </section>

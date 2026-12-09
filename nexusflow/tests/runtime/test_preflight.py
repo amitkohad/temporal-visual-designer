@@ -198,6 +198,39 @@ def test_compiles_wait_and_activity_policy(definition, binding, scope):
     assert plan.steps[2].non_retryable_error_types == ("ValidationError",)
 
 
+def test_compiles_calendar_wait_until(definition, binding, scope):
+    definition["nodes"][1].update(
+        kind="wait",
+        input_mapping={"until": "2026-12-10T09:30:00", "timezone": "Asia/Kolkata"},
+    )
+    plan = compile_plan(json.dumps(definition), binding, scope)
+    assert plan.steps[1].kind == "wait"
+    assert plan.steps[1].delay_seconds == 0
+    assert json.loads(plan.steps[1].input_json) == {
+        "until": "2026-12-10T09:30:00",
+        "timezone": "Asia/Kolkata",
+    }
+
+
+def test_rejects_mixed_and_invalid_calendar_wait(definition, binding, scope):
+    definition["nodes"][1].update(
+        kind="wait",
+        input_mapping={
+            "seconds": 10,
+            "until": "2026-12-10T09:30:00",
+            "timezone": "UTC",
+        },
+    )
+    with pytest.raises(PlanError, match="cannot combine"):
+        compile_plan(json.dumps(definition), binding, scope)
+    definition["nodes"][1]["input_mapping"] = {
+        "until": "2026-12-10T09:30:00Z",
+        "timezone": "UTC",
+    }
+    with pytest.raises(PlanError, match="until"):
+        compile_plan(json.dumps(definition), binding, scope)
+
+
 def test_rejects_invalid_graph(definition, binding, scope):
     definition["edges"][0]["target_node_id"] = "missing"
     with pytest.raises(PlanError, match="Invalid workflow"):

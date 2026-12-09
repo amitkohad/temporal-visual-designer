@@ -12,6 +12,7 @@ import type {
   DecisionConfig,
   DecisionRule,
   HttpMethod,
+  DelayUntilConfig,
   HttpNodeConfig,
   JsonFieldMapping,
   JsonMapNodeConfig,
@@ -456,6 +457,59 @@ export function parseWaitConfig(mapping: unknown): { seconds: number } {
   )
     throw new Error();
   return { seconds };
+}
+
+/** Naive local wall clock YYYY-MM-DDTHH:MM:SS (ADR 0078). */
+export const DELAY_UNTIL_WALL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
+export const DELAY_UNTIL_TIMEZONE = /^[A-Za-z0-9_+\-]+(?:\/[A-Za-z0-9_+\-]+)*$/;
+
+export function isCalendarWaitMapping(mapping: unknown): boolean {
+  return isObject(mapping) && typeof mapping.until === "string";
+}
+
+export function delayUntilConfigProblem(
+  config: DelayUntilConfig,
+): string | null {
+  if (
+    typeof config.until !== "string" ||
+    !DELAY_UNTIL_WALL.test(config.until) ||
+    Number.isNaN(Date.parse(`${config.until}Z`))
+  )
+    return "Enter until as YYYY-MM-DDTHH:MM:SS (no timezone offset).";
+  if (
+    typeof config.timezone !== "string" ||
+    !config.timezone ||
+    config.timezone.length > 64 ||
+    !DELAY_UNTIL_TIMEZONE.test(config.timezone)
+  )
+    return "Enter an IANA timezone id (for example UTC or Asia/Kolkata).";
+  return null;
+}
+
+export function defaultDelayUntilConfig(): DelayUntilConfig {
+  return {
+    until: "2099-01-01T09:00:00",
+    timezone: "UTC",
+  };
+}
+
+export function parseDelayUntilConfig(mapping: unknown): DelayUntilConfig {
+  if (!isObject(mapping)) throw new Error();
+  if (typeof mapping.until !== "string" || typeof mapping.timezone !== "string")
+    throw new Error();
+  const config = {
+    until: mapping.until,
+    timezone: mapping.timezone,
+  };
+  if (delayUntilConfigProblem(config)) throw new Error();
+  return config;
+}
+
+export function delayUntilMappingFields(config: DelayUntilConfig): JsonObject {
+  return {
+    until: config.until,
+    timezone: config.timezone,
+  };
 }
 
 /** Parses a literal typed by an author: true/false, numbers, quoted text, else text. */

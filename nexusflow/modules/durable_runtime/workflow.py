@@ -31,6 +31,7 @@ from nexusflow.modules.durable_runtime.types import (
     TaskCreationCall,
     decode_child_plan,
 )
+from nexusflow.modules.durable_runtime.wait_until import sleep_timedelta_for_calendar
 
 
 @workflow.defn(name="NexusFlowProofV1")
@@ -167,7 +168,13 @@ class ProofWorkflow:
                 elif step.kind == "wait":
                     self.state = "waiting_timer"
                     self._event("waiting")
-                    await workflow.sleep(timedelta(seconds=step.delay_seconds))
+                    mapping = json.loads(step.input_json)
+                    if isinstance(mapping, dict) and "until" in mapping:
+                        await workflow.sleep(
+                            sleep_timedelta_for_calendar(mapping, workflow.now())
+                        )
+                    else:
+                        await workflow.sleep(timedelta(seconds=step.delay_seconds))
                 elif step.kind == "child_workflow":
                     await self._run_child(step, outputs)
                 if self.cancellation_requested:

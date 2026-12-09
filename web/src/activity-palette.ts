@@ -11,7 +11,8 @@
  * (`nexus.blob.get` / `nexus.blob.put`, ADR 0075) on proof.v1 only. SQL Query
  * is `nexus.sql.query` (ADR 0076) on proof.v1 only. SQL Execute is
  * `nexus.sql.execute` (ADR 0078) on proof.v1 only. JSON map is
- * `nexus.json.map` (ADR 0077) on proof.v1 only. Variables inserts
+ * `nexus.json.map` (ADR 0077) on proof.v1 only. Delay until is a calendar
+ * wait (ADR 0079) distinct from duration Wait. Variables inserts
  * proof-authoring `set_data` (visual update); ADR 0073 rejects set_data in
  * graph.v1.
  */
@@ -21,6 +22,7 @@ import { RETRY_PALETTE_ENTRY } from "./retry-palette";
 export type DesignerPaletteKind =
   | "decision"
   | "wait"
+  | "delay_until"
   | "http"
   | "sql"
   | "sql_execute"
@@ -132,6 +134,23 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     detail:
       "Durable delay with Temporal timer semantics (proof.v1; duration in seconds).",
     keywords: ["timer", "delay", "sleep", "duration", "seconds"],
+    outsideParallel: false,
+    proofOnly: true,
+  },
+  {
+    kind: "delay_until",
+    label: "Delay until",
+    detail:
+      "Wait until a wall-clock datetime in an IANA timezone (proof.v1 calendar wait).",
+    keywords: [
+      "calendar",
+      "datetime",
+      "until",
+      "timezone",
+      "schedule",
+      "wall-clock",
+      "iana",
+    ],
     outsideParallel: false,
     proofOnly: true,
   },
