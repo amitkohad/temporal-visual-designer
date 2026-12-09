@@ -68,9 +68,7 @@ class SQLConnectionService:
             if revision is not None:
                 _identifier(revision)
         except Exception:
-            raise ConnectionError(
-                "invalid_request", "Invalid SQL connection identifier"
-            ) from None
+            raise ConnectionError("invalid_request", "Invalid SQL connection identifier") from None
         return selected, actor
 
     @staticmethod
@@ -93,9 +91,7 @@ class SQLConnectionService:
                 selected, "SQL connection operation could not be completed"
             ) from None
         except Exception:
-            raise ConnectionError(
-                "unavailable", "SQL connection storage is unavailable"
-            ) from None
+            raise ConnectionError("unavailable", "SQL connection storage is unavailable") from None
 
     @staticmethod
     def _metadata(
@@ -161,9 +157,7 @@ class SQLConnectionService:
             expected_digest = digest(definition)
             expected_secret = snapshot.secret_reference is not None
         except Exception:
-            raise ConnectionError(
-                "invalid_request", "Invalid SQL connection definition"
-            ) from None
+            raise ConnectionError("invalid_request", "Invalid SQL connection definition") from None
 
         def operation() -> SQLConnectionMetadata:
             result = self._metadata(
@@ -215,9 +209,7 @@ class SQLConnectionService:
                 and (type(before_revision) is not int or not 1 <= before_revision < 2**63)
             )
         ):
-            raise ConnectionError(
-                "invalid_request", "Invalid SQL connection pagination"
-            ) from None
+            raise ConnectionError("invalid_request", "Invalid SQL connection pagination") from None
 
         def operation() -> SQLConnectionPage:
             page = self.repository.list(

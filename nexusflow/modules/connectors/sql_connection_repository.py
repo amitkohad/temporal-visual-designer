@@ -105,9 +105,7 @@ class SQLiteSQLConnectionRepository:
                     self._db.close()
                 except Exception:
                     pass
-            raise ConnectionError(
-                "unavailable", "SQL connection storage is unavailable"
-            ) from None
+            raise ConnectionError("unavailable", "SQL connection storage is unavailable") from None
 
     def close(self) -> None:
         with self._lock:

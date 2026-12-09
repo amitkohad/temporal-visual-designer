@@ -82,7 +82,11 @@ export function namedPortsForNode(
         .map((branch) => branch.port)
         .sort((left, right) => branchNumber(left) - branchNumber(right)) ?? [];
     return {
-      inputs: inputs.length ? inputs : fromFork.length ? fromFork : ["branch_1"],
+      inputs: inputs.length
+        ? inputs
+        : fromFork.length
+          ? fromFork
+          : ["branch_1"],
       outputs: ["out"],
     };
   }
@@ -539,11 +543,7 @@ export function completeConnectorDrop(
       targetPort,
     );
   }
-  const existing = edgeAtSourcePort(
-    document,
-    draft.sourceId,
-    draft.sourcePort,
-  );
+  const existing = edgeAtSourcePort(document, draft.sourceId, draft.sourcePort);
   if (existing) {
     return rewireEdge(document, existing.id, "target", targetId, targetPort);
   }

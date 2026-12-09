@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  BLOB_GET_ACTIVITY_REF,
-  BLOB_PUT_ACTIVITY_REF,
-} from "./blob-contract";
+import { BLOB_GET_ACTIVITY_REF, BLOB_PUT_ACTIVITY_REF } from "./blob-contract";
 import {
   blobGetConfigProblem,
   blobPutConfigProblem,

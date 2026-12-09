@@ -769,14 +769,14 @@ test("attaches Retry policy to an HTTP activity from the Activity palette", asyn
   const retry = page.getByRole("region", { name: "Retry policy" });
   await retry.getByLabel("Maximum attempts").fill("3");
   await retry.getByLabel("Backoff coefficient").fill("1.5");
-  await retry
-    .getByLabel(/Non-retryable error types/)
-    .fill("ValidationError");
+  await retry.getByLabel(/Non-retryable error types/).fill("ValidationError");
   await click(
     page,
     retry.getByRole("button", { name: "Apply retry policy", exact: true }),
   );
-  await expect(page.getByText(/Retry policy updated \(3 attempts/)).toBeVisible();
+  await expect(
+    page.getByText(/Retry policy updated \(3 attempts/),
+  ).toBeVisible();
   await click(page, page.getByRole("button", { name: "Save project" }));
   await expect(page.getByText("Saved project revision 2.")).toBeVisible();
   expect(writes).toHaveLength(1);

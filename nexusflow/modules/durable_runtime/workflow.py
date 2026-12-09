@@ -208,9 +208,7 @@ class ProofWorkflow:
             completion = mapping.get("completion", "await") if isinstance(mapping, dict) else None
             child_plan = decode_child_plan(step.child_plan_json)
         except (TypeError, ValueError, KeyError, UnicodeError) as error:
-            raise ApplicationError(
-                "Invalid child workflow plan", non_retryable=True
-            ) from error
+            raise ApplicationError("Invalid child workflow plan", non_retryable=True) from error
         if completion not in {"await", "abandon"}:
             raise ApplicationError("Invalid child completion mode", non_retryable=True)
         child_id = f"{workflow.info().workflow_id}:{step.node_id}"

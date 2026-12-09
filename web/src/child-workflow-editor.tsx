@@ -94,10 +94,10 @@ export function ChildWorkflowEditor({
     >
       <h4>Invoke Child Workflow</h4>
       <p className="decision-limit">
-        Starts another workflow from this project release as a Temporal child
-        (<code>child_workflow</code>). proof.v1 only — ADR 0073 rejects this kind
-        in graph.v1. Await waits for the child and propagates failure;
-        abandon uses <code>ParentClosePolicy.ABANDON</code> (fire-and-forget).
+        Starts another workflow from this project release as a Temporal child (
+        <code>child_workflow</code>). proof.v1 only — ADR 0073 rejects this kind
+        in graph.v1. Await waits for the child and propagates failure; abandon
+        uses <code>ParentClosePolicy.ABANDON</code> (fire-and-forget).
       </p>
       {graphRuntime && (
         <p className="project-notice" role="status">

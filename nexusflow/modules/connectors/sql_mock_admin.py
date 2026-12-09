@@ -42,7 +42,9 @@ class SQLMockFixtureAdmin:
         try:
             if type(request) is not SQLMockFixtureWrite:
                 request = SQLMockFixtureWrite.model_validate(
-                    request.model_dump(mode="python") if hasattr(request, "model_dump") else request,
+                    request.model_dump(mode="python")
+                    if hasattr(request, "model_dump")
+                    else request,
                     strict=True,
                 )
             if request.row_count > request.max_rows:

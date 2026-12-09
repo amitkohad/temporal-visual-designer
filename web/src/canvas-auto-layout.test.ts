@@ -70,7 +70,9 @@ describe("canvas-auto-layout", () => {
     expect(
       layoutUnchanged(
         laidOut,
-        new Map(laidOut.nodes.map((node) => [node.id, { x: node.x, y: node.y }])),
+        new Map(
+          laidOut.nodes.map((node) => [node.id, { x: node.x, y: node.y }]),
+        ),
       ),
     ).toBe(true);
   });
@@ -96,9 +98,13 @@ describe("canvas-auto-layout", () => {
     const decision = laidOut.nodes.find((node) => node.kind === "decision")!;
     const outs = laidOut.edges
       .filter((edge) => edge.source === decision.id)
-      .sort((left, right) => (left.label ?? "").localeCompare(right.label ?? ""));
+      .sort((left, right) =>
+        (left.label ?? "").localeCompare(right.label ?? ""),
+      );
     expect(outs.length).toBeGreaterThanOrEqual(2);
-    const leftTarget = laidOut.nodes.find((node) => node.id === outs[0]!.target)!;
+    const leftTarget = laidOut.nodes.find(
+      (node) => node.id === outs[0]!.target,
+    )!;
     const rightTarget = laidOut.nodes.find(
       (node) => node.id === outs[outs.length - 1]!.target,
     )!;

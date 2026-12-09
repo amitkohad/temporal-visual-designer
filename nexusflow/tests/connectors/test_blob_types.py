@@ -128,12 +128,8 @@ def test_get_and_put_outputs_are_status_summaries_without_body():
 
 
 def test_non_found_and_non_written_omit_content_summary_fields():
-    missing = BlobGetActivityOutput(
-        operation_id="op-1", execution_mode="live", status="not_found"
-    )
-    conflict = BlobPutActivityOutput(
-        operation_id="op-1", execution_mode="live", status="conflict"
-    )
+    missing = BlobGetActivityOutput(operation_id="op-1", execution_mode="live", status="not_found")
+    conflict = BlobPutActivityOutput(operation_id="op-1", execution_mode="live", status="conflict")
     assert missing.content_digest is None and missing.content_bytes is None
     assert conflict.content_digest is None and conflict.content_bytes is None
     with pytest.raises(ValidationError):

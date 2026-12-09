@@ -28,9 +28,7 @@ def mock_input(**changes):
 
 def test_accepts_select_and_with_statements():
     assert mock_input(statement="SELECT 1").statement == "SELECT 1"
-    assert mock_input(statement="WITH x AS (SELECT 1) SELECT * FROM x").statement.startswith(
-        "WITH"
-    )
+    assert mock_input(statement="WITH x AS (SELECT 1) SELECT * FROM x").statement.startswith("WITH")
 
 
 @pytest.mark.parametrize(

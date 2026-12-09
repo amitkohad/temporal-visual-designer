@@ -82,14 +82,7 @@ export const DESIGNER_PALETTE_ENTRIES: readonly DesignerPaletteEntry[] = [
     label: "SQL Query",
     detail:
       "Parameterized READ query against a Dev SQL mock fixture (proof.v1; not graph.v1).",
-    keywords: [
-      "sql",
-      "query",
-      "select",
-      "database",
-      "mock",
-      "nexus.sql.query",
-    ],
+    keywords: ["sql", "query", "select", "database", "mock", "nexus.sql.query"],
     outsideParallel: false,
     proofOnly: true,
   },

@@ -88,9 +88,8 @@ describe("child-workflow config", () => {
       ),
     ).toMatch(/exists/i);
     expect(
-      childWorkflowMappingFields(
-        defaultChildWorkflowConfig("helper"),
-      ).workflow_id,
+      childWorkflowMappingFields(defaultChildWorkflowConfig("helper"))
+        .workflow_id,
     ).toBe("helper");
   });
 
