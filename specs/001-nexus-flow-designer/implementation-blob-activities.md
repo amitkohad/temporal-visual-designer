@@ -48,11 +48,34 @@ cd web && npx vitest run src/activity-palette.test.ts src/blob-edit.test.ts \
   src/workflow-edit.test.ts src/project-projection.test.ts
 ```
 
+## Digest / format follow-up (TVD blob mock digest)
+
+`blob_scenario_digest` and `StaticBlobMockScenarios` now take an explicit
+`max_bytes` (default `HARD_MAX_BYTES` = 4 MiB) so fixture digests for bodies
+above the 1 MiB executor default still match when the executor ceiling is raised.
+`BlobMockExecutor` passes `self.max_bytes` into digest comparison.
+
+Recorded locally on the follow-up branch: **59** blob pytest cases green
+(`test_blob_mock_execution` + get/put/types); **46** Vitest cases green on
+`workflow-edit` / `project-projection` / `blob-edit`.
+
+```sh
+uv run pytest -q nexusflow/tests/connectors/test_blob_mock_execution.py \
+  nexusflow/tests/connectors/test_blob_types.py \
+  nexusflow/tests/connectors/test_blob_get_activity.py \
+  nexusflow/tests/connectors/test_blob_put_activity.py
+cd web && npx vitest run src/workflow-edit.test.ts \
+  src/project-projection.test.ts src/blob-edit.test.ts
+```
+
+Honest limits for this follow-up: pure mock-executor + Vitest wire/projection
+coverage only — not Temporal registration, live object stores, or browser
+acceptance.
+
 ## Not verified / remaining
 
 - Live Azure Blob / S3 / GCS providers and secret resolution
 - Persistent blob fixture SQLite / Connections admin UI
 - Temporal proof/graph worker registration for blob activities
 - `graph.v1` allow-list widening (ADR 0073 remains HTTP-mock-only)
-- Sibling SQL / JSON / calendar connectors
 - Full F08-A01–A05 browser/production acceptance
