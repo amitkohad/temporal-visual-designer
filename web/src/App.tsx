@@ -20,6 +20,15 @@ import { editorReducer, initialState } from "./model";
 import type { DesignerNode } from "./model";
 import type { ProjectConnection } from "./project-api";
 import type { ExecutionProgress } from "./graph-contract";
+import CanvasAlignControls from "./CanvasAlignControls";
+import {
+  alignNodes,
+  distributeNodes,
+  snapNodesToGrid,
+  toAlignableNodes,
+  type AlignCommand,
+  type DistributeCommand,
+} from "./canvas-align";
 
 const baseline = JSON.stringify(initialState().document);
 const activityKinds = [
@@ -330,6 +339,53 @@ function SampleWorkspace({
   }
   function moveMany(ids: string[], dx: number, dy: number) {
     dispatch({ type: "moveMany", ids, dx, dy });
+  }
+  function placeSelection(
+    build: () =>
+      | ReturnType<typeof alignNodes>
+      | ReturnType<typeof distributeNodes>
+      | ReturnType<typeof snapNodesToGrid>,
+    noticeText: string,
+  ) {
+    const positions = build();
+    if (!positions) {
+      setNotice("Nothing to change for the current selection.");
+      return;
+    }
+    dispatch({ type: "placeMany", positions });
+    setNotice(noticeText);
+  }
+  function alignSelection(command: AlignCommand) {
+    placeSelection(
+      () =>
+        alignNodes(
+          toAlignableNodes(state.document.nodes),
+          state.selectedIds,
+          command,
+        ),
+      `Aligned ${state.selectedIds.length} steps (${command}).`,
+    );
+  }
+  function distributeSelection(command: DistributeCommand) {
+    placeSelection(
+      () =>
+        distributeNodes(
+          toAlignableNodes(state.document.nodes),
+          state.selectedIds,
+          command,
+        ),
+      `Distributed ${state.selectedIds.length} steps (${command}).`,
+    );
+  }
+  function snapSelectionToGrid() {
+    placeSelection(
+      () =>
+        snapNodesToGrid(
+          toAlignableNodes(state.document.nodes),
+          state.selectedIds,
+        ),
+      `Snapped ${state.selectedIds.length} step${state.selectedIds.length === 1 ? "" : "s"} to the grid.`,
+    );
   }
   const nodeLabel = (id: string) =>
     state.document.nodes.find((node) => node.id === id)?.label ?? id;
@@ -760,6 +816,12 @@ function SampleWorkspace({
                 ))}
               </div>
             </fieldset>
+            <CanvasAlignControls
+              selectedCount={state.selectedIds.length}
+              onAlign={alignSelection}
+              onDistribute={distributeSelection}
+              onSnapToGrid={snapSelectionToGrid}
+            />
             <p className="support-copy">
               Labels and layout only. Rules, assignments and activity settings
               are not connected.
