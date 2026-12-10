@@ -18,7 +18,12 @@ import type {
   JsonMapNodeConfig,
   SqlNodeConfig,
 } from "./model";
-import { isIdentifier, isObject, type JsonObject } from "./project-api";
+import {
+  isIdentifier,
+  isObject,
+  type JsonObject,
+  type JsonValue,
+} from "./project-api";
 
 export const HTTP_METHODS: readonly HttpMethod[] = [
   "GET",
@@ -248,7 +253,7 @@ export function sqlMappingFields(config: SqlNodeConfig): JsonObject {
     execution_mode: "mock",
     fixture_digest: config.fixtureDigest,
     statement: config.statement,
-    parameters: (config.parameters ?? {}) as JsonObject | unknown[],
+    parameters: (config.parameters ?? {}) as JsonValue,
     max_rows: config.maxRows,
     max_cell_chars: config.maxCellChars,
   };

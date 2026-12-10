@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorReducer, type DesignerDocument } from "./model";
+import { editorReducer, type ProjectDocument } from "./model";
 import {
   canDeleteStep,
   canInsertAfter,
@@ -18,7 +18,7 @@ import {
 } from "./workflow-edit";
 import type { JsonObject } from "./project-api";
 
-function linear(): DesignerDocument {
+function linear(): ProjectDocument {
   return {
     nodes: [
       {
