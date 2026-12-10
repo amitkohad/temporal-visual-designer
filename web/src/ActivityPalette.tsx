@@ -202,6 +202,8 @@ export default function ActivityPalette({
                 JSON map is proof.v1 only (ADR 0073 keeps graph.v1
                 HTTP-mock-only). Remove Decision, parallel, and join to use JSON
                 map on a linear proof workflow.
+              </span>
+            )}
             {blockedByGraph && entry.kind === "sql_execute" && (
               <span>
                 SQL Execute is proof.v1 only (ADR 0073 rejects non-HTTP

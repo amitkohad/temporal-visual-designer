@@ -91,10 +91,12 @@ test("shift-click multi-select and drag reposition keep edges live", async ({
   const afterDecision = await decision.boundingBox();
   expect(afterApproval!.x).toBeGreaterThan(beforeApproval!.x + 40);
   expect(afterDecision!.x).toBeGreaterThan(beforeDecision!.x + 40);
-  await expect(page.locator('[data-edge-id="decision-approved"]')).toHaveCount(
-    1,
-  );
-  await expect(page.locator('[data-edge-id="start-approval"]')).toHaveCount(1);
+  await expect(
+    page.locator('path.canvas-edge-hit[data-edge-id="decision-approved"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('path.canvas-edge-hit[data-edge-id="start-approval"]'),
+  ).toHaveCount(1);
   await approval.press("ArrowLeft");
   const nudged = await approval.boundingBox();
   expect(nudged!.x).toBeLessThan(afterApproval!.x);

@@ -1,7 +1,8 @@
 # Implementation evidence: Canvas pan, zoom, and minimap (TVD-32)
 
-Status: implemented and verified against **Vitest/jsdom only**. Not Chromium UX
-sign-off, WCAG/AT certification, or production browser acceptance.
+Status: implemented and verified against **Vitest/jsdom** and **Playwright Chromium
+local sample** (TVD-36 space-pan / wheel zoom / Fit / minimap). Not WCAG/AT
+certification or production browser acceptance.
 
 ## Scope delivered
 
@@ -40,7 +41,8 @@ npm run build
 
 ## Non-claims
 
-- jsdom pan/zoom ≠ Playwright Chromium or assistive-technology certification.
+- Chromium sample path (TVD-36) ≠ assistive-technology certification or
+  connected-Projects production acceptance.
 - Does not implement snap/align (TVD-30). Auto-layout is TVD-33
   ([implementation-canvas-auto-layout.md](./implementation-canvas-auto-layout.md)).
 - Initial mount still auto-fits once; later Fit is explicit (resize no longer
