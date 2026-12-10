@@ -39,6 +39,7 @@ Evidence covered:
 
 ## Not verified / remaining
 
-- Full Chromium connected-Projects gesture suite for connect/disconnect undo
+- TVD-36 adds Chromium connect delete/rewire undo and align undo on sample /
+  fake-HTTP Projects; not every connected-Projects gesture matrix
 - Live Entra / production-provider Designer undo
 - Assistive-technology certification

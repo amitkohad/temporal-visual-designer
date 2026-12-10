@@ -1,10 +1,11 @@
 # Implementation evidence: Designer canvas connectors (TVD-31)
 
-Status: implemented and verified against **fake/jsdom tests only**. Nothing here is
-evidence of a real backend, Temporal execution, Entra sign-in, or production
-providers. Sibling canvas tasks (TVD-28 drag-drop, TVD-29 free move/multi-select)
-own separate writable surfaces; this change keeps connect logic in dedicated
-modules and an optional Canvas `connectors` prop.
+Status: implemented and verified against **fake/jsdom tests** and **Playwright
+Chromium** (TVD-36 sample draft/Escape/delete+undo and fake-HTTP Wait rewire/delete).
+Nothing here is evidence of a real backend, Temporal execution, Entra sign-in, or
+production providers. Sibling canvas tasks (TVD-28 drag-drop, TVD-29 free
+move/multi-select) own separate writable surfaces; this change keeps connect
+logic in dedicated modules and an optional Canvas `connectors` prop.
 
 ## Scope delivered
 
@@ -48,8 +49,8 @@ npm run build
 
 ## Non-claims
 
-- Fake/jsdom connector gestures ≠ Chromium UX sign-off, Figma acceptance, or
-  assistive-technology certification.
+- Chromium coverage (TVD-36) is sample + fake-HTTP only — not Figma acceptance,
+  assistive-technology certification, or production providers.
 - Client-side graph guards ≠ real F03-T002c validator / publish blocking.
 - No change to palette drag-drop (TVD-28) or multi-select move (TVD-29) beyond
   sharing Canvas with an additive optional prop.

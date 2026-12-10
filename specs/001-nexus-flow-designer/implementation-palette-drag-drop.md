@@ -1,9 +1,10 @@
 # Activity palette drag-and-drop (TVD-28)
 
-Status: implemented and verified against **fake HTTP / jsdom only** (Vitest unit +
-Projects component tests). Not React Flow — the Designer canvas is the existing
-custom SVG/`Canvas.tsx` surface; no new canvas library was added. This slice does
-**not** claim real-launcher, Entra, or production-provider acceptance.
+Status: implemented and verified against **fake HTTP / jsdom** (Vitest unit +
+Projects component tests) and **Playwright Chromium fake-HTTP Projects** (TVD-36
+`web/e2e/canvas-interactions.spec.ts`). Not React Flow — the Designer canvas is the
+existing custom SVG/`Canvas.tsx` surface; no new canvas library was added. This
+slice does **not** claim real-launcher, Entra, or production-provider acceptance.
 
 ## What was built
 
@@ -50,7 +51,6 @@ Evidence:
 
 ## Not verified / remaining
 
-- Playwright Chromium pointer drag path (jsdom component coverage only for the new gesture).
-- Free move / multi-select (TVD-29), connectors (TVD-31), align/distribute (TVD-30).
-- HTTP and Variables drop commits are wired after TVD-21/TVD-19 palette entries.
+- Chromium Decision drag on fake-HTTP Projects is covered by TVD-36; other palette
+  kinds (HTTP/Wait/Variables/…) still rely on click-to-insert or jsdom drag paths.
 - Real Temporal / launcher browser acceptance of drag-authored graphs.

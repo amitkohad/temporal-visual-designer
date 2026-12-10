@@ -551,10 +551,6 @@ export function SqlExecuteStepEditor({
   );
 }
 
-function operandNodes(document: ProjectDocument, kind: "http" | "approval") {
-  return document.nodes.filter((node) => node.kind === kind);
-}
-
 export function JsonMapStepEditor({
   node,
   disabled,
