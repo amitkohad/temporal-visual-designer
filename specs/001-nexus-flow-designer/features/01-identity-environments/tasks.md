@@ -17,7 +17,7 @@ Backend core implementation started 2026-10-23; see ../../implementation-identit
   - [ ] F01-T005c Live Entra tenant smoke (consent, real JWKS, optional Graph overage/revocation, Entra task assignees).
     - [x] F01-T005c1 Hosted Dev Entra config surface + recorded Entra→projects critical-path smoke + app-registration/manual live checklist (no live credentials in agent env) ([implementation-entra-live-smoke.md](../../implementation-entra-live-smoke.md)).
     - [ ] F01-T005c2 Live tenant consent / real JWKS / optional Graph overage-revocation / Entra task assignees with operator credentials.
-      - [x] F01-T005c2a Hosted Dev Entra author OID Dev assignees + `task_participant` grants with recorded/mocked inbox/decision critical path (no live tenant; groups and Temporal dual-placement remain open) ([implementation-entra-oid-assignees.md](../../implementation-entra-oid-assignees.md)).
+      - [x] F01-T005c2a Hosted Dev Entra author OID Dev assignees + `task_participant` grants with recorded/mocked inbox/decision critical path (no live tenant; live JWKS/Graph remain open) ([implementation-entra-oid-assignees.md](../../implementation-entra-oid-assignees.md)).
       - [ ] F01-T005c2b Live tenant consent / real JWKS fetch with operator credentials (blocked without tenant/dashboard secrets).
       - [ ] F01-T005c2c Optional live Graph overage/revocation smoke with operator credentials (blocked without Graph client secret).
       - [x] F01-T005c2d Hosted Dev Graph/group-based Entra task assignees among author OIDs with recorded GroupResolver expansion + group `task_participant` grants (no live Graph claim) ([implementation-entra-group-assignees.md](../../implementation-entra-group-assignees.md)).
@@ -28,4 +28,4 @@ F01-T002 is complete at its backend provider boundary: token verification, fresh
 
 ## MVP thin slice pointer
 
-[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) uses dev-mode local-demo token auth (F01-T005a/b, verified) only. Deferred, not removed: F01-T005c2 remainder (live Entra / Graph / dual-placement), F01-T005d, F01-T003 (environment switcher/role admin UI), F01-T004b stream/download acceptance.
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) uses dev-mode local-demo token auth (F01-T005a/b, verified) only. Deferred, not removed: F01-T005c2 remainder (live JWKS/Graph c2b/c; blocked without operator secrets), F01-T005d, F01-T003 (environment switcher/role admin UI), F01-T004b stream/download acceptance.
