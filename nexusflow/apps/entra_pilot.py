@@ -29,8 +29,10 @@ from nexusflow.modules.identity_environments.entra_adapters import (
 from nexusflow.modules.identity_environments.repository import SQLiteIdentityRepository
 from nexusflow.modules.identity_environments.types import (
     DirectoryBinding,
+    Environment,
     Grant,
     GroupResolver,
+    Principal,
     SigningKeys,
 )
 
@@ -267,6 +269,66 @@ def apply_entra_pilot_bootstrap(
 
 def entra_task_scope(settings: EntraPilotSettings) -> Scope:
     return Scope(organization_id=settings.organization_id, environment_id=settings.environment_id)
+
+
+def colocated_dev_placement(local: Environment, organization_id: str) -> Environment:
+    """Hosted Dev: Entra org Dev shares the local-demo Temporal namespace/queue.
+
+    Logical org/environment scope stays Entra; transport is colocated so one
+    local Temporal worker can create managed approvals for both organizations.
+    Does not rewrite persisted identity rows (namespace uniqueness preserved).
+    """
+    if local.scope.environment_id != "dev":
+        raise ValueError("Colocated placement requires the local Dev environment")
+    if not organization_id or organization_id == local.scope.organization_id:
+        raise ValueError("Colocated Entra placement requires a distinct organization")
+    return Environment(
+        Scope(organization_id=organization_id, environment_id="dev"),
+        local.temporal_namespace,
+        local.task_queue,
+    )
+
+
+class ColocatedDevPlacementRepository:
+    """Identity repository overlay that rewrites Entra Dev Temporal placement."""
+
+    def __init__(
+        self,
+        inner: SQLiteIdentityRepository,
+        *,
+        organization_id: str,
+        namespace: str,
+        queue: str,
+    ) -> None:
+        if not organization_id or not namespace or not queue:
+            raise ValueError("Colocated placement overlay requires org, namespace and queue")
+        self._inner = inner
+        self._organization_id = organization_id
+        self._namespace = namespace
+        self._queue = queue
+
+    def binding(self, organization_id: str) -> DirectoryBinding | None:
+        return self._inner.binding(organization_id)
+
+    def is_member(self, organization_id: str, principal: Principal) -> bool:
+        return self._inner.is_member(organization_id, principal)
+
+    def grants(self, scope: Scope) -> tuple[Grant, ...]:
+        return self._inner.grants(scope)
+
+    def environments(self, organization_id: str) -> tuple[Environment, ...]:
+        environments = self._inner.environments(organization_id)
+        if organization_id != self._organization_id:
+            return environments
+        return tuple(
+            Environment(item.scope, self._namespace, self._queue)
+            if item.scope.environment_id == "dev"
+            else item
+            for item in environments
+        )
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._inner, name)
 
 
 def entra_assignee_scopes(settings: EntraPilotSettings) -> dict[Scope, frozenset[str]]:

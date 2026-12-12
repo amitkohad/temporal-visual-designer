@@ -3,7 +3,7 @@
 import asyncio
 import math
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from nexusflow.contracts.models import Scope
 from nexusflow.modules.human_tasks.service import TaskService
@@ -126,3 +126,16 @@ async def run_completion_dispatcher(
         finally:
             dispatcher._context_active = False
             dispatcher._context_task = None
+
+
+@asynccontextmanager
+async def run_completion_dispatchers(
+    dispatchers: tuple[CompletionDispatcher, ...],
+) -> AsyncIterator[tuple[CompletionDispatcher, ...]]:
+    """Own one or more scoped completion pollers for Hosted Dev dual placement."""
+    if not dispatchers:
+        raise ValueError("At least one completion dispatcher is required")
+    async with AsyncExitStack() as stack:
+        for dispatcher in dispatchers:
+            await stack.enter_async_context(run_completion_dispatcher(dispatcher))
+        yield dispatchers

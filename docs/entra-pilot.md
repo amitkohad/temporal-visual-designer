@@ -11,7 +11,8 @@ on Hosted Dev (`nexusflow-local serve --ui`).
 | Optional Graph group resolver with fail-closed errors | Live Graph overage paging / revocation with operator credentials |
 | Public `GET /api/v1/auth/browser` SPA config (no secrets) | App registration / redirect URI consent in Entra |
 | MSAL popup Connect in Projects/Tasks when config enabled | End-to-end SSO with real users in a customer tenant |
-| Local-demo token paste still works when Entra env is unset | Temporal dual-placement / managed creation on Entra org |
+| Local-demo token paste still works when Entra env is unset | Production multi-namespace Temporal per organization |
+| Hosted Dev Entra Dev colocated onto local-demo Temporal transport | Live-tenant managed approval SSO end-to-end |
 | Hosted Dev Entra author OIDs as Dev task assignees (recorded) | Live-tenant SSO inbox with real Microsoft credentials |
 | Hosted Dev Graph group assignees among author OIDs (recorded) | Live Graph consent beyond recorded membership fixtures |
 | Critical-path tests with **recorded/mocked** Microsoft boundaries | Production multi-tenant hosting, TLS edge, HA |
