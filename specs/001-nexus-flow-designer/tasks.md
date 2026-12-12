@@ -121,7 +121,7 @@ Shared interfaces to freeze first (WP-K output; later changes go through the con
 Original acceptance and unchecked state are retained for all of these; they are not cancelled.
 
 - Live Entra remainder: F01-T005c2b/c (live JWKS/Graph; needs operator secrets), F01-T005c2e (Temporal dual-placement), F01-T003 (environment switcher/role admin UI), F01-T005d, NF-T002b live items. Hosted Dev Entra OID and group assignees (F01-T005c2a/d) are recorded/mocked only; default MVP path remains local-demo token.
-- Cross-environment promotion F09: F09-T01b, T02b, T03, T04b, T05b, T06 and NF-T013b (existing Promote/Prod React surfaces stay as-is, unverified for the slice); package transfer, materialization trust, Admin UI.
+- Cross-environment promotion F09: F09-T01b, T02b, T03, T04b, T05b, T06 and NF-T013b remain open. Partial React Promote/Prod/destination-configuration increments are checked under feature 09 with evidence ([implementation-react-package-promote.md](implementation-react-package-promote.md), [implementation-react-prod-support.md](implementation-react-prod-support.md), [implementation-react-destination-configurations.md](implementation-react-destination-configurations.md)); secure package transfer, production providers, and full F09 acceptance stay deferred.
 - Operations/portability F10: F10-T01 to T06 (beyond the checked fake-port F10-T01a), NF-T014, NF-T017 remaining scope (capacity, accessibility certification, production gates).
 - Custom Python activity sandbox/worker: F04-T001c, F04-T007, F04-T006b worker/capability providers, F04-T004 Admin UI; only the built-in HTTP descriptor is in scope.
 - Loops, child workflows/subworkflows, `fail`/error routes and compensation, general expressions/`set_data` mappings: RT-T01b remainder, RT-T05 full RT-A5/A7, F03-T001b/T002b general expressions.
@@ -232,6 +232,7 @@ Original acceptance and unchecked state are retained for all of these; they are 
   - [x] NF-T013g Verify atomic staged-package target release materialization, approved catalog identity/readiness, durable retries and explicit activation/execution through local Temporal ([evidence](implementation-package-materialization.md)).
   - [x] NF-T013h Verify durable destination configuration snapshots, administrator metadata APIs and stored-value compatibility through materialization/activation and actual local Temporal execution ([evidence](implementation-destination-configurations.md)).
   - [ ] NF-T013b Complete executable target release/artifact materialization, production binding/artifact providers, Admin UI and full F09 acceptance.
+    - [x] NF-T013b-react-destination-configurations React destination-configuration client + Promote list/select/put + Prod rollback + local-demo configuration store ([evidence](implementation-react-destination-configurations.md)). Production providers, secure transfer, and full F09 acceptance remain open.
 - [ ] NF-T014 [P] Deliver feature 10 adapter/telemetry tests against synthetic providers. Prerequisite: NF-T003. Owner paths: `nexusflow/modules/10-operations-portability/`. Infrastructure provisioning is outside the current specification scope.
 
 ## Integration and convergence

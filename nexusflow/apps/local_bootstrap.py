@@ -43,6 +43,12 @@ from nexusflow.modules.durable_runtime.types import Snapshot
 from nexusflow.modules.identity_environments.repository import SQLiteIdentityRepository
 from nexusflow.modules.identity_environments.service import AdmissionLimiter, IdentityService
 from nexusflow.modules.identity_environments.types import DirectoryBinding, Environment, Grant
+from nexusflow.modules.package_promotion.configuration_types import (
+    ConfigurationMetadata,
+    ConfigurationPage,
+    ConfigurationRecord,
+)
+from nexusflow.modules.package_promotion.configurations import SQLiteConfigurationRepository
 from nexusflow.modules.package_promotion.package_imports import SQLitePackageImportRepository
 from nexusflow.modules.package_promotion.repository import SQLiteActivationRepository
 from nexusflow.modules.package_promotion.types import ActivationRequest
@@ -130,6 +136,55 @@ class LocalConfigurations:
             return not referenced(schema) and Draft202012Validator(schema).is_valid({})
         except ValueError:
             return False
+
+
+class LocalDemoConfigurations:
+    """SQLite admin store plus local-v1 readiness fallback for package promote."""
+
+    def __init__(
+        self,
+        settings: LocalSettings,
+        database: Path,
+        *,
+        extra_organization_ids: tuple[str, ...] = (),
+    ) -> None:
+        self._store = SQLiteConfigurationRepository(database)
+        self._local = LocalConfigurations(settings, extra_organization_ids=extra_organization_ids)
+        # Preserve LocalConfigurations attributes used by existing callers/tests.
+        self.scopes = self._local.scopes
+        self.scope = self._local.scope
+
+    def close(self) -> None:
+        self._store.close()
+
+    def put(
+        self,
+        scope: Scope,
+        project_id: str,
+        configuration_revision: str,
+        values_json: str,
+        actor_id: str,
+    ) -> ConfigurationMetadata:
+        return self._store.put(scope, project_id, configuration_revision, values_json, actor_id)
+
+    def get(
+        self, scope: Scope, project_id: str, configuration_revision: str
+    ) -> ConfigurationRecord:
+        return self._store.get(scope, project_id, configuration_revision)
+
+    def list(
+        self,
+        scope: Scope,
+        project_id: str,
+        limit: int = 50,
+        before_revision: int | None = None,
+    ) -> ConfigurationPage:
+        return self._store.list(scope, project_id, limit=limit, before_revision=before_revision)
+
+    def supports(self, scope: Scope, project_id: str, revision: str, schema: DataSchema) -> bool:
+        if self._local.supports(scope, project_id, revision, schema):
+            return True
+        return self._store.supports(scope, project_id, revision, schema)
 
 
 class LocalSigningKeys:
@@ -374,6 +429,12 @@ def _backend(
                 if groups is not None:
                     entra_groups = entra_assignee_groups(entra)
                     entra_tenants = entra_scope_tenants(entra)
+        configurations = LocalDemoConfigurations(
+            settings,
+            directory / "configurations.db",
+            extra_organization_ids=extra_orgs,
+        )
+        stack.callback(configurations.close)
         keys = compose_signing_keys(local_tenant_id=TENANT_ID, local_keys=local_keys, entra=entra)
         task_assignments = None
         task_fields = None
@@ -401,7 +462,7 @@ def _backend(
             activations,
             starts,
             LocalCapabilities(),
-            LocalConfigurations(settings, extra_organization_ids=extra_orgs),
+            configurations,
             runtime,
             tasks_database=directory / profile.tasks_database if profile else None,
             task_assignments=task_assignments,
