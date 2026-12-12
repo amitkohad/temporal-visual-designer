@@ -17,6 +17,11 @@ from zoneinfo import ZoneInfo
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from nexusflow.contracts.models import Identifier, Scope
+from nexusflow.modules.durable_runtime.graph_starts import (
+    AsyncRoutedStartService,
+    GraphStartReceipt,
+    SQLiteGraphStartRepository,
+)
 from nexusflow.modules.durable_runtime.schedule_types import (
     OverlapPolicy,
     ScheduleAuthorization,
@@ -37,6 +42,9 @@ from nexusflow.modules.durable_runtime.starts import (
     StartRequest,
     StartService,
 )
+
+AsyncStartPort = AsyncStartService | AsyncRoutedStartService
+StartReceiptPort = StartReceipt | GraphStartReceipt
 
 _FIELD = re.compile(r"^(?:\*(?:/\d+)?|\d+(?:-\d+)?(?:/\d+)?(?:,\d+(?:-\d+)?(?:/\d+)?)*)$")
 _MAX_CATCH_UP = 64
@@ -356,10 +364,12 @@ class _ScheduleBoundary:
         authorization: ScheduleAuthorization,
         start_repository: SQLiteStartRepository,
         clock: ScheduleClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
         self.repository = repository
         self.authorization = authorization
         self.start_repository = start_repository
+        self.graph_starts = graph_starts
         self.clock = clock
 
     def create(self, definition: ScheduleDefinition) -> ScheduleRecord:
@@ -411,7 +421,11 @@ class _ScheduleBoundary:
         prior = self.repository.latest_started(scope, schedule_id)
         if prior is None or prior.execution_id is None:
             return False
-        receipt = self.start_repository.execution(scope, project_id, prior.execution_id)
+        receipt: StartReceiptPort | None = self.start_repository.execution(
+            scope, project_id, prior.execution_id
+        )
+        if receipt is None and self.graph_starts is not None:
+            receipt = self.graph_starts.execution(scope, project_id, prior.execution_id)
         return receipt is not None and not receipt.dispatched
 
     def _prepare_fire(
@@ -455,7 +469,7 @@ class _ScheduleBoundary:
         definition: ScheduleDefinition,
         occurrence: datetime,
         key: str,
-        receipt: StartReceipt,
+        receipt: StartReceiptPort,
     ) -> None:
         self.repository.save_occurrence(
             scope,
@@ -470,21 +484,25 @@ class _ScheduleBoundary:
 
     def _reserved_receipt(
         self, scope: Scope, definition: ScheduleDefinition, key: str
-    ) -> StartReceipt | None:
+    ) -> StartReceiptPort | None:
         inputs = TypeAdapter(dict[str, JsonValue]).validate_json(definition.input_json)
         canonical = json.dumps(inputs, sort_keys=True, separators=(",", ":"), allow_nan=False)
         fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
-        return self.start_repository.lookup(
-            StartRequest(
-                scope,
-                definition.project_id,
-                definition.workflow_id,
-                key,
-                definition.input_json,
-                source="schedule",
-            ),
-            fingerprint,
+        request = StartRequest(
+            scope,
+            definition.project_id,
+            definition.workflow_id,
+            key,
+            definition.input_json,
+            source="schedule",
         )
+        proof = self.start_repository.lookup(request, fingerprint)
+        graph = (
+            None if self.graph_starts is None else self.graph_starts.lookup(request, fingerprint)
+        )
+        if proof is not None and graph is not None:
+            raise ScheduleError("conflict", "Start key belongs to two runtime versions")
+        return proof or graph
 
     def _advance(
         self,
@@ -515,8 +533,9 @@ class ScheduleService(_ScheduleBoundary):
         starts: StartService,
         start_repository: SQLiteStartRepository,
         clock: ScheduleClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
-        super().__init__(repository, authorization, start_repository, clock)
+        super().__init__(repository, authorization, start_repository, clock, graph_starts)
         self.starts = starts
 
     def fire_due(self, scope: Scope, *, limit: int = 25) -> int:
@@ -571,11 +590,12 @@ class AsyncScheduleService(_ScheduleBoundary):
         self,
         repository: SQLiteScheduleRepository,
         authorization: ScheduleAuthorization,
-        starts: AsyncStartService,
+        starts: AsyncStartPort,
         start_repository: SQLiteStartRepository,
         clock: ScheduleClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
-        super().__init__(repository, authorization, start_repository, clock)
+        super().__init__(repository, authorization, start_repository, clock, graph_starts)
         self.starts = starts
 
     async def fire_due(self, scope: Scope, *, limit: int = 25) -> int:

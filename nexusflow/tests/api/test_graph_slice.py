@@ -4,8 +4,10 @@ The Temporal runtime is a fake port: these tests prove API composition (palette,
 activation preflight, routed start, status and progress routes), not a real worker.
 """
 
+import asyncio
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,16 +15,28 @@ from fastapi.testclient import TestClient
 from nexusflow.apps.api import create_app
 from nexusflow.apps.api_backend import ApiBackend
 from nexusflow.apps.graph_readiness import RoutedActivationReadiness
+from nexusflow.apps.local_schedules import LocalScheduleFireAuthorization
 from nexusflow.contracts.graph import HTTP_JSON_ACTIVITY_REF
 from nexusflow.modules.connectors.mock_repository import SQLiteHTTPMockScenarios
+from nexusflow.modules.durable_runtime.form_starts import SQLiteFormStartRepository
 from nexusflow.modules.durable_runtime.graph_progress import pending_progress
 from nexusflow.modules.durable_runtime.graph_progress_reader import ProgressUnavailable
-from nexusflow.modules.durable_runtime.graph_starts import SQLiteGraphStartRepository
+from nexusflow.modules.durable_runtime.graph_starts import (
+    AsyncRoutedStartService,
+    SQLiteGraphStartRepository,
+)
+from nexusflow.modules.durable_runtime.schedules import (
+    AsyncScheduleService,
+    SQLiteScheduleRepository,
+)
+from nexusflow.modules.durable_runtime.starts import AsyncStartService
+from nexusflow.modules.durable_runtime.webhooks import SQLiteWebhookRepository
 from nexusflow.modules.package_promotion.readiness import ProofActivationReadiness
 from nexusflow.modules.package_promotion.types import ActivationRequest
 from nexusflow.tests.api.test_api import BASE, Runtime, api, create, publish_activate  # noqa: F401
 from nexusflow.tests.graph_contracts import composition, loader
 from nexusflow.tests.identity.test_service import identity  # noqa: F401
+from nexusflow.tests.runtime.test_form_starts import FORM
 
 
 def grant_fixture_administrator(repository, grant):
@@ -67,6 +81,9 @@ def slice_api(api, tmp_path):  # noqa: F811
     grant_fixture_administrator(repository, grant)
     fixtures = SQLiteHTTPMockScenarios(tmp_path / "fixtures.db")
     graph_starts = SQLiteGraphStartRepository(tmp_path / "graph-starts.db")
+    schedules = SQLiteScheduleRepository(tmp_path / "schedules.db")
+    webhooks = SQLiteWebhookRepository(tmp_path / "webhooks.db")
+    form_starts = SQLiteFormStartRepository(tmp_path / "form-starts.db")
     runtime = GraphRuntime()
     composed = replace(
         backend,
@@ -75,12 +92,18 @@ def slice_api(api, tmp_path):  # noqa: F811
         mock_fixture_dev_scopes=(scope,),
         graph_starts=graph_starts,
         graph_capabilities=CAPABILITIES,
+        schedules=schedules,
+        webhooks=webhooks,
+        form_starts=form_starts,
     )
     with TestClient(create_app(composed), raise_server_exceptions=False) as client:
         client.headers.update(original.headers)
         yield client, composed, data, runtime
     fixtures.close()
     graph_starts.close()
+    schedules.close()
+    webhooks.close()
+    form_starts.close()
 
 
 def put_fixture(client):
@@ -352,3 +375,141 @@ def test_without_a_graph_runtime_graph_activation_and_starts_fail_closed(
         assert start(client).status_code != 202
         assert create(client, "hr").status_code == 201
     fixtures.close()
+
+
+class FixedClock:
+    def __init__(self, instant: datetime):
+        self.instant = instant
+
+    def now(self):
+        return self.instant
+
+
+def _webhook_stamp() -> str:
+    return str(int(datetime.now(UTC).timestamp()))
+
+
+def test_webhook_form_and_schedule_paths_route_by_runtime_version(slice_api):
+    """NF-T015j-c: ingress starts follow the active release runtime, not proof-only."""
+    client, backend, _data, runtime = slice_api
+    create_slice(client)
+    released = release(client)
+    assert activate(client, released).status_code == 200
+
+    created = client.post(
+        f"{BASE}/projects/{composition.PROJECT_ID}/webhooks",
+        json={
+            "webhook_id": "slice-hook",
+            "workflow_id": composition.WORKFLOW_ID,
+            "secret": "s3cret",
+        },
+    )
+    assert created.status_code == 201, created.text
+    delivered = client.post(
+        f"{BASE}/webhooks/slice-hook/deliver",
+        headers={
+            "X-Nexusflow-Webhook-Secret": "s3cret",
+            "X-Nexusflow-Timestamp": _webhook_stamp(),
+            "X-Nexusflow-Delivery-Id": "delivery-graph-1",
+        },
+        json={"input": {"amount": 2500}},
+    )
+    assert delivered.status_code == 202, delivered.text
+    webhook_execution = delivered.json()["execution_id"]
+    assert webhook_execution in runtime.graph_plans
+    assert webhook_execution not in runtime.plans
+    assert runtime.graph_plans[webhook_execution].binding.runtime_version == "graph.v1"
+    assert delivered.json()["release_id"] == released
+
+    form = client.post(
+        f"{BASE}/projects/{composition.PROJECT_ID}/form-starts",
+        json={
+            "form_start_id": "slice-form",
+            "workflow_id": composition.WORKFLOW_ID,
+            "form_definition": FORM,
+        },
+    )
+    assert form.status_code == 201, form.text
+    submitted = client.post(
+        f"{BASE}/projects/{composition.PROJECT_ID}/form-starts/slice-form/submit",
+        json={"idempotency_key": "form-graph-1", "values": {"amount": 2500}},
+    )
+    assert submitted.status_code == 202, submitted.text
+    form_execution = submitted.json()["execution_id"]
+    assert form_execution in runtime.graph_plans and form_execution not in runtime.plans
+    assert submitted.json()["release_id"] == released
+
+    scope = plan_scope(backend)
+    placement = backend.identity.repository.environments("acme")[0]
+    fire_auth = LocalScheduleFireAuthorization(scope)
+    assert isinstance(backend.schedule_fire(fire_auth, placement).starts, AsyncRoutedStartService)
+    assert isinstance(backend.webhook_delivery(scope, placement).starts, AsyncRoutedStartService)
+
+    scheduled = client.post(
+        f"{BASE}/projects/{composition.PROJECT_ID}/schedules",
+        json={
+            "schedule_id": "slice-nightly",
+            "workflow_id": composition.WORKFLOW_ID,
+            "cron": "0 9 * * 1-5",
+            "timezone": "America/New_York",
+            "overlap_policy": "allow",
+            "input": {"amount": 2500},
+        },
+    )
+    assert scheduled.status_code == 201, scheduled.text
+    assert backend.schedules is not None
+    # Cursor starts at create time; rewind so Friday 13 Nov 2026 09:00 ET is due.
+    backend.schedules.advance_cursor(
+        scope, "slice-nightly", datetime(2026, 11, 13, 0, 0, tzinfo=UTC)
+    )
+    fire = AsyncScheduleService(
+        backend.schedules,
+        fire_auth,
+        backend.start_service(fire_auth, placement),
+        backend.starts,
+        FixedClock(datetime(2026, 11, 15, 14, 0, tzinfo=UTC)),
+        graph_starts=backend.graph_starts,
+    )
+    assert asyncio.run(fire.fire_due(scope)) == 1
+    assert len(runtime.graph_plans) == 3
+    assert len(runtime.plans) == 0
+
+
+def test_ingress_starts_stay_proof_when_graph_runtime_is_absent(api, tmp_path):  # noqa: F811
+    original, backend, data, runtime = api
+    repository, scope, grant, _, _ = data
+    grant_fixture_administrator(repository, grant)
+    webhooks = SQLiteWebhookRepository(tmp_path / "webhooks.db")
+    form_starts = SQLiteFormStartRepository(tmp_path / "form-starts.db")
+    schedules = SQLiteScheduleRepository(tmp_path / "schedules.db")
+    composed = replace(backend, webhooks=webhooks, form_starts=form_starts, schedules=schedules)
+    with TestClient(create_app(composed), raise_server_exceptions=False) as client:
+        client.headers.update(original.headers)
+        assert publish_activate(client)
+        placement = composed.identity.repository.environments("acme")[0]
+        fire_auth = LocalScheduleFireAuthorization(scope)
+        assert isinstance(composed.schedule_fire(fire_auth, placement).starts, AsyncStartService)
+        assert isinstance(composed.webhook_delivery(scope, placement).starts, AsyncStartService)
+        created = client.post(
+            BASE + "/projects/hr/webhooks",
+            json={
+                "webhook_id": "proof-hook",
+                "workflow_id": "onboarding",
+                "secret": "s3cret",
+            },
+        )
+        assert created.status_code == 201, created.text
+        delivered = client.post(
+            BASE + "/webhooks/proof-hook/deliver",
+            headers={
+                "X-Nexusflow-Webhook-Secret": "s3cret",
+                "X-Nexusflow-Timestamp": _webhook_stamp(),
+                "X-Nexusflow-Delivery-Id": "delivery-proof-1",
+            },
+            json={"input": {}},
+        )
+        assert delivered.status_code == 202, delivered.text
+        assert delivered.json()["execution_id"] in runtime.plans
+    webhooks.close()
+    form_starts.close()
+    schedules.close()

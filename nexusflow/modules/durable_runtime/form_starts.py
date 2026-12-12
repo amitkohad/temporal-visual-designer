@@ -24,6 +24,11 @@ from nexusflow.modules.durable_runtime.form_start_types import (
     FormStartSubmissionRecord,
     require_aware_utc,
 )
+from nexusflow.modules.durable_runtime.graph_starts import (
+    AsyncRoutedStartService,
+    GraphStartReceipt,
+    SQLiteGraphStartRepository,
+)
 from nexusflow.modules.durable_runtime.starts import (
     AsyncStartService,
     SQLiteStartRepository,
@@ -34,6 +39,9 @@ from nexusflow.modules.durable_runtime.starts import (
 )
 from nexusflow.modules.project_versioning.canonical import canonical
 from nexusflow.modules.project_versioning.types import FormDefinition
+
+AsyncStartPort = AsyncStartService | AsyncRoutedStartService
+StartReceiptPort = StartReceipt | GraphStartReceipt
 
 
 def _pin_form_definition(form_definition_json: str) -> str:
@@ -256,10 +264,12 @@ class _FormStartBoundary:
         authorization: FormStartAuthorization,
         start_repository: SQLiteStartRepository,
         clock: FormStartClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
         self.repository = repository
         self.authorization = authorization
         self.start_repository = start_repository
+        self.graph_starts = graph_starts
         self.clock = clock
 
     def create(
@@ -315,22 +325,28 @@ class _FormStartBoundary:
         definition: FormStartDefinition,
         idempotency_key: str,
         input_json: str,
-    ) -> StartReceipt | None:
+    ) -> StartReceiptPort | None:
         fingerprint = hashlib.sha256(input_json.encode()).hexdigest()
+        request = StartRequest(
+            scope,
+            definition.project_id,
+            definition.workflow_id,
+            idempotency_key,
+            input_json,
+            source="form",
+        )
         try:
-            return self.start_repository.lookup(
-                StartRequest(
-                    scope,
-                    definition.project_id,
-                    definition.workflow_id,
-                    idempotency_key,
-                    input_json,
-                    source="form",
-                ),
-                fingerprint,
+            proof = self.start_repository.lookup(request, fingerprint)
+            graph = (
+                None
+                if self.graph_starts is None
+                else self.graph_starts.lookup(request, fingerprint)
             )
         except StartError as error:
             raise FormStartError(error.code, str(error)) from None
+        if proof is not None and graph is not None:
+            raise FormStartError("conflict", "Start key belongs to two runtime versions")
+        return proof or graph
 
     def _record_started(
         self,
@@ -338,7 +354,7 @@ class _FormStartBoundary:
         form_start_id: str,
         idempotency_key: str,
         submitted_at: datetime,
-        receipt: StartReceipt,
+        receipt: StartReceiptPort,
     ) -> FormStartSubmissionRecord:
         return self.repository.save_submission(
             scope,
@@ -365,8 +381,9 @@ class FormStartService(_FormStartBoundary):
         starts: StartService,
         start_repository: SQLiteStartRepository,
         clock: FormStartClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
-        super().__init__(repository, authorization, start_repository, clock)
+        super().__init__(repository, authorization, start_repository, clock, graph_starts)
         self.starts = starts
 
     def submit(
@@ -377,7 +394,7 @@ class FormStartService(_FormStartBoundary):
         *,
         idempotency_key: str,
         values: dict[str, JsonValue],
-    ) -> StartReceipt:
+    ) -> StartReceiptPort:
         self.authorization.authorize(scope, project_id)
         try:
             TypeAdapter(Identifier).validate_python(form_start_id)
@@ -432,11 +449,12 @@ class AsyncFormStartService(_FormStartBoundary):
         self,
         repository: SQLiteFormStartRepository,
         authorization: FormStartAuthorization,
-        starts: AsyncStartService,
+        starts: AsyncStartPort,
         start_repository: SQLiteStartRepository,
         clock: FormStartClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
-        super().__init__(repository, authorization, start_repository, clock)
+        super().__init__(repository, authorization, start_repository, clock, graph_starts)
         self.starts = starts
 
     async def submit(
@@ -447,7 +465,7 @@ class AsyncFormStartService(_FormStartBoundary):
         *,
         idempotency_key: str,
         values: dict[str, JsonValue],
-    ) -> StartReceipt:
+    ) -> StartReceiptPort:
         self.authorization.authorize(scope, project_id)
         try:
             TypeAdapter(Identifier).validate_python(form_start_id)
