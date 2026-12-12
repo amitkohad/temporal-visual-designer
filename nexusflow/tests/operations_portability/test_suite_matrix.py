@@ -28,6 +28,8 @@ REQUIRED_SUITES = (
     "test_diagnostics.py",
     "test_adapters.py",
     "test_suite_matrix.py",
+    "test_integration_assembly.py",
+    "test_integration_disposable.py",
 )
 
 

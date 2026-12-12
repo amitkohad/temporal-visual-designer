@@ -14,3 +14,6 @@ Synthetic provider conformance adapters:
 
 Suites index and sizing worksheet:
 [`tests/`](tests/).
+
+Disposable Temporal + fake-port assembly:
+[`integration/`](integration/).
