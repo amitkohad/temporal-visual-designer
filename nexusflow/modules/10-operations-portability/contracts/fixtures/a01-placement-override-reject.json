@@ -1,0 +1,16 @@
+{
+  "scenario": "F10-A01",
+  "scope": {"organization_id": "acme", "environment_id": "dev"},
+  "trusted_placement": {
+    "temporal_namespace": "acme-dev",
+    "task_queue": "acme-dev-q",
+    "worker_pool": "pool-acme",
+    "placement_generation": 1
+  },
+  "hostile_override": {
+    "temporal_namespace": "evil-ns",
+    "task_queue": null,
+    "worker_pool": null
+  },
+  "expected_error_code": "forbidden"
+}

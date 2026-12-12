@@ -1,0 +1,19 @@
+{
+  "scenario": "F10-A02",
+  "scopes": [
+    {
+      "scope": {"organization_id": "acme", "environment_id": "dev"},
+      "max_concurrent": 1,
+      "first_work_id": "a1",
+      "second_work_id": "a2",
+      "expected_second_code": "rejected_budget"
+    },
+    {
+      "scope": {"organization_id": "globex", "environment_id": "dev"},
+      "max_concurrent": 1,
+      "first_work_id": "g1",
+      "second_work_id": "g2",
+      "expected_second_code": "rejected_budget"
+    }
+  ]
+}

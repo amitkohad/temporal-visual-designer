@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from threading import Lock
 
+from nexusflow.modules.operations_portability.protocol_asserts import (
+    assert_diagnostics_port,
+)
 from nexusflow.modules.operations_portability.types import (
-    DiagnosticsPort,
     MetricSample,
     OperationsError,
     TelemetryEvent,
@@ -43,13 +45,6 @@ def _reject_secret_pairs(pairs: tuple[tuple[str, str], ...], *, where: str) -> N
                 "invalid_request",
                 f"{where} must not include secret-bearing keys or values",
             )
-
-
-def assert_diagnostics_port(port: object) -> DiagnosticsPort:
-    """Runtime-checkable Protocol conformance helper for synthetic adapters."""
-    if not isinstance(port, DiagnosticsPort):
-        raise TypeError("Adapter does not satisfy DiagnosticsPort")
-    return port
 
 
 class MemoryDiagnostics:

@@ -4,8 +4,9 @@ Program gate: NF-T003 and later implementation authorization are required before
 
 `[P]` tasks own disjoint subtrees after contract freeze. All tasks are future implementation.
 
-- [ ] F10-T01 Freeze `nexusflow/modules/10-operations-portability/contracts/` against `specs/001-nexus-flow-designer/contracts.md`; prerequisites: runtime/identity/release review; acceptance: F10-A01–A05 mapped, no provisioning APIs.
-  - [x] **F10-T01a** Freeze PlacementResolver / AdmissionPolicy / ReadinessReport / DrainStatus (+ related errors) under `nexusflow/modules/operations_portability/` (ADR 0072); map F10-A01–A05; no provisioning APIs ([evidence](../../implementation-operations-portability.md)). Remaining for F10-T01: numbered ownership-path packaging/`contracts/` tree alignment if required by later integration.
+- [x] F10-T01 Freeze `nexusflow/modules/10-operations-portability/contracts/` against `specs/001-nexus-flow-designer/contracts.md`; prerequisites: runtime/identity/release review; acceptance: F10-A01–A05 mapped, no provisioning APIs ([evidence](../../implementation-operations-contract-freeze.md)).
+  - [x] **F10-T01a** Freeze PlacementResolver / AdmissionPolicy / ReadinessReport / DrainStatus (+ related errors) under `nexusflow/modules/operations_portability/` (ADR 0072); map F10-A01–A05; no provisioning APIs ([evidence](../../implementation-operations-portability.md)).
+  - [x] **F10-T01b** Ownership-path `contracts/` packaging + JSON fixtures for F10-A01–A05, recovery-responsibility freeze, runtime-checkable Protocol asserts ([evidence](../../implementation-operations-contract-freeze.md)). Backend/adapters/integration parents F10-T02–T06 remain open.
 - [ ] F10-T02 [P] Build routing, admission, lifecycle, diagnostics in `nexusflow/modules/10-operations-portability/backend/`; prerequisites: F10-T01; acceptance: F10-A01/A02/A03/A05 with fakes.
   - Partial fake-port slice shipped with F10-T01a (`OperationsPortabilityService`); full F10-T02 diagnostics/backend ownership path remains open.
   - [x] F10-T02-diagnostics Optional synthetic diagnostics emit on admit/reject/drain/restart/readiness/placement via `DiagnosticsPort` ([evidence](../../implementation-operations-diagnostics.md), [ADR 0084](../../../../docs/decisions/0084-operations-diagnostics-telemetry.md)). Full backend ownership path and disposable Temporal remain open.
@@ -18,4 +19,4 @@ Program gate: NF-T003 and later implementation authorization are required before
 
 ## MVP thin slice pointer
 
-[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) defers F10 (operations/portability) entirely; the checked fake-port F10-T01a and synthetic diagnostics/telemetry increments are unchanged and no F10 task gates the slice. Original parent acceptance and unchecked state are unchanged.
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) defers F10 (operations/portability) entirely beyond the verified contract freeze (F10-T01) and synthetic diagnostics/telemetry increments; no F10 task gates the slice. Parents F10-T02–T06 remain open.

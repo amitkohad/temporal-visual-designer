@@ -1,0 +1,18 @@
+{
+  "scenario": "F10-A05",
+  "scope": {"organization_id": "acme", "environment_id": "dev"},
+  "original_placement": {
+    "temporal_namespace": "acme-dev",
+    "task_queue": "acme-dev-q",
+    "worker_pool": "pool-acme",
+    "placement_generation": 1
+  },
+  "replacement_placement": {
+    "temporal_namespace": "acme-dev",
+    "task_queue": "acme-dev-q-b",
+    "worker_pool": "pool-acme",
+    "placement_generation": 2
+  },
+  "pinned_work_id": "run-1",
+  "expected_diagnose_error_code": "incompatible_dependency"
+}
