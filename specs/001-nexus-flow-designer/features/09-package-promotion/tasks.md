@@ -13,6 +13,7 @@ Program gate: NF-T003 and later implementation authorization are required before
   - [x] F09-T01g Freeze scoped materialization requests/receipts, target project revision CAS, approved-artifact prerequisite and separate activation boundary (ADR 0034).
   - [x] F09-T01h Freeze immutable scoped destination configuration revisions, metadata-only administration and stored-value schema compatibility contracts (ADR 0035).
   - [ ] F09-T01b Freeze executable target release/artifact materialization, production provider and remaining cross-environment trust/binding contracts.
+    - [x] F09-T01b-bindings-trust-freeze Freeze BindingRevision (C05), trust/provenance boundary (checksums ≠ signatures; destination catalog remains executable trust), and Protocol-only production provider ports; local materialization CAS already covered by F09-T01g/ADR 0034; secure transfer deferred ([evidence](../../implementation-package-trust-bindings.md), [ADR 0080](../../../../docs/decisions/0080-package-trust-bindings.md)). Persistence/HTTP, activation pointer `binding_revision_id`, and live providers remain open.
 - [ ] F09-T02 [P] Build lifecycle and audit in `nexusflow/modules/09-package-promotion/backend/`; prerequisites: F09-T01; acceptance: F09-A01–A06 through fake ports.
   - [x] F09-T02a Implement local SQLite whole-project activation/rollback, fresh authorization, exact compatibility checks, conservative retention, atomic success audit and idempotent operation recovery.
   - [x] F09-T02c Persist optional immutable evidence text in the existing activation transaction and expose scoped metadata-only history/operation lookup with stable pagination and legacy receipt recovery ([evidence](../../implementation-deployment-traceability.md)).
@@ -54,4 +55,4 @@ Bounded activation evidence: [implementation record](../../implementation-projec
 
 ## MVP thin slice pointer
 
-[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) originally deferred all of F09. Deferred parents F09-T01b/T02b/T04b/T05b/T06 remain open. Verified local activation (F09-T01a/T02a/T05a/c) and later React Promote/Prod/destination-configuration slices are partial increments with linked evidence; they do not close secure transfer, production providers, or full F09-A browser acceptance.
+[MVP thin slice](../../tasks.md#mvp-thin-slice-re-scope-current-priority) originally deferred all of F09. Deferred parents F09-T01b/T02b/T04b/T05b/T06 remain open. Verified local activation, React Promote/Prod/destination-configuration slices, and the BindingRevision/trust contract freeze (F09-T01b-bindings-trust-freeze) are partial increments with linked evidence; they do not close secure transfer, BindingRevision persistence, production providers, or full F09-A browser acceptance.
