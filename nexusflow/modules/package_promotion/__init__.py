@@ -1,5 +1,5 @@
 """Whole-project activation and package promotion.
 
-Portable package transfer automation, BindingRevision persistence, and production
-providers remain separate work after the ADR 0080 contract freeze.
+Secure transfer contracts are frozen in ADR 0082 (Protocol/types only). Live
+transfer automation and production providers remain separate work.
 """

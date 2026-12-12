@@ -38,8 +38,9 @@ Absent pins keep legacy activation fingerprints. The React Promote and
 ProdSupport surfaces can list/select/put BindingRevisions and pass the optional
 activate pin
 ([evidence](../specs/001-nexus-flow-designer/implementation-react-binding-revisions.md)).
-Secure package-transfer automation and production Key Vault / blob providers
-remain open.
+Secure-transfer contracts (operation identity, dual-scope authz, non-activation)
+are frozen in [ADR 0082](decisions/0082-secure-package-transfer.md); live
+transfer automation and production Key Vault / blob providers remain open.
 
 See [ADR 0080](decisions/0080-package-trust-bindings.md),
 [API](api.md#environment-binding-revisions), contract freeze
