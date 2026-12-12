@@ -9,46 +9,49 @@ Contracts: [ADR 0073](../../docs/decisions/0073-graph-v1-mvp-contracts.md) secti
   - `designer_debugger/service.py`: `DebugStart.runtime_version` is explicit. It is omitted from serialization when unset, so stored proof checksums are unchanged. Compilation goes through `compile_release_plan`. Graph branches validate snapshot, frontier, events and route against the frozen plan. Breakpoint targets use `GRAPH_GATED_KINDS`.
   - `designer_debugger/repository.py`: stores and decodes `GraphPlan`, and binds `request.runtime_version` to the plan.
   - The new `inspect_route` method reports only the port and rule a completed decision took. It cross-checks them against the frozen rules.
-- **DB-T05n (partial):** the debug session service is composed with the real `TemporalDebugRuntime`, the SQLite session repository and dispatch journal, the interpreter, the task service and the completion journal, on real local Temporal. Fake ports stand in for project authorization, activation readiness and the mock-mode HTTP adapter. HTTP step output is projected status-only (`operation_id`, `status_code`, `execution_mode`). The literal HTTP request stays fully redacted under the descriptor input schema. Foreign actors and non-Dev placements are denied. Signed HTTP routes and launcher composition live in `nexusflow/apps/**` and remain open (see below).
-- **DB-T03b (partial):** the React debugger has these additions:
-  - An explicit interpreter selector. The start request carries `runtime_version` only for `graph.v1`.
+- **DB-T05n (done):** compose `graph.v1` with the existing signed debug session, inspection, events and reconnect APIs and with the local launcher slice profile (`enable-debugger` + `enable-graph`). Service composition uses real `TemporalDebugRuntime`, SQLite session repository and dispatch journal, interpreter, task service and completion journal on real local Temporal. Signed HTTP returns graph response types (frontier, branch/port), exposes `GET …/steps/{node_id}/route`, routes graph-aware debug readiness, and runs `GraphWorkflow` on the shared launcher worker. Acceptance covered through the real launcher: DB-A2 (UAT/Prod denied; foreign Dev author denied on owner session/reconnect/route; HTTP status output and redacted literal input), DB-A3 (pause/frontier survive launcher restart; resent command is idempotent and does not double-step), and draft debugging leaves the active release unchanged.
+- **DB-T03b (done):** browser run view and debugger for `graph.v1` under `web/src/`:
+  - Per-node run overlay from RT-T03r on normal runs (`data-run-state` on the Designer canvas).
+  - Explicit interpreter selector; start carries `runtime_version` only for `graph.v1`.
   - Strict parsing of the frontier, event `branch_path`/`port` and decision routes in `web/src/debugger-api.ts`.
-  - A frontier line, queued/in-flight overlay markers, branch and port on events, and a "Decision route" inspector.
-  - The event list shows the most recent retained page and refreshes after each command.
-  - A fix for a stale-closure poll that overwrote the inspector's node selection.
-
-  These are verified against fake HTTP only.
+  - Frontier line, queued/in-flight overlay markers, branch and port on events, decision-route inspector, HTTP status step-output and redacted workflow inputs.
+  - Polling reconnect via the existing atomic handoff (baseline + retained event page).
+  - Verified with Vitest, Playwright fake-HTTP, and the signed-host live browser path (`web/e2e-live/mvp-slice.spec.ts`).
 
 ## Verification
 
 ```sh
 uv run pytest -m integration nexusflow/tests/debugger/test_graph_debug_integration.py nexusflow/tests/debugger/test_graph_debug_service_integration.py
 uv run pytest nexusflow/tests/debugger/test_graph_sessions.py nexusflow/tests/runtime/test_graph_preflight.py
+uv run pytest -m integration nexusflow/tests/system/test_mvp_slice.py::test_dev_debug_session_steps_the_slice_and_matches_the_golden_events nexusflow/tests/system/test_mvp_slice.py::test_dev_debug_pause_survives_launcher_restart
 cd web && npx vitest run src/debugger-graph-api.test.ts tests/DebuggerPanel.test.tsx
 cd web && npx playwright test e2e/debugger-graph.spec.ts
+cd web && npm run build && npm run test:e2e:live
 ```
 
 - `test_graph_debug_integration.py` (7 tests, real Temporal, fake ports): the stepped review run matches the golden event stream, frontier checkpoints and pages exactly. The decision route, status-only step output and replay are checked. Mid-fork status equals `api_responses.debug_status`. The pause and its frontier survive a worker restart (DB-A3), followed by replay. Continue stops only at the requested branch breakpoint. Commands are bound to the head and revision, with breakpoint validation and duplicate receipts. Cancel at a paused gate dispatches nothing further, and the history replays. The default route has a null `rule_index`. Normal runs refuse debug reads.
 - `test_graph_debug_service_integration.py` (2 tests, real Temporal through the service and adapter):
   - The session steps the fork/join and decision, and the full streamed page set equals the golden events. Status, reconnect and route inspection match the API samples. The HTTP output is status-only, the literal input is redacted, and the history replays.
   - Session reads are bound to their owner (a foreign actor gets `forbidden`), commands to the head node, and starts to Dev placement (a UAT start gets `forbidden`). A branch breakpoint holds a serialized pause, and cancelling there makes no further HTTP calls.
+- `test_mvp_slice.py` (signed host, real Temporal + launcher profile): golden debug stepping, frontier serialization, route inspection, status-only HTTP output, redacted inputs, UAT/Prod denial, foreign Dev author denial on owner session/reconnect/route, activation undisturbed; separate restart test proves pause/frontier survive launcher restart with idempotent resent commands (DB-A3).
 - `test_graph_sessions.py` (20 tests, fake runtime):
   - Legacy `DebugStart` bytes are unchanged.
   - A graph plan persists, and its event pages validate as the frozen `GraphDebugEvents`.
   - Non-gated breakpoints are refused.
   - Tampered frontiers, snapshots and events, and routes the frozen rules cannot produce, are rejected.
-- Web: `debugger-graph-api.test.ts` (14) and `DebuggerPanel.test.tsx` (5) run in Vitest. `e2e/debugger-graph.spec.ts` uses Playwright with fake HTTP that replays the golden fixtures. It steps fetch, route, approve and audit in node-id order, waits out the approval, reconnects to completion, then inspects the route (`review`, rule index 1), the HTTP status output and redacted workflow inputs.
+- Web: `debugger-graph-api.test.ts` (14) and `DebuggerPanel.test.tsx` (5) run in Vitest. `e2e/debugger-graph.spec.ts` uses Playwright with fake HTTP that replays the golden fixtures. `e2e-live/mvp-slice.spec.ts` drives a `graph.v1` Dev debug session on the real launcher (step, continue, decision route, step output, redacted inputs, reconnect baseline retaining completed status and redacted inspection).
 
-## Apps edits (made in NF-T016c/d; evidence: `nexusflow/tests/system/test_mvp_slice.py`, `web/e2e-live/mvp-slice.spec.ts`)
+## Apps composition (NF-T015j-b / NF-T016c/d)
 
-1. `apps/api.py`: return `GraphDebugStatus | DebugStatus`, `GraphDebugReconnect | DebugReconnect` and `GraphDebugEventPage | DebugEvents` from the status, reconnect and events routes. The graph types subclass the proof types, so today's routes type-check, but FastAPI serializes with the declared model and drops `frontier`, `branch_path` and `port`. Also add `GET …/debug-sessions/{session_id}/steps/{node_id}/route` returning `DecisionRouteInspection` via `DebugSessionService.inspect_route`.
-2. The debug activation-readiness port: route `request.runtime_version == "graph.v1"` to `validate_graph_plan_structure` and graph capability checks. `ProofActivationReadiness` rejects graph releases, so graph debug starts fail closed with `incompatible_release` on the current host.
-3. The local launcher's debug worker must register `GraphWorkflow` with `graph_worker_options` on the debug task queue (NF-T015j). It already shares the proof worker's task queue, so the WP-I composition satisfies this; the system test exercises it.
+1. `apps/api.py`: return `GraphDebugStatus | DebugStatus`, `GraphDebugReconnect | DebugReconnect` and `GraphDebugEventPage | DebugEvents` from the status, reconnect and events routes, plus `GET …/debug-sessions/{session_id}/steps/{node_id}/route` returning `DecisionRouteInspection`.
+2. Graph-aware activation readiness for debug starts (`RoutedActivationReadiness`).
+3. Local launcher debug worker registers `GraphWorkflow` with `graph_worker_options` on the shared proof/graph task queue.
 
-All three are now implemented in `nexusflow/apps/api.py`, `api_backend.py` and `local_runtime.py`, and verified through signed HTTP on real local Temporal (`test_dev_debug_session_steps_the_slice_and_matches_the_golden_events`) and through the real browser (NF-T016d, a graph.v1 Dev debug session with decision route inspection and redacted inputs).
+Verified through signed HTTP and the live browser path above. No further `nexusflow/apps/**` edits were required for this close-out.
 
 ## Non-claims
 
-- No signed-HTTP, launcher or real-backend browser acceptance. Fake-port tests are not production-provider evidence. Browser evidence is fake HTTP only. The real-Temporal browser path is NF-T016d.
+- Fake-port tests alone are not production-provider evidence. Live acceptance uses the local-demo token and mock connector only; no Entra or UX/accessibility claim.
 - No true parallel-frontier stepping (DB-A4). Gates are serialized by design.
 - Managed approval waits are not cancellable or steppable from the debugger. The approval is completed through Tasks.
+- Parent DB-T03 / DB-T05 / NF-T011b remain open for streaming, parallel reconciliation, general variable inspection, managed-task cleanup/expiry and full DB-A* beyond this thin slice.

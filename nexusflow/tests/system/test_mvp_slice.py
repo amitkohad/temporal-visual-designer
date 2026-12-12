@@ -6,8 +6,16 @@ and no browser. Local-demo composition only: this is not Entra, production-provi
 (NF-T016d) acceptance.
 """
 
+import json
+import time
+
+import jwt
 import pytest
 
+from nexusflow.apps.local_bootstrap import AUDIENCE, CLIENT_ID, TENANT_ID
+from nexusflow.contracts import Scope
+from nexusflow.modules.identity_environments.repository import SQLiteIdentityRepository
+from nexusflow.modules.identity_environments.types import Grant
 from nexusflow.tests.graph_contracts import composition, loader
 from nexusflow.tests.runtime.test_local_launcher_integration import _cli, _ports, _serve
 from nexusflow.tests.system.slice_support import (
@@ -18,6 +26,8 @@ from nexusflow.tests.system.slice_support import (
     node_states,
     wait_until,
 )
+
+FOREIGN_USER = "44444444-4444-4444-8444-444444444444"
 
 pytestmark = pytest.mark.integration
 
@@ -219,11 +229,22 @@ def test_dev_debug_session_steps_the_slice_and_matches_the_golden_events(tmp_pat
                 break
         assert streamed == GOLDEN_EVENTS["events"]
 
-        # The session is bound to its owner and to Dev; it never disturbs the active release.
+        # DB-A2: UAT/Prod targets and a foreign Dev author cannot read or inspect the session;
+        # draft debugging never publishes or activates a different release.
+        for environment in ("uat", "prod"):
+            assert (
+                client.get(
+                    f"{base.replace('/dev', '/' + environment)}{sessions}/{sid}",
+                    headers=headers,
+                ).status_code
+                == 403
+            )
+        organization = base.split("/")[4]
+        foreign = _foreign_author_headers(state, organization)
+        assert client.get(f"{base}{sessions}/{sid}", headers=foreign).status_code == 403
+        assert client.get(f"{base}{sessions}/{sid}/reconnect", headers=foreign).status_code == 403
         assert (
-            client.get(
-                f"{base.replace('/dev', '/uat')}{sessions}/{sid}", headers=headers
-            ).status_code
+            client.get(f"{base}{sessions}/{sid}/steps/route/route", headers=foreign).status_code
             == 403
         )
         activation = slice_.request("GET", f"/projects/{PROJECT}/activation")
@@ -231,6 +252,126 @@ def test_dev_debug_session_steps_the_slice_and_matches_the_golden_events(tmp_pat
         auto = slice_.start("auto-after-debug", GOLDEN_INPUTS["auto"]["amount"])
         slice_.progress(auto["execution_id"], lambda p: p["run_state"] == "completed")
     assert headers["Authorization"].split(" ")[1] not in log.read_text("utf-8", errors="replace")
+
+
+def test_dev_debug_pause_survives_launcher_restart(tmp_path):
+    """DB-T05n / DB-A3: paused graph.v1 debug state survives signed-host restart without an extra step."""
+    state, executable, base, headers, api_port, temporal_port, log = session(tmp_path)
+    sessions = f"/projects/{PROJECT}/debug-sessions"
+    with _serve(state, executable, api_port, temporal_port, log) as client:
+        slice_ = Slice(client, base, headers)
+        slice_.install_fixtures()
+        slice_.save_project()
+        slice_.publish_and_activate()
+        started = slice_.request("POST", sessions, expect=202, json=_debug_body())
+        sid = started["session_id"]
+
+        def paused_at(node_id):
+            def probe():
+                status = slice_.request("GET", f"{sessions}/{sid}")
+                snapshot = status["snapshot"]
+                if snapshot["state"] == "paused" and snapshot["node_id"] == node_id:
+                    return status
+
+            return wait_until(probe)
+
+        before = paused_at("fetch")
+        frontier = before["frontier"]
+        revision = before["snapshot"]["revision"]
+
+    with _serve(state, executable, api_port, temporal_port, log) as client:
+        slice_ = Slice(client, base, headers)
+        after = wait_until(
+            lambda: (
+                lambda status: (
+                    status
+                    if status["snapshot"]["state"] == "paused"
+                    and status["snapshot"]["node_id"] == "fetch"
+                    else None
+                )
+            )(slice_.request("GET", f"{sessions}/{sid}"))
+        )
+        assert after["frontier"] == frontier
+        assert after["snapshot"]["revision"] == revision
+        # Resending the step command after restart must not advance past the next gate twice.
+        slice_.request(
+            "POST",
+            f"{sessions}/{sid}/commands",
+            json={
+                "command_id": "step-fetch-after-restart",
+                "node_id": "fetch",
+                "action": "step_over",
+                "expected_revision": revision,
+            },
+        )
+        next_pause = wait_until(
+            lambda: (
+                lambda status: (
+                    status
+                    if status["snapshot"]["state"] == "paused"
+                    and status["snapshot"]["node_id"] == "route"
+                    else None
+                )
+            )(slice_.request("GET", f"{sessions}/{sid}"))
+        )
+        assert next_pause["snapshot"]["revision"] == revision + 1
+        duplicate = slice_.request(
+            "POST",
+            f"{sessions}/{sid}/commands",
+            json={
+                "command_id": "step-fetch-after-restart",
+                "node_id": "fetch",
+                "action": "step_over",
+                "expected_revision": revision,
+            },
+        )
+        assert duplicate["command_id"] == "step-fetch-after-restart"
+        still = slice_.request("GET", f"{sessions}/{sid}")
+        assert still["snapshot"]["node_id"] == "route"
+        assert still["snapshot"]["revision"] == revision + 1
+    assert headers["Authorization"].split(" ")[1] not in log.read_text("utf-8", errors="replace")
+
+
+def _foreign_author_headers(state, organization: str):
+    """Mint a second Dev business_author token against the same local-demo installation."""
+    repository = SQLiteIdentityRepository(state / "identity.db")
+    try:
+        repository.add_membership(organization, TENANT_ID, "user", FOREIGN_USER)
+        repository.save_grant(
+            Grant(
+                "foreign-author",
+                Scope(organization_id=organization, environment_id="dev"),
+                TENANT_ID,
+                "user",
+                FOREIGN_USER,
+                "business_author",
+            ),
+            expected_revision=0,
+        )
+    finally:
+        repository.close()
+    now = int(time.time())
+    installation_id = json.loads((state / "settings.json").read_text())["installation_id"]
+    token = jwt.encode(
+        {
+            "tid": TENANT_ID,
+            "oid": FOREIGN_USER,
+            "sub": FOREIGN_USER,
+            "ver": "2.0",
+            "aud": AUDIENCE,
+            "iss": f"https://login.microsoftonline.com/{TENANT_ID}/v2.0",
+            "azp": CLIENT_ID,
+            "scp": "access_as_user",
+            "iat": now,
+            "nbf": now,
+            "exp": now + 3600,
+            "groups": [],
+        },
+        (state / "private-key.pem").read_bytes(),
+        algorithm="RS256",
+        headers={"kid": installation_id},
+    )
+    return {"Authorization": "Bearer " + token}
 
 
 def _debug_body():
