@@ -30,5 +30,5 @@ uv run mypy nexusflow/modules/package_promotion/binding_types.py
 
 - No BindingRevision persistence, admin HTTP, or activation pointer schema change in this freeze PR. Local store/HTTP landed later as F09-T02b-binding-store ([evidence](implementation-binding-revision-store.md)); activation pointer `binding_revision_id` remains open.
 - No secure Dev→UAT/Prod transfer automation.
-- No Azure / Key Vault / blob / live Entra production providers.
+- No Azure / Key Vault / blob / live Entra production providers. Local/fake port adapters landed later as F09-T02b-local-provider-ports ([evidence](implementation-local-provider-ports.md)).
 - No browser or full F09-A01–A06 acceptance.

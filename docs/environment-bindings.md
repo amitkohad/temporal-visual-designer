@@ -47,8 +47,11 @@ transfer (`POST /package-transfers`) stages the target without activating; see
 [evidence](../specs/001-nexus-flow-designer/implementation-secure-package-transfer.md).
 The React Promote surface can start a transfer and show the staged receipt
 ([evidence](../specs/001-nexus-flow-designer/implementation-react-secure-transfer.md));
-it never implies activation. Production Key Vault / blob providers and
-ProdSupport transfer UI remain open.
+it never implies activation. Local/fake artifact-store, secret-reference, and
+worker-capability adapters for the ADR 0080 ports are recorded in
+[evidence](../specs/001-nexus-flow-designer/implementation-local-provider-ports.md).
+Azure/Key Vault/live Entra production providers and ProdSupport transfer UI
+remain open.
 
 See [ADR 0080](decisions/0080-package-trust-bindings.md),
 [API](api.md#environment-binding-revisions), contract freeze
