@@ -65,6 +65,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 import { ChildWorkflowEditor } from "./child-workflow-editor";
 import {
+  ApprovalAssigneesEditor,
   ApprovalOnRejectEditor,
   DecisionRulesEditor,
   HttpStepEditor,
@@ -440,13 +441,7 @@ export default function Projects({
     return () => {
       cancelled = true;
     };
-  }, [
-    session,
-    selectedIsHttp,
-    selectedIsSql,
-    fixtures.session,
-    fixtures.kind,
-  ]);
+  }, [session, selectedIsHttp, selectedIsSql, fixtures.session, fixtures.kind]);
   useEffect(() => {
     if (
       !session ||
@@ -2398,6 +2393,14 @@ export default function Projects({
                     {selected.kind === "parallel" && (
                       <ParallelEditor
                         document={editor.document}
+                        node={selected}
+                        disabled={busy}
+                        run={runGraph}
+                      />
+                    )}
+                    {selected.kind === "approval" && (
+                      <ApprovalAssigneesEditor
+                        key={`${selected.id}:${(selected.assigneeUserIds ?? []).join(",")}`}
                         node={selected}
                         disabled={busy}
                         run={runGraph}

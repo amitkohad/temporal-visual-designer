@@ -18,6 +18,7 @@ import {
   removeDecisionRule,
   removeParallelBranch,
   retargetDecisionBranch,
+  setApprovalAssignees,
   setApprovalOnReject,
   setDecisionDefaultPort,
   setHttpConfig,
@@ -1269,5 +1270,58 @@ export function ApprovalOnRejectEditor({
         <option value="continue">Continue (outcome becomes rejected)</option>
       </select>
     </section>
+  );
+}
+
+export function ApprovalAssigneesEditor({
+  node,
+  disabled,
+  run,
+}: {
+  node: ProjectNode;
+  disabled: boolean;
+  run: GraphRun;
+}) {
+  const [value, setValue] = useState(
+    (node.assigneeUserIds ?? ["pending-assignment"]).join(", "),
+  );
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const userIds = value
+      .split(/[\s,]+/)
+      .map((id) => id.trim())
+      .filter(Boolean);
+    run(
+      (current) => setApprovalAssignees(current, node.id, userIds),
+      "Approval assignees updated locally.",
+    );
+  }
+
+  return (
+    <form
+      className="graph-editor approval-authoring"
+      aria-label="Approval assignees"
+      onSubmit={submit}
+    >
+      <h4>Assignees</h4>
+      <p className="decision-limit">
+        Managed-task user ids (comma or space separated). Replace{" "}
+        <code>pending-assignment</code> with the signed-in demo user before
+        publishing a parallel branch approval.
+      </p>
+      <label htmlFor={`${node.id}-assignees`}>Assignee user IDs</label>
+      <input
+        id={`${node.id}-assignees`}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        spellCheck={false}
+        autoComplete="off"
+      />
+      <button type="submit" disabled={disabled}>
+        Apply assignees
+      </button>
+    </form>
   );
 }

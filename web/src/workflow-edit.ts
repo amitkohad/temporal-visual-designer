@@ -598,6 +598,11 @@ export function defaultWireNode(
   return {
     node_id: nodeId,
     kind: "approval",
+    // Match API-normalized optional fields so save acknowledgement stays identical
+    // for newly inserted approvals (including parallel-branch scaffolds).
+    activity_ref: null,
+    maximum_iterations: null,
+    policy: null,
     named_ports: { inputs: ["in"], outputs: ["out"] },
     input_mapping: { human_task: humanTask },
   };
@@ -891,16 +896,24 @@ export function rebuildWorkflowFromDocument(
           input_mapping: mapping,
         };
       }
-      if (wireKind === "approval" && node.onReject) {
-        return {
-          ...existing,
-          node_id: node.id,
-          kind: wireKind,
-          input_mapping: {
-            ...priorMapping(existing),
-            on_reject: node.onReject,
-          },
-        };
+      if (wireKind === "approval") {
+        const mapping = priorMapping(existing);
+        if (node.onReject) mapping.on_reject = node.onReject;
+        if (node.assigneeUserIds) {
+          const humanTask: JsonObject = isObject(mapping.human_task)
+            ? { ...mapping.human_task }
+            : { rule: "any_one", user_ids: [], group_ids: [] };
+          humanTask.user_ids = [...node.assigneeUserIds];
+          mapping.human_task = humanTask;
+        }
+        if (node.onReject || node.assigneeUserIds) {
+          return {
+            ...existing,
+            node_id: node.id,
+            kind: wireKind,
+            input_mapping: mapping,
+          };
+        }
       }
       if (wireKind === "wait") {
         if (node.kind === "delay_until") {
@@ -982,14 +995,21 @@ export function rebuildWorkflowFromDocument(
         input_mapping: variableMappingFields(variable),
       };
     }
-    if (wireKind === "approval" && node.onReject)
-      return {
-        ...created,
-        input_mapping: {
-          ...(created.input_mapping as JsonObject),
-          on_reject: node.onReject,
-        },
+    if (wireKind === "approval") {
+      const mapping: JsonObject = {
+        ...((created.input_mapping as JsonObject) ?? {}),
       };
+      if (node.onReject) mapping.on_reject = node.onReject;
+      if (node.assigneeUserIds) {
+        const humanTask: JsonObject = isObject(mapping.human_task)
+          ? { ...mapping.human_task }
+          : { rule: "any_one", user_ids: [], group_ids: [] };
+        humanTask.user_ids = [...node.assigneeUserIds];
+        mapping.human_task = humanTask;
+      }
+      if (node.onReject || node.assigneeUserIds)
+        return { ...created, input_mapping: mapping };
+    }
     return created;
   });
   const ports = new Map(

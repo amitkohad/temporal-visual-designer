@@ -36,6 +36,7 @@ import {
   parseDelayUntilConfig,
   parseHttpConfig,
   parseJsonMapConfig,
+  parseApprovalAssignees,
   parseOnReject,
   parseSqlConfig,
   parseWaitConfig,
@@ -251,6 +252,10 @@ function project(
       value.kind === "approval"
         ? parseOnReject(value.input_mapping)
         : undefined;
+    const assigneeUserIds =
+      value.kind === "approval"
+        ? parseApprovalAssignees(value.input_mapping)
+        : undefined;
     const waitVisual: VisualKind | null =
       value.kind === "wait"
         ? isCalendarWaitMapping(value.input_mapping)
@@ -310,6 +315,7 @@ function project(
         : {}),
       ...(decisionConfig ? { decisionConfig } : {}),
       ...(onReject ? { onReject } : {}),
+      ...(assigneeUserIds ? { assigneeUserIds } : {}),
       ...(waitVisual === "timer"
         ? { wait: parseWaitConfig(value.input_mapping) }
         : {}),

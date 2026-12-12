@@ -205,6 +205,11 @@ export interface DesignerNode<K extends string = NodeKind> {
   decisionConfig?: DecisionConfig;
   /** Present on approval nodes whose wire input_mapping declares on_reject. */
   onReject?: ApprovalOnReject;
+  /**
+   * Managed-task assignee user ids from `human_task.user_ids`. Authoring can
+   * replace `pending-assignment` placeholders after inserting a parallel branch.
+   */
+  assigneeUserIds?: string[];
   /** Present on timer nodes (wire kind wait / seconds); proof.v1 only. */
   wait?: WaitConfig;
   /** Present on delay_until nodes (wire kind wait / until+timezone); proof.v1 only. */
