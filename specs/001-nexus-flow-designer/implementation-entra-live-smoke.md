@@ -26,10 +26,15 @@ environment. Manual live steps are recorded in `docs/entra-pilot.md`.
 
 ## Explicit non-claims / remaining
 
-- Live tenant consent, real JWKS fetch, Graph overage/revocation (F01-T005c2b/c).
+- Live JWKS + Graph app-only group membership smoke shipped separately as
+  F01-T005c2b1/c1
+  ([implementation-entra-live-graph-smoke.md](implementation-entra-live-graph-smoke.md)).
+- Remaining live SPA consent / MSAL projects smoke (F01-T005c2b2), production
+  `transitiveMemberOf` resolver (F01-T005c2c2), and membership revocation
+  (F01-T005c2c3).
 - Hosted Dev Entra OID assignees shipped separately as F01-T005c2a
   ([implementation-entra-oid-assignees.md](implementation-entra-oid-assignees.md));
-  live JWKS/Graph remain open (F01-T005c2b/c); Hosted Dev OID/group assignees and
-  colocated Temporal dual-placement are delivered under F01-T005c2a/d/e.
+  Hosted Dev OID/group assignees and colocated Temporal dual-placement are
+  delivered under F01-T005c2a/d/e.
 - Environment switcher / grant feedback UI (F01-T003 / F01-T005d).
 - Full F01-T005 consumer conformance and production multi-tenant deployment.

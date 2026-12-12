@@ -681,3 +681,113 @@ def test_entra_oid_assignee_inbox_and_decision_critical_path(tmp_path):
         intake.close()
         activations.close()
         starts.close()
+
+
+def test_entra_graph_smoke_requires_env(monkeypatch, capsys):
+    from nexusflow.apps.entra_graph_smoke import EntraGraphSmokeError, run_graph_smoke
+
+    with pytest.raises(EntraGraphSmokeError, match="NEXUSFLOW_ENTRA_TENANT_ID"):
+        run_graph_smoke(environ={})
+
+
+def test_entra_graph_smoke_recorded_jwks_and_groups(monkeypatch, capsys):
+    """Recorded Graph/JWKS boundaries for the operator helper (not live acceptance)."""
+    import io
+    import urllib.error
+
+    from nexusflow.apps import entra_graph_smoke as smoke
+
+    group = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    user = OBJECT
+    jwks = {"keys": [{"kty": "RSA", "kid": "k1", "n": "x", "e": "AQAB"}]}
+    groups = {"value": [{"id": group, "displayName": "pilot-group"}]}
+    members = {
+        "value": [{"id": user, "@odata.type": "#microsoft.graph.user"}],
+    }
+
+    class FakeJwks:
+        def jwks(self, directory_tenant_id: str) -> dict[str, object]:
+            assert directory_tenant_id == TENANT
+            return jwks
+
+    class FakeProvider:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+
+        def access_token(self, directory_tenant_id: str) -> str:
+            assert directory_tenant_id == TENANT
+            return "graph-token"
+
+    class FakeHttp:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+
+        def get_json(self, url: str, *, headers: dict[str, str] | None = None) -> dict[str, object]:
+            assert headers and headers.get("Authorization") == "Bearer graph-token"
+            if url.endswith("/groups?$top=5&$select=id,displayName"):
+                return groups
+            if f"/groups/{group}/members?$top=5" in url:
+                return members
+            raise AssertionError(url)
+
+    class FakeResolver:
+        def __init__(self, token_provider: object) -> None:
+            self.token_provider = token_provider
+
+        def groups(self, directory_tenant_id: str, object_id: str) -> frozenset[str]:
+            assert directory_tenant_id == TENANT
+            assert object_id == user
+            raise RuntimeError("Directory membership unavailable")
+
+    monkeypatch.setattr(smoke, "MicrosoftJwksSigningKeys", FakeJwks)
+    monkeypatch.setattr(smoke, "ClientCredentialsTokenProvider", FakeProvider)
+    monkeypatch.setattr(smoke, "AllowlistedJsonHttpGet", FakeHttp)
+    monkeypatch.setattr(smoke, "MicrosoftGraphGroupResolver", FakeResolver)
+
+    def fake_urlopen(request: object, timeout: float = 15, context: object = None) -> object:
+        class Resp:
+            status = 200
+
+            def read(self) -> bytes:
+                return b""
+
+            def __enter__(self) -> Resp:
+                return self
+
+            def __exit__(self, *args: object) -> bool:
+                return False
+
+        full_url = getattr(request, "full_url", "")
+        if f"/groups/{group}/members/{user}/$ref" in full_url:
+            return Resp()
+        if "transitiveMemberOf" in full_url:
+            raise urllib.error.HTTPError(
+                full_url,
+                403,
+                "Forbidden",
+                hdrs={},  # type: ignore[arg-type]
+                fp=io.BytesIO(
+                    b'{"error":{"code":"Authorization_RequestDenied","message":"denied"}}'
+                ),
+            )
+        raise AssertionError(full_url)
+
+    monkeypatch.setattr(smoke.urllib.request, "urlopen", fake_urlopen)
+
+    code = smoke.run_graph_smoke(
+        environ={
+            "NEXUSFLOW_ENTRA_TENANT_ID": TENANT,
+            "NEXUSFLOW_ENTRA_GRAPH_CLIENT_ID": SPA,
+            "NEXUSFLOW_ENTRA_GRAPH_CLIENT_SECRET": "unit-test-secret-not-real",
+        }
+    )
+    assert code == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["jwks"]["ok"] is True
+    assert printed["client_credentials"]["token_acquired"] is True
+    assert printed["groups_list"]["ok"] is True
+    assert printed["group_members"]["ok"] is True
+    assert printed["group_member_ref"]["ok"] is True
+    assert printed["production_resolver"]["ok"] is False
+    assert "unit-test-secret-not-real" not in json.dumps(printed)
+    assert "graph-token" not in json.dumps(printed)

@@ -5,18 +5,19 @@ on Hosted Dev (`nexusflow-local serve --ui`).
 
 ## What this proves
 
-| Verified | Not verified (needs live tenant) |
+| Verified | Not verified (needs more live tenant setup) |
 |---|---|
-| Config-gated Microsoft JWKS adapter with allowlisted HTTPS | Live Microsoft JWKS fetch against your tenant |
-| Optional Graph group resolver with fail-closed errors | Live Graph overage paging / revocation with operator credentials |
-| Public `GET /api/v1/auth/browser` SPA config (no secrets) | App registration / redirect URI consent in Entra |
+| Config-gated Microsoft JWKS adapter with allowlisted HTTPS | Live SPA consent / MSAL browser SSO against your SPA registration |
+| Optional Graph group resolver with fail-closed errors | Production `transitiveMemberOf` resolver with only `GroupMember.Read.All` (403 in pilot tenant) |
+| Public `GET /api/v1/auth/browser` SPA config (no secrets) | App registration / redirect URI consent for the SPA |
 | MSAL popup Connect in Projects/Tasks when config enabled | End-to-end SSO with real users in a customer tenant |
 | Local-demo token paste still works when Entra env is unset | Production multi-namespace Temporal per organization |
 | Hosted Dev Entra Dev colocated onto local-demo Temporal transport | Live-tenant managed approval SSO end-to-end |
 | Hosted Dev Entra author OIDs as Dev task assignees (recorded) | Live-tenant SSO inbox with real Microsoft credentials |
-| Hosted Dev Graph group assignees among author OIDs (recorded) | Live Graph consent beyond recorded membership fixtures |
+| Hosted Dev Graph group assignees among author OIDs (recorded) | Live Graph membership revocation / deny-after-revoke |
 | Critical-path tests with **recorded/mocked** Microsoft boundaries | Production multi-tenant hosting, TLS edge, HA |
 | Operator `nexusflow-entra-smoke` for browser config + projects list | Automatic live-tenant CI without operator credentials |
+| Live JWKS fetch + Graph app-only group list/members (`nexusflow-entra-graph-smoke`) | Overage paging **acceptance** (adapter fail-closes on `@odata.nextLink`) |
 
 Do **not** treat mocked-boundary tests as production-provider acceptance.
 
@@ -122,7 +123,24 @@ browser auth, and an Entra-shaped bearer token listing Dev projects. They do
 
 When a real tenant is available (never invent secrets in agents/CI):
 
-1. Complete app registration and admin consent above.
+#### Graph / JWKS only (app registration with Graph secret)
+
+With `NEXUSFLOW_ENTRA_TENANT_ID`, `NEXUSFLOW_ENTRA_GRAPH_CLIENT_ID`, and
+`NEXUSFLOW_ENTRA_GRAPH_CLIENT_SECRET` (SPA/author vars optional):
+
+```sh
+uv run nexusflow-entra-graph-smoke
+```
+
+Exit `0` = live JWKS + Graph client_credentials + group list succeeded (secrets are
+never printed). The helper also probes group members / membership `$ref` when a
+group is discoverable, and reports whether the production
+`MicrosoftGraphGroupResolver` (`transitiveMemberOf`) path passed. See
+[implementation-entra-live-graph-smoke.md](../specs/001-nexus-flow-designer/implementation-entra-live-graph-smoke.md).
+
+#### Full Hosted Dev browser SSO
+
+1. Complete app registration and admin consent above (SPA + authors).
 2. Export `NEXUSFLOW_ENTRA_*` (or config file) including your author `oid`.
 3. `uv run nexusflow-local serve --ui` with network access to
    `login.microsoftonline.com` (and Graph if configured).
@@ -138,10 +156,11 @@ uv run nexusflow-entra-smoke --token "$ENTRA_ACCESS_TOKEN"
 Exit `0` = browser config and/or projects list OK. Exit `2` = Entra disabled on the
 host (local-demo remains). Exit `1` = request/auth failure.
 
-Optional follow-ups still outside this smoke:
+Optional follow-ups still outside the Graph-only smoke:
 
-- Live JWKS fetch / rotation against a customer tenant (operator credentials).
-- Live Graph: revoke group membership and confirm the next request denies.
+- Live SPA consent / MSAL projects list with operator SPA registration.
+- Live Graph: grant `Directory.Read.All` (or adapt to group-centric membership) so
+  production `transitiveMemberOf` succeeds; then revoke membership and confirm deny.
 - Live-tenant task inbox with operator credentials (Hosted Dev already resolves
   configured Entra author OIDs and allowlisted groups among those OIDs under
   recorded/mocked tests; Temporal still places managed creation on `local-demo`
