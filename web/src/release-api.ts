@@ -45,6 +45,8 @@ export interface ProjectActivation {
   actor_id?: string | null;
   created_at?: string | null;
   evidence?: DeploymentEvidence | null;
+  /** Optional C05 pin; omitted when absent on the wire. */
+  binding_revision_id?: string | null;
 }
 
 export interface ExecutionAccepted {
@@ -79,6 +81,8 @@ export interface ActivateParams {
   action?: "activate" | "rollback";
   /** Optional immutable text evidence recorded with the successful operation. */
   evidence?: DeploymentEvidence | null;
+  /** Optional BindingRevision pin; omit/empty keeps legacy activation fingerprints. */
+  bindingRevisionId?: string | null;
 }
 
 export interface StartParams {
@@ -314,6 +318,12 @@ function parseActivation(value: unknown): ProjectActivation {
   )
     throw new Error();
   const evidence = parseEvidence(value.evidence);
+  if (
+    value.binding_revision_id !== undefined &&
+    value.binding_revision_id !== null &&
+    !isIdentifier(value.binding_revision_id)
+  )
+    throw new Error();
   const activation: ProjectActivation = {
     revision: value.revision,
     release_id: value.release_id,
@@ -327,6 +337,11 @@ function parseActivation(value: unknown): ProjectActivation {
     created_at: value.created_at,
   };
   if (evidence !== undefined) activation.evidence = evidence;
+  if (
+    typeof value.binding_revision_id === "string" &&
+    value.binding_revision_id.length > 0
+  )
+    activation.binding_revision_id = value.binding_revision_id;
   return activation;
 }
 
@@ -542,6 +557,10 @@ export function createReleaseClient(
           ? error
           : new ProjectApiError("invalid_request");
       }
+      const bindingRevisionId =
+        typeof params.bindingRevisionId === "string"
+          ? params.bindingRevisionId.trim()
+          : "";
       if (
         !isIdentifier(projectId) ||
         !isIdentifier(params.releaseId) ||
@@ -550,7 +569,8 @@ export function createReleaseClient(
         !nonNegative(params.expectedRevision) ||
         !Number.isSafeInteger(params.expectedRevision + 1) ||
         !isIdentifier(runtimeVersion) ||
-        (action !== "activate" && action !== "rollback")
+        (action !== "activate" && action !== "rollback") ||
+        (bindingRevisionId.length > 0 && !isIdentifier(bindingRevisionId))
       )
         throw new ProjectApiError("invalid_request");
       const body: Record<string, unknown> = {
@@ -563,6 +583,8 @@ export function createReleaseClient(
         action,
       };
       if (evidence !== undefined) body.evidence = evidence;
+      if (bindingRevisionId.length > 0)
+        body.binding_revision_id = bindingRevisionId;
       const value = await request(
         `/${projectId}/activation`,
         "POST",
@@ -576,7 +598,11 @@ export function createReleaseClient(
           activation.operation_id !== params.operationId ||
           activation.configuration_revision !== params.configurationRevision ||
           (action === "activate" &&
-            activation.runtime_version !== runtimeVersion)
+            activation.runtime_version !== runtimeVersion) ||
+          (bindingRevisionId.length > 0 &&
+            activation.binding_revision_id !== bindingRevisionId) ||
+          (bindingRevisionId.length === 0 &&
+            activation.binding_revision_id != null)
         )
           throw new Error();
         return activation;

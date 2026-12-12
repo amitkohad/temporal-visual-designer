@@ -9,6 +9,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Promote from "../src/Promote";
 import type {
+  BindingClient,
+  BindingRevisionMetadata,
+} from "../src/binding-api";
+import type {
   ConfigurationClient,
   ConfigurationMetadata,
 } from "../src/configuration-api";
@@ -167,6 +171,29 @@ function mockConfigurationClient(
   };
 }
 
+const bindingMeta: BindingRevisionMetadata = {
+  project_id: "welcome",
+  binding_revision: "uat-bind-v1",
+  revision: 1,
+  bindings_digest: digest,
+  actor_id: "admin",
+  created_at: "2026-11-15T00:00:00Z",
+};
+
+function mockBindingClient(
+  overrides: Partial<BindingClient> = {},
+): BindingClient {
+  return {
+    putBinding: vi.fn().mockResolvedValue(bindingMeta),
+    getBinding: vi.fn().mockResolvedValue(bindingMeta),
+    listBindings: vi.fn().mockResolvedValue({
+      items: [bindingMeta],
+      next_before_revision: null,
+    }),
+    ...overrides,
+  };
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -197,6 +224,7 @@ describe("Promote critical path", () => {
       activate: vi.fn().mockResolvedValue(targetActivation),
     });
     const configurations = mockConfigurationClient();
+    const bindings = mockBindingClient();
     const user = userEvent.setup();
     render(
       <Promote
@@ -207,6 +235,7 @@ describe("Promote critical path", () => {
         sourceReleaseClient={sourceRelease}
         releaseClient={release}
         configurationClient={configurations}
+        bindingClient={bindings}
       />,
     );
 
@@ -216,6 +245,9 @@ describe("Promote critical path", () => {
         "welcome",
         50,
       ),
+    );
+    await waitFor(() =>
+      expect(bindings.listBindings).toHaveBeenCalledWith("welcome", 50),
     );
     expect(screen.getByRole("heading", { name: "Promote" })).toBeVisible();
     expect(screen.getByText(/Staging does not activate/i)).toBeVisible();
@@ -341,6 +373,7 @@ describe("Promote critical path", () => {
         sourceReleaseClient={mockReleaseClient()}
         releaseClient={mockReleaseClient()}
         configurationClient={mockConfigurationClient()}
+        bindingClient={mockBindingClient()}
       />,
     );
     expect(await screen.findByText(/business_author on UAT/i)).toBeVisible();
@@ -365,15 +398,160 @@ describe("Promote critical path", () => {
         sourceReleaseClient={mockReleaseClient()}
         releaseClient={mockReleaseClient()}
         configurationClient={configurations}
+        bindingClient={mockBindingClient()}
       />,
     );
     expect(
       await screen.findByText(
-        /connection\.manage \(organization_administrator\)/i,
+        /Configuration list denied — connection\.manage \(organization_administrator\)/i,
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Configuration revision")).toHaveValue(
       "local-v1",
+    );
+  });
+
+  it("lists BindingRevisions, puts one, and pins it on activate", async () => {
+    const listed: PackageImportMetadata[] = [staged];
+    const target = mockPackageClient({
+      listImports: vi.fn(async () => ({
+        items: [...listed],
+        next_before_revision: null,
+      })),
+      getImport: vi.fn().mockResolvedValue(staged),
+      materialize: vi.fn().mockResolvedValue(materialized),
+    });
+    const release = mockReleaseClient({
+      getActivation: vi
+        .fn()
+        .mockResolvedValue({ revision: 0, release_id: null }),
+      activate: vi.fn().mockResolvedValue({
+        ...targetActivation,
+        binding_revision_id: "uat-bind-v2",
+      }),
+    });
+    const createdBinding = {
+      ...bindingMeta,
+      binding_revision: "uat-bind-v2",
+      revision: 2,
+    };
+    const bindings = mockBindingClient({
+      listBindings: vi
+        .fn()
+        .mockResolvedValueOnce({
+          items: [bindingMeta],
+          next_before_revision: null,
+        })
+        .mockResolvedValue({
+          items: [bindingMeta, createdBinding],
+          next_before_revision: null,
+        }),
+      putBinding: vi.fn().mockResolvedValue(createdBinding),
+    });
+    const user = userEvent.setup();
+    render(
+      <Promote
+        onClose={() => undefined}
+        connection={connection}
+        sourceClient={mockPackageClient()}
+        targetClient={target}
+        sourceReleaseClient={mockReleaseClient({
+          getActivation: vi.fn().mockResolvedValue(sourceActivation),
+        })}
+        releaseClient={release}
+        configurationClient={mockConfigurationClient()}
+        bindingClient={bindings}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(bindings.listBindings).toHaveBeenCalledWith("welcome", 50),
+    );
+    expect(
+      await screen.findByRole("button", { name: /uat-bind-v1/i }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /uat-bind-v1/i }));
+    expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
+      "uat-bind-v1",
+    );
+
+    const actPanel = screen.getByLabelText("Activate in target");
+    const connections = within(actPanel).getByLabelText(
+      "Connections JSON (secret references only)",
+    );
+    fireEvent.change(connections, { target: { value: "[]" } });
+    const newRev = within(actPanel).getByLabelText(
+      "New BindingRevision (optional put)",
+    );
+    fireEvent.change(newRev, { target: { value: "uat-bind-v2" } });
+    await user.click(
+      within(actPanel).getByRole("button", { name: "Put BindingRevision" }),
+    );
+    await waitFor(() =>
+      expect(bindings.putBinding).toHaveBeenCalledWith("welcome", "uat-bind-v2", {
+        connections: [],
+      }),
+    );
+    expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
+      "uat-bind-v2",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /uat-import-001/i }),
+    );
+    const matPanel = screen.getByLabelText("Materialize destination release");
+    await user.click(
+      within(matPanel).getByRole("button", { name: "Materialize release" }),
+    );
+    await waitFor(() => expect(target.materialize).toHaveBeenCalled());
+
+    const actOp = within(actPanel).getByLabelText("Activation operation ID");
+    await user.clear(actOp);
+    await user.type(actOp, "uat-activate-bound");
+    await user.click(
+      within(actPanel).getByRole("button", { name: "Activate release" }),
+    );
+    await waitFor(() =>
+      expect(release.activate).toHaveBeenCalledWith("welcome", {
+        releaseId: "import-dest-1",
+        configurationRevision: "uat-config-v1",
+        operationId: "uat-activate-bound",
+        expectedRevision: 0,
+        runtimeVersion: "proof.v1",
+        action: "activate",
+        bindingRevisionId: "uat-bind-v2",
+      }),
+    );
+    expect(
+      await screen.findByText(/pinned to BindingRevision uat-bind-v2/),
+    ).toBeVisible();
+  });
+
+  it("keeps activate usable when binding list is forbidden", async () => {
+    const bindings = mockBindingClient({
+      listBindings: vi
+        .fn()
+        .mockRejectedValue(new ProjectApiError("forbidden")),
+    });
+    render(
+      <Promote
+        onClose={() => undefined}
+        connection={connection}
+        sourceClient={mockPackageClient()}
+        targetClient={mockPackageClient()}
+        sourceReleaseClient={mockReleaseClient()}
+        releaseClient={mockReleaseClient()}
+        configurationClient={mockConfigurationClient()}
+        bindingClient={bindings}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        /Binding list denied — connection\.manage \(organization_administrator\)/i,
+      ),
+    ).toBeVisible();
+    expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
+      "",
     );
   });
 });

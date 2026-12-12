@@ -7,13 +7,19 @@
  * - sourceClient / targetClient — injected PackageClient for tests
  * - releaseClient — injected ReleaseClient for UAT activation tests
  * - configurationClient — injected ConfigurationClient for destination prep
+ * - bindingClient — injected BindingClient for optional activate pin prep
  * - onClose — return to prior Dev-loop view
  *
  * Staging alone does not activate. Local-demo has no UAT grant by default.
- * Destination configuration list/put requires connection.manage.
+ * Destination configuration and BindingRevision list/put require connection.manage.
  */
 import { createElement, useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import {
+  createBindingClient,
+  type BindingClient,
+  type BindingRevisionMetadata,
+} from "./binding-api";
 import {
   createConfigurationClient,
   type ConfigurationClient,
@@ -52,6 +58,8 @@ export interface PromoteProps {
   sourceReleaseClient?: ReleaseClient;
   /** Target-environment destination configuration client. */
   configurationClient?: ConfigurationClient;
+  /** Target-environment BindingRevision client (optional activate pin). */
+  bindingClient?: BindingClient;
 }
 
 type Session = {
@@ -64,20 +72,21 @@ type Session = {
   release: ReleaseClient;
   sourceRelease: ReleaseClient;
   configurations: ConfigurationClient;
+  bindings: BindingClient;
 };
 
 const failureMessages: Record<string, string> = {
   invalid_request:
-    "Check identifiers, ZIP size (≤6 MiB HTTP upload), configuration JSON (≤32 KiB object), and revision IDs, then retry.",
+    "Check identifiers, ZIP size (≤6 MiB HTTP upload), configuration JSON (≤32 KiB object), binding mappings, and revision IDs, then retry.",
   unauthorized: "The token was rejected. Mint a fresh bearer token.",
   forbidden:
-    "This identity lacks package.export/import/activate or connection.manage in the selected environment. Local-demo grants business_author on Dev only; UAT package rights and configuration administration need explicit grants.",
+    "This identity lacks package.export/import/activate or connection.manage in the selected environment. Local-demo grants business_author on Dev only; UAT package rights and configuration/binding administration need explicit grants.",
   not_found:
-    "That project, release, staged import, configuration, or materialization was not found in this environment.",
+    "That project, release, staged import, configuration, binding, or materialization was not found in this environment.",
   conflict:
-    "Operation identity, configuration revision immutability, or expected revision conflicts. Reuse the same IDs for exact retries, or choose a new ID.",
+    "Operation identity, configuration/binding revision immutability, or expected revision conflicts. Reuse the same IDs for exact retries, or choose a new ID.",
   unavailable:
-    "The host or readiness/configuration provider is unavailable. Confirm serve is running and destination configuration storage is wired.",
+    "The host or readiness/configuration/binding provider is unavailable. Confirm serve is running and destination stores are wired.",
   invalid_response: "The host returned an unexpected response.",
 };
 
@@ -102,6 +111,7 @@ export default function Promote({
   releaseClient: injectedRelease,
   sourceReleaseClient: injectedSourceRelease,
   configurationClient: injectedConfigurations,
+  bindingClient: injectedBindings,
 }: PromoteProps) {
   const [organizationId, setOrganizationId] = useState(
     connection?.organizationId ?? "local-demo",
@@ -149,6 +159,13 @@ export default function Promote({
   const [activateOperationId, setActivateOperationId] = useState(() =>
     newOperationId("uat-activate"),
   );
+  const [bindingRevisionId, setBindingRevisionId] = useState("");
+  const [bindings, setBindings] = useState<BindingRevisionMetadata[]>([]);
+  const [bindingStatus, setBindingStatus] = useState("");
+  const [newBindingRevision, setNewBindingRevision] = useState(() =>
+    newOperationId("uat-bind"),
+  );
+  const [bindingConnectionsJson, setBindingConnectionsJson] = useState("[]");
 
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -174,6 +191,7 @@ export default function Promote({
       injectedRelease,
       injectedSourceRelease,
       injectedConfigurations,
+      injectedBindings,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cold mount from App session
   }, []);
@@ -227,6 +245,36 @@ export default function Promote({
     }
   }
 
+  async function refreshBindings(
+    client: BindingClient,
+    project: string,
+  ): Promise<BindingRevisionMetadata[]> {
+    try {
+      const page = await client.listBindings(project, 50);
+      setBindings(page.items);
+      setBindingStatus(
+        page.items.length === 0
+          ? "No stored BindingRevisions for this project. Activate may omit the pin (legacy) or use a revision you put first."
+          : `Loaded ${page.items.length} BindingRevision${page.items.length === 1 ? "" : "s"}.`,
+      );
+      return page.items;
+    } catch (err) {
+      setBindings([]);
+      if (err instanceof ProjectApiError && err.code === "forbidden") {
+        setBindingStatus(
+          "Binding list denied — connection.manage (organization_administrator) is required. Activate may still omit the optional pin.",
+        );
+      } else if (err instanceof ProjectApiError && err.code === "unavailable") {
+        setBindingStatus(
+          "Binding store unavailable on this host. Leave the pin empty or wire SQLiteBindingRepository.",
+        );
+      } else {
+        setBindingStatus(messageFor(err));
+      }
+      return [];
+    }
+  }
+
   async function connectWith(
     next: {
       organizationId: string;
@@ -239,6 +287,7 @@ export default function Promote({
     releaseOverride?: ReleaseClient,
     sourceReleaseOverride?: ReleaseClient,
     configurationOverride?: ConfigurationClient,
+    bindingOverride?: BindingClient,
   ) {
     if (!begin()) return;
     try {
@@ -272,6 +321,10 @@ export default function Promote({
         configurationOverride ??
         injectedConfigurations ??
         createConfigurationClient(targetConnection);
+      const bindingsClient =
+        bindingOverride ??
+        injectedBindings ??
+        createBindingClient(targetConnection);
       let listed: PackageImportMetadata[] = [];
       try {
         listed = await refreshImports(target);
@@ -284,6 +337,8 @@ export default function Promote({
           setImports([]);
           setConfigurations([]);
           setConfigurationStatus("");
+          setBindings([]);
+          setBindingStatus("");
           setSession({
             ...next,
             source,
@@ -291,6 +346,7 @@ export default function Promote({
             release,
             sourceRelease,
             configurations: configurationsClient,
+            bindings: bindingsClient,
           });
           setError(
             `Connected source ${next.sourceEnvironmentId}, but target ${next.targetEnvironmentId} denied package.import. Grant business_author on UAT (local-demo is Dev-only by default), then reconnect. ${messageFor(err)}`,
@@ -306,11 +362,11 @@ export default function Promote({
         release,
         sourceRelease,
         configurations: configurationsClient,
+        bindings: bindingsClient,
       });
-      await refreshConfigurations(
-        configurationsClient,
-        projectId.trim() || "welcome",
-      );
+      const project = projectId.trim() || "welcome";
+      await refreshConfigurations(configurationsClient, project);
+      await refreshBindings(bindingsClient, project);
       setNotice(
         listed.length === 0
           ? `Connected. Export from ${next.sourceEnvironmentId}, then stage into ${next.targetEnvironmentId}. Staging does not activate.`
@@ -321,6 +377,8 @@ export default function Promote({
       setImports([]);
       setConfigurations([]);
       setConfigurationStatus("");
+      setBindings([]);
+      setBindingStatus("");
       setError(messageFor(err));
     } finally {
       end();
@@ -484,6 +542,7 @@ export default function Promote({
         materialized.project_id,
       );
       setTargetActivation(current);
+      const pin = bindingRevisionId.trim();
       const next = await session.release.activate(materialized.project_id, {
         releaseId: materialized.release_id,
         configurationRevision: materialized.configuration_revision,
@@ -491,13 +550,73 @@ export default function Promote({
         expectedRevision: current.revision,
         runtimeVersion: "proof.v1",
         action: "activate",
+        ...(pin ? { bindingRevisionId: pin } : {}),
       });
       setTargetActivation(next);
       setNotice(
-        `Activated ${next.release_id} in ${session.targetEnvironmentId} (activation revision ${next.revision}). New starts use this release.`,
+        pin
+          ? `Activated ${next.release_id} in ${session.targetEnvironmentId} (activation revision ${next.revision}) pinned to BindingRevision ${pin}.`
+          : `Activated ${next.release_id} in ${session.targetEnvironmentId} (activation revision ${next.revision}). New starts use this release.`,
       );
     } catch (err) {
       setError(messageFor(err));
+    } finally {
+      end();
+    }
+  }
+
+  async function onRefreshBindings() {
+    if (!session) return;
+    if (!begin()) return;
+    try {
+      await refreshBindings(session.bindings, projectId.trim());
+      setNotice(
+        `Refreshed BindingRevisions for ${projectId.trim()} in ${session.targetEnvironmentId}.`,
+      );
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      end();
+    }
+  }
+
+  function selectBinding(item: BindingRevisionMetadata) {
+    setBindingRevisionId(item.binding_revision);
+    setNotice(
+      `Selected BindingRevision ${item.binding_revision} (sequence ${item.revision}) for optional activate pin.`,
+    );
+  }
+
+  async function onPutBinding() {
+    if (!session) return;
+    if (!begin()) return;
+    try {
+      let connections: unknown;
+      try {
+        connections = JSON.parse(bindingConnectionsJson);
+        if (!Array.isArray(connections)) throw new Error();
+      } catch {
+        throw new ProjectApiError("invalid_request");
+      }
+      const created = await session.bindings.putBinding(
+        projectId.trim(),
+        newBindingRevision.trim(),
+        { connections: connections as never },
+      );
+      setBindingRevisionId(created.binding_revision);
+      await refreshBindings(session.bindings, projectId.trim());
+      setNotice(
+        `Stored BindingRevision ${created.binding_revision} (digest ${created.bindings_digest}). Secret references only — never secret values.`,
+      );
+      setNewBindingRevision(newOperationId("uat-bind"));
+    } catch (err) {
+      if (err instanceof ProjectApiError && err.code === "forbidden") {
+        setError(
+          `Binding put denied. Grant organization_administrator (connection.manage) on ${session.targetEnvironmentId}, then retry. ${messageFor(err)}`,
+        );
+      } else {
+        setError(messageFor(err));
+      }
     } finally {
       end();
     }
@@ -1028,7 +1147,9 @@ export default function Promote({
             <h2>Activate in {session.targetEnvironmentId}</h2>
             <p>
               Point the target project at the materialized release. Running
-              executions stay pinned to their original release.
+              executions stay pinned to their original release. Optionally pin a
+              BindingRevision that already exists in the target (connection.manage
+              to list/put); leave empty for legacy activate.
             </p>
             <fieldset disabled={busy || !materialized}>
               <label htmlFor="promote-act-op">Activation operation ID</label>
@@ -1038,8 +1159,96 @@ export default function Promote({
                 onChange={(event) => setActivateOperationId(event.target.value)}
                 autoComplete="off"
               />
+              <label htmlFor="promote-binding">
+                BindingRevision pin (optional)
+              </label>
+              <input
+                id="promote-binding"
+                value={bindingRevisionId}
+                onChange={(event) => setBindingRevisionId(event.target.value)}
+                autoComplete="off"
+                placeholder="omit for legacy activate"
+              />
             </fieldset>
             <div className="nf-promote-actions">
+              <button
+                type="button"
+                disabled={busy || !session}
+                onClick={() => void onRefreshBindings()}
+              >
+                Refresh bindings
+              </button>
+            </div>
+            {bindingStatus && (
+              <p className="nf-promote-config-status">{bindingStatus}</p>
+            )}
+            <h3>BindingRevisions</h3>
+            {bindings.length === 0 ? (
+              <p className="nf-promote-empty">
+                No listed BindingRevisions. Put one below or leave the pin empty.
+              </p>
+            ) : (
+              <ul className="nf-promote-list">
+                {bindings.map((item) => (
+                  <li key={item.binding_revision}>
+                    <button
+                      type="button"
+                      aria-current={
+                        bindingRevisionId === item.binding_revision
+                          ? "true"
+                          : undefined
+                      }
+                      disabled={busy}
+                      onClick={() => selectBinding(item)}
+                    >
+                      <span className="nf-promote-list-title">
+                        {item.binding_revision}
+                      </span>
+                      <span className="nf-promote-list-meta">
+                        seq {item.revision} ·{" "}
+                        {item.bindings_digest.slice(0, 18)}…
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <fieldset disabled={busy}>
+              <label htmlFor="promote-binding-new">
+                New BindingRevision (optional put)
+              </label>
+              <input
+                id="promote-binding-new"
+                value={newBindingRevision}
+                onChange={(event) => setNewBindingRevision(event.target.value)}
+                autoComplete="off"
+              />
+              <label htmlFor="promote-binding-connections">
+                Connections JSON (secret references only)
+              </label>
+              <textarea
+                id="promote-binding-connections"
+                value={bindingConnectionsJson}
+                onChange={(event) =>
+                  setBindingConnectionsJson(event.target.value)
+                }
+                rows={4}
+                spellCheck={false}
+              />
+            </fieldset>
+            <div className="nf-promote-actions">
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  !session ||
+                  !newBindingRevision.trim() ||
+                  !bindingConnectionsJson.trim()
+                }
+                onClick={() => void onPutBinding()}
+              >
+                Put BindingRevision
+              </button>
               <button
                 type="button"
                 className="nf-promote-primary"
@@ -1064,6 +1273,12 @@ export default function Promote({
                   </li>
                   {targetActivation.operation_id && (
                     <li>Operation {targetActivation.operation_id}</li>
+                  )}
+                  {targetActivation.binding_revision_id && (
+                    <li>
+                      Binding{" "}
+                      <code>{targetActivation.binding_revision_id}</code>
+                    </li>
                   )}
                 </ul>
               </>
