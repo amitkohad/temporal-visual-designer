@@ -58,6 +58,7 @@ from nexusflow.modules.package_promotion.configuration_types import (
 from nexusflow.modules.package_promotion.configurations import SQLiteConfigurationRepository
 from nexusflow.modules.package_promotion.package_imports import SQLitePackageImportRepository
 from nexusflow.modules.package_promotion.repository import SQLiteActivationRepository
+from nexusflow.modules.package_promotion.transfers import SQLiteTransferRepository
 from nexusflow.modules.package_promotion.types import ActivationRequest
 from nexusflow.modules.project_versioning.repository import SQLiteProjectRepository
 
@@ -410,6 +411,8 @@ def _backend(
             debug_runtime = TemporalDebugRuntime(runtime.clients, runtime.journal)
         package_imports = SQLitePackageImportRepository(directory / "package-imports.db")
         stack.callback(package_imports.close)
+        package_transfers = SQLiteTransferRepository(directory / "package-transfers.db")
+        stack.callback(package_transfers.close)
         mock_fixtures = None
         if mock_profile is not None:
             mock_fixtures = SQLiteHTTPMockScenarios(directory / mock_profile.fixtures_database)
@@ -492,6 +495,7 @@ def _backend(
             task_fields=task_fields,
             bindings=bindings,
             package_imports=package_imports,
+            package_transfers=package_transfers,
             debug_sessions=debug_sessions,
             debug_runtime=debug_runtime,
             connections=connections,

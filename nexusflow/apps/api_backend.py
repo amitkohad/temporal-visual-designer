@@ -114,6 +114,10 @@ from nexusflow.modules.package_promotion.packages import ProjectPackageService
 from nexusflow.modules.package_promotion.readiness import ProofActivationReadiness
 from nexusflow.modules.package_promotion.repository import SQLiteActivationRepository
 from nexusflow.modules.package_promotion.service import ActivatedReleaseResolver, ActivationService
+from nexusflow.modules.package_promotion.transfers import (
+    SecurePackageTransferService,
+    TransferReceiptRepository,
+)
 from nexusflow.modules.package_promotion.types import ActivationError, ConfigurationCompatibility
 from nexusflow.modules.project_versioning.service import ProjectService
 from nexusflow.modules.project_versioning.types import ProjectRepository
@@ -290,6 +294,7 @@ class ApiBackend:
     task_fields: TaskFieldPolicy | None = None
     bindings: BindingRepositoryPort | None = None
     package_imports: PackageImportRepository | None = None
+    package_transfers: TransferReceiptRepository | None = None
     debug_sessions: SQLiteDebugSessionRepository | None = None
     debug_runtime: DebugRuntime | None = None
     connections: ConnectionRepository | None = None
@@ -513,6 +518,22 @@ class ApiBackend:
         if self.package_imports is None:
             raise ActivationError("unavailable", "Package import provider is not configured")
         return PackageImportService(self.package_imports, authorization)
+
+    def package_transfer_service(
+        self, authorization: RequestAuthorization, scope: Scope
+    ) -> SecurePackageTransferService:
+        # Dual-scope authz happens inside the service; require providers first.
+        if self.package_imports is None or self.package_transfers is None:
+            # Authorize source export lightly so missing provider is not an open probe
+            # for unauthenticated callers — session already authenticated the org/env.
+            authorization.authorize(scope, "package.export", "package-transfers")
+            raise ActivationError("unavailable", "Package transfer provider is not configured")
+        return SecurePackageTransferService(
+            self.project_package_service(authorization),
+            self.package_imports,
+            self.package_transfers,
+            authorization,
+        )
 
     def materialization_service(
         self, authorization: RequestAuthorization, scope: Scope
