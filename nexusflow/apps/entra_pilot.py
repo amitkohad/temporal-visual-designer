@@ -259,6 +259,45 @@ def apply_entra_pilot_bootstrap(
     return binding
 
 
+def entra_task_scope(settings: EntraPilotSettings) -> Scope:
+    return Scope(organization_id=settings.organization_id, environment_id=settings.environment_id)
+
+
+def entra_assignee_scopes(settings: EntraPilotSettings) -> dict[Scope, frozenset[str]]:
+    """Dev Entra org → configured author OIDs for Hosted Dev assignment resolution."""
+    if not settings.author_object_ids:
+        return {}
+    return {entra_task_scope(settings): frozenset(settings.author_object_ids)}
+
+
+def apply_entra_task_participant_grants(
+    repository: SQLiteIdentityRepository, settings: EntraPilotSettings
+) -> None:
+    """Idempotently grant Dev task_participant to configured Entra author OIDs.
+
+    Requires an existing Entra binding/membership from apply_entra_pilot_bootstrap.
+    Does not restore revoked tombstones (fixed grant id, revision zero). Does not
+    claim live JWKS/Graph or Temporal placement for the Entra organization.
+    """
+    scope = entra_task_scope(settings)
+    current = {grant.grant_id: grant for grant in repository.grants(scope)}
+    for object_id in settings.author_object_ids:
+        grant_id = f"entra-task-participant-{object_id}"
+        if grant_id in current:
+            continue
+        repository.save_grant(
+            Grant(
+                grant_id,
+                scope,
+                settings.directory_tenant_id,
+                "user",
+                object_id,
+                "task_participant",
+            ),
+            expected_revision=0,
+        )
+
+
 def compose_signing_keys(
     *,
     local_tenant_id: str,

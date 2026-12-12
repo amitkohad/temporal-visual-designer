@@ -564,3 +564,120 @@ def test_entra_smoke_skips_when_browser_auth_disabled(monkeypatch):
         lambda url, *, headers=None: {"enabled": False},
     )
     assert run_smoke(base_url="http://127.0.0.1:8000", token=None, check_browser_only=True) == 2
+
+
+def test_entra_oid_assignee_inbox_and_decision_critical_path(tmp_path):
+    """Recorded Entra OID → assignee snapshot → signed decision (not live-tenant)."""
+    from fastapi.testclient import TestClient
+
+    from nexusflow.apps.entra_pilot import (
+        apply_entra_task_participant_grants,
+        entra_assignee_scopes,
+    )
+    from nexusflow.apps.local_bootstrap import LocalCapabilities, LocalConfigurations, LocalSettings
+    from nexusflow.apps.local_tasks import LocalTaskAssignments
+    from nexusflow.modules.activity_catalog.catalog_repository import SQLiteCatalogRepository
+    from nexusflow.modules.activity_catalog.repository import SQLiteIntakeRepository
+    from nexusflow.modules.durable_runtime.starts import SQLiteStartRepository
+    from nexusflow.modules.human_tasks.service import TaskService
+    from nexusflow.modules.human_tasks.types import CreateTask
+    from nexusflow.modules.package_promotion.repository import SQLiteActivationRepository
+    from nexusflow.modules.project_versioning.repository import SQLiteProjectRepository
+
+    private, jwks, kid = _entra_keys()
+    http = RecordedHttp({f"https://login.microsoftonline.com/{TENANT}/discovery/v2.0/keys": jwks})
+    settings = EntraPilotSettings(
+        organization_id="pilot-org",
+        directory_tenant_id=TENANT,
+        spa_client_id=SPA,
+        api_audience=AUDIENCE,
+        allowed_user_client_id=SPA,
+        author_object_ids=(OBJECT,),
+    )
+    scope = Scope(organization_id="pilot-org", environment_id="dev")
+    identity = SQLiteIdentityRepository(tmp_path / "identity.db")
+    projects = SQLiteProjectRepository(tmp_path / "projects.db")
+    catalog = SQLiteCatalogRepository(tmp_path / "catalog.db")
+    intake = SQLiteIntakeRepository(tmp_path / "intake.db")
+    activations = SQLiteActivationRepository(tmp_path / "activations.db")
+    starts = SQLiteStartRepository(tmp_path / "starts.db")
+
+    class Runtime:
+        async def dispatcher(self, placement):
+            raise RuntimeError
+
+        async def snapshot(self, placement, execution_id):
+            raise RuntimeError
+
+    class Worker:
+        def authorize(self, requested, permission, resource_id):
+            assert requested == scope and permission == "task.create"
+            return "test-worker"
+
+    try:
+        apply_entra_pilot_bootstrap(identity, settings)
+        apply_entra_task_participant_grants(identity, settings)
+        keys = CompositeSigningKeys(
+            {
+                "11111111-1111-4111-8111-111111111111": LocalKeys(),
+                TENANT: MicrosoftJwksSigningKeys(http),
+            }
+        )
+        assignments = LocalTaskAssignments(
+            Scope(organization_id="local-demo", environment_id="dev"),
+            additional_scopes=entra_assignee_scopes(settings),
+        )
+        tasks = TaskService(tmp_path / "tasks.db", Worker(), assignments)
+        try:
+            task = tasks.create(
+                scope,
+                CreateTask(
+                    run_id="run",
+                    node_invocation_id="approval",
+                    definition_revision="release",
+                    rule="any_one",
+                    user_ids=(OBJECT,),
+                ),
+            )
+        finally:
+            tasks.close()
+        local = LocalSettings(installation_id="11111111-1111-4111-8111-111111111111")
+        backend = ApiBackend(
+            IdentityService(identity, keys),
+            projects,
+            catalog,
+            intake,
+            activations,
+            starts,
+            LocalCapabilities(),
+            LocalConfigurations(local, extra_organization_ids=("pilot-org",)),
+            Runtime(),
+            tasks_database=tmp_path / "tasks.db",
+            task_assignments=assignments,
+            browser_auth=browser_auth_from_settings(settings),
+        )
+        client = TestClient(create_app(backend))
+        headers = {"Authorization": f"Bearer {_token(private, kid)}"}
+        base = "/api/v1/organizations/pilot-org/environments/dev/tasks"
+        listed = client.get(base, headers=headers)
+        assert listed.status_code == 200, listed.text
+        assert any(item["task_id"] == task.task_id for item in listed.json()["items"])
+        decision = client.post(
+            f"{base}/{task.task_id}/decisions",
+            headers=headers,
+            json={"command_id": "approve", "expected_revision": 1, "decision": "approve"},
+        )
+        assert decision.status_code == 200, decision.text
+        denied = client.post(
+            f"{base}/{task.task_id}/decisions",
+            headers=headers,
+            json={"command_id": "again", "expected_revision": 1, "decision": "approve"},
+        )
+        assert denied.status_code in {403, 409}, denied.text
+    finally:
+        identity.close()
+        projects.close()
+        catalog.close()
+        intake.close()
+        activations.close()
+        starts.close()

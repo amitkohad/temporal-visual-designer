@@ -114,7 +114,7 @@ uv run nexusflow-local enable-tasks
 uv run nexusflow-local serve
 ```
 
-Use the same `--state-dir` on every command if you configured a custom directory. Enabling creates `human-tasks.json`, `tasks.db` and `task-completions.db`, and adds the Dev `local-task-participant` grant for the existing synthetic user. Ordinary `init` does not enable it. Repeating enable leaves grants and data unchanged, including revoked access. Missing enabled stores or partial provisioning fail closed; preserve all files for recovery rather than deleting a marker to reset the feature.
+Use the same `--state-dir` on every command if you configured a custom directory. Enabling creates `human-tasks.json`, `tasks.db` and `task-completions.db`, and adds the Dev `local-task-participant` grant for the existing synthetic user. When Hosted Dev Entra pilot settings list author object IDs, serving with tasks enabled also grants Dev `task_participant` for those OIDs on the Entra organization and allows them as assignees (groups still fail closed; Temporal managed creation remains on `local-demo` only). Ordinary `init` does not enable tasks. Repeating enable leaves grants and data unchanged, including revoked access. Missing enabled stores or partial provisioning fail closed; preserve all files for recovery rather than deleting a marker to reset the feature.
 
 In a second PowerShell terminal, obtain `$localDemoHeaders` and `$localDemoBase` as above. From the repository root, publish and activate the supplied sample project:
 

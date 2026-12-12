@@ -120,7 +120,7 @@ Shared interfaces to freeze first (WP-K output; later changes go through the con
 
 Original acceptance and unchecked state are retained for all of these; they are not cancelled.
 
-- Live Entra and Entra-backed assignees: F01-T005c2, F01-T003 (environment switcher/role admin UI), F01-T005d, NF-T002b live items; dev-mode local-demo token only.
+- Live Entra and remaining Entra-backed assignees: F01-T005c2b–e (live JWKS/Graph, group assignees, Temporal dual-placement), F01-T003 (environment switcher/role admin UI), F01-T005d, NF-T002b live items. Hosted Dev Entra author OID assignees (F01-T005c2a) are recorded/mocked only; default MVP path remains local-demo token.
 - Cross-environment promotion F09: F09-T01b, T02b, T03, T04b, T05b, T06 and NF-T013b (existing Promote/Prod React surfaces stay as-is, unverified for the slice); package transfer, materialization trust, Admin UI.
 - Operations/portability F10: F10-T01 to T06 (beyond the checked fake-port F10-T01a), NF-T014, NF-T017 remaining scope (capacity, accessibility certification, production gates).
 - Custom Python activity sandbox/worker: F04-T001c, F04-T007, F04-T006b worker/capability providers, F04-T004 Admin UI; only the built-in HTTP descriptor is in scope.
@@ -140,6 +140,7 @@ Original acceptance and unchecked state are retained for all of these; they are 
   - [ ] NF-T002b Resolve remaining expression engine, Entra topology/live integration, activity sandbox/format extensions, retention and sizing decisions at affected gates.
     - [x] NF-T002b-entra-pilot Explicit directory-binding + config-gated JWKS/Graph adapter boundary and browser auth config for Hosted Dev pilot ([implementation-entra-pilot.md](implementation-entra-pilot.md)); live-tenant smoke remains open.
     - [x] NF-T002b-entra-dev-smoke-prep Recorded Entra→projects critical-path smoke, loopback SPA config hardening, example config, and manual live-tenant checklist ([implementation-entra-live-smoke.md](implementation-entra-live-smoke.md)); live credential execution remains open.
+    - [x] NF-T002b-entra-oid-assignees Hosted Dev Entra author OID Dev assignees + participant grants with recorded inbox/decision critical path ([implementation-entra-oid-assignees.md](implementation-entra-oid-assignees.md)); live JWKS/Graph consent, group assignees, and Temporal dual-placement remain open.
   - [x] NF-T002c Source-bundle format, logical digest and configurable offline intake limits are selected and tested (ADR 0007); worker sandbox decisions remain open.
 - [x] NF-T003 Establish future `nexusflow/contracts/`, test fixture interfaces, root manifests and per-feature module boundaries. Prerequisite: NF-T002 and later implementation authorization. Owner: integration lead. Acceptance: provider/consumer conformance harness and isolated fixture loading work. No feature agent edits these files.
 - [x] NF-T004 Run runtime feasibility proof from feature 05 before full runtime-dependent integration. Prerequisite: NF-T003. Owner: runtime lead. Acceptance: replay/restart, durable approval delivery/pause, old/new release coexistence pass.
