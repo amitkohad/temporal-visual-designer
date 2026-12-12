@@ -29,4 +29,6 @@ cd web && npm test -- tests/token-contrast.test.ts tests/accessibility.readiness
 - Closure of representative-user usability review (UX-T005)
 
 Parent **NF-T017** remains open. Nested **NF-T017b**, **NF-T018a**, and **NF-T019a** are
-checked for this increment only.
+checked for this increment only. Chromium contrast smoke and design-freeze remainder
+continue under [implementation-accessibility-chromium.md](implementation-accessibility-chromium.md)
+(**NF-T017c** / **NF-T018b** / **NF-T019b** / **NF-T020a**).
