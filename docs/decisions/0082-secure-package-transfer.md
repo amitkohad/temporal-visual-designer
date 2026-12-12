@@ -55,6 +55,6 @@ No Azure Service Bus/blob handoff, Key Vault, live Entra multi-env grants, Tempo
 
 ## Consequences
 
-- F09-T05b production providers and React transfer UI remain open; this freeze unblocks them with a stable identity/authz contract.
-- ADR 0080 "secure transfer deferred" is satisfied by this follow-on ADR. Local/fake-port transfer (signed HTTP + SQLite receipts) landed separately under the same evidence doc; Azure/production providers remain deferred.
-- Evidence: [implementation-secure-package-transfer.md](../../specs/001-nexus-flow-designer/implementation-secure-package-transfer.md). Cross-links: [ADR 0032](0032-project-package-export.md), [ADR 0033](0033-project-package-intake.md), [ADR 0034](0034-package-materialization.md), [ADR 0080](0080-package-trust-bindings.md).
+- F09-T05b production providers remain open; this freeze unblocks them with a stable identity/authz contract.
+- ADR 0080 "secure transfer deferred" is satisfied by this follow-on ADR. Local/fake-port transfer (signed HTTP + SQLite receipts) and React Promote transfer UI landed separately; Azure/production providers and ProdSupport transfer UI remain deferred.
+- Evidence: [implementation-secure-package-transfer.md](../../specs/001-nexus-flow-designer/implementation-secure-package-transfer.md), [implementation-react-secure-transfer.md](../../specs/001-nexus-flow-designer/implementation-react-secure-transfer.md). Cross-links: [ADR 0032](0032-project-package-export.md), [ADR 0033](0033-project-package-intake.md), [ADR 0034](0034-package-materialization.md), [ADR 0080](0080-package-trust-bindings.md).

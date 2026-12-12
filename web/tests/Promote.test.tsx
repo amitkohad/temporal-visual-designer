@@ -23,6 +23,10 @@ import type {
   PackageManifest,
 } from "../src/package-api";
 import type { ProjectActivation, ReleaseClient } from "../src/release-api";
+import type {
+  SecurePackageTransferReceipt,
+  TransferClient,
+} from "../src/transfer-api";
 import { ProjectApiError } from "../src/project-api";
 
 const digest =
@@ -194,6 +198,33 @@ function mockBindingClient(
   };
 }
 
+const transferReceipt: SecurePackageTransferReceipt = {
+  operation_id: "xfer-1",
+  source_organization_id: "acme",
+  source_environment_id: "dev",
+  target_organization_id: "acme",
+  target_environment_id: "uat",
+  project_id: "welcome",
+  release_id: "rel-dev-1",
+  package_digest: digest,
+  source_revision: 2,
+  target_operation_id: "uat-from-xfer-1",
+  target_import_revision: 1,
+  actor_id: "author",
+  created_at: "2026-11-15T00:02:00Z",
+  state: "staged",
+};
+
+function mockTransferClient(
+  overrides: Partial<TransferClient> = {},
+): TransferClient {
+  return {
+    transfer: vi.fn().mockResolvedValue(transferReceipt),
+    getTransfer: vi.fn().mockResolvedValue(transferReceipt),
+    ...overrides,
+  };
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -225,6 +256,7 @@ describe("Promote critical path", () => {
     });
     const configurations = mockConfigurationClient();
     const bindings = mockBindingClient();
+    const transfers = mockTransferClient();
     const user = userEvent.setup();
     render(
       <Promote
@@ -236,6 +268,7 @@ describe("Promote critical path", () => {
         releaseClient={release}
         configurationClient={configurations}
         bindingClient={bindings}
+        transferClient={transfers}
       />,
     );
 
@@ -250,7 +283,7 @@ describe("Promote critical path", () => {
       expect(bindings.listBindings).toHaveBeenCalledWith("welcome", 50),
     );
     expect(screen.getByRole("heading", { name: "Promote" })).toBeVisible();
-    expect(screen.getByText(/Staging does not activate/i)).toBeVisible();
+    expect(screen.getByText(/never activate/i)).toBeVisible();
     expect(
       screen.getByRole("button", { name: /uat-config-v1/i }),
     ).toBeVisible();
@@ -374,6 +407,7 @@ describe("Promote critical path", () => {
         releaseClient={mockReleaseClient()}
         configurationClient={mockConfigurationClient()}
         bindingClient={mockBindingClient()}
+        transferClient={mockTransferClient()}
       />,
     );
     expect(await screen.findByText(/business_author on UAT/i)).toBeVisible();
@@ -399,6 +433,7 @@ describe("Promote critical path", () => {
         releaseClient={mockReleaseClient()}
         configurationClient={configurations}
         bindingClient={mockBindingClient()}
+        transferClient={mockTransferClient()}
       />,
     );
     expect(
@@ -461,6 +496,7 @@ describe("Promote critical path", () => {
         releaseClient={release}
         configurationClient={mockConfigurationClient()}
         bindingClient={bindings}
+        transferClient={mockTransferClient()}
       />,
     );
 
@@ -543,6 +579,7 @@ describe("Promote critical path", () => {
         releaseClient={mockReleaseClient()}
         configurationClient={mockConfigurationClient()}
         bindingClient={bindings}
+        transferClient={mockTransferClient()}
       />,
     );
     expect(
@@ -553,5 +590,81 @@ describe("Promote critical path", () => {
     expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
       "",
     );
+  });
+
+  it("secure-transfers a validated package and shows staged receipt only", async () => {
+    const listed: PackageImportMetadata[] = [];
+    const stagedFromTransfer = {
+      ...staged,
+      operation_id: "uat-from-xfer-1",
+    };
+    const target = mockPackageClient({
+      listImports: vi.fn(async () => ({
+        items: [...listed],
+        next_before_revision: null,
+      })),
+      getImport: vi.fn().mockResolvedValue(stagedFromTransfer),
+      validatePackage: vi.fn().mockResolvedValue(manifest),
+    });
+    const transfers = mockTransferClient({
+      transfer: vi.fn().mockImplementation(async () => {
+        listed.splice(0, listed.length, stagedFromTransfer);
+        return transferReceipt;
+      }),
+    });
+    const user = userEvent.setup();
+    render(
+      <Promote
+        onClose={() => undefined}
+        connection={connection}
+        sourceClient={mockPackageClient()}
+        targetClient={target}
+        sourceReleaseClient={mockReleaseClient({
+          getActivation: vi.fn().mockResolvedValue(sourceActivation),
+        })}
+        releaseClient={mockReleaseClient()}
+        configurationClient={mockConfigurationClient()}
+        bindingClient={mockBindingClient()}
+        transferClient={transfers}
+      />,
+    );
+
+    await waitFor(() => expect(target.listImports).toHaveBeenCalled());
+    await user.click(
+      screen.getByRole("button", { name: "Use active release" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Export package" }));
+    await waitFor(() =>
+      expect(screen.getByText(/Exported nexus-flow-project.zip/)).toBeVisible(),
+    );
+
+    const xferPanel = screen.getByLabelText("Secure transfer to target");
+    const xferOp = within(xferPanel).getByLabelText("Transfer operation ID");
+    fireEvent.change(xferOp, { target: { value: "xfer-1" } });
+    const targetOp = within(xferPanel).getByLabelText(
+      "Target staged-import operation ID",
+    );
+    fireEvent.change(targetOp, { target: { value: "uat-from-xfer-1" } });
+    await user.click(
+      within(xferPanel).getByRole("button", { name: "Transfer package" }),
+    );
+
+    await waitFor(() =>
+      expect(transfers.transfer).toHaveBeenCalledWith({
+        operationId: "xfer-1",
+        projectId: "welcome",
+        releaseId: "rel-dev-1",
+        packageDigest: digest,
+        sourceRevision: 2,
+        targetOperationId: "uat-from-xfer-1",
+        targetEnvironmentId: "uat",
+      }),
+    );
+    expect(
+      await screen.findByText(/Transfer does not activate/),
+    ).toBeVisible();
+    expect(within(xferPanel).getByText(/xfer-1 · staged/)).toBeVisible();
+    expect(screen.queryByText(/Activated /i)).not.toBeInTheDocument();
+    expect(target.getImport).toHaveBeenCalledWith("uat-from-xfer-1");
   });
 });

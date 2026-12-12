@@ -8,9 +8,11 @@
  * - releaseClient — injected ReleaseClient for UAT activation tests
  * - configurationClient — injected ConfigurationClient for destination prep
  * - bindingClient — injected BindingClient for optional activate pin prep
+ * - transferClient — injected source-environment TransferClient
  * - onClose — return to prior Dev-loop view
  *
- * Staging alone does not activate. Local-demo has no UAT grant by default.
+ * Staging alone does not activate. Secure transfer stages the target only.
+ * Local-demo has no UAT grant by default.
  * Destination configuration and BindingRevision list/put require connection.manage.
  */
 import { createElement, useEffect, useRef, useState } from "react";
@@ -40,6 +42,11 @@ import {
   type ReleaseClient,
 } from "./release-api";
 import {
+  createTransferClient,
+  type SecurePackageTransferReceipt,
+  type TransferClient,
+} from "./transfer-api";
+import {
   ProjectApiError,
   type JsonObject,
   type ProjectConnection,
@@ -60,6 +67,8 @@ export interface PromoteProps {
   configurationClient?: ConfigurationClient;
   /** Target-environment BindingRevision client (optional activate pin). */
   bindingClient?: BindingClient;
+  /** Source-environment secure transfer client. */
+  transferClient?: TransferClient;
 }
 
 type Session = {
@@ -73,6 +82,7 @@ type Session = {
   sourceRelease: ReleaseClient;
   configurations: ConfigurationClient;
   bindings: BindingClient;
+  transfers: TransferClient;
 };
 
 const failureMessages: Record<string, string> = {
@@ -80,13 +90,13 @@ const failureMessages: Record<string, string> = {
     "Check identifiers, ZIP size (≤6 MiB HTTP upload), configuration JSON (≤32 KiB object), binding mappings, and revision IDs, then retry.",
   unauthorized: "The token was rejected. Mint a fresh bearer token.",
   forbidden:
-    "This identity lacks package.export/import/activate or connection.manage in the selected environment. Local-demo grants business_author on Dev only; UAT package rights and configuration/binding administration need explicit grants.",
+    "This identity lacks package.export/import/activate or connection.manage in the selected environment. Local-demo grants business_author on Dev only; UAT package rights, secure transfer, and configuration/binding administration need explicit grants.",
   not_found:
-    "That project, release, staged import, configuration, binding, or materialization was not found in this environment.",
+    "That project, release, staged import, transfer, configuration, binding, or materialization was not found in this environment.",
   conflict:
-    "Operation identity, configuration/binding revision immutability, or expected revision conflicts. Reuse the same IDs for exact retries, or choose a new ID.",
+    "Operation identity, transfer/configuration/binding revision immutability, or expected revision conflicts. Reuse the same IDs for exact retries, or choose a new ID.",
   unavailable:
-    "The host or readiness/configuration/binding provider is unavailable. Confirm serve is running and destination stores are wired.",
+    "The host or readiness/configuration/binding/transfer provider is unavailable. Confirm serve is running and destination stores are wired.",
   invalid_response: "The host returned an unexpected response.",
 };
 
@@ -112,6 +122,7 @@ export default function Promote({
   sourceReleaseClient: injectedSourceRelease,
   configurationClient: injectedConfigurations,
   bindingClient: injectedBindings,
+  transferClient: injectedTransfers,
 }: PromoteProps) {
   const [organizationId, setOrganizationId] = useState(
     connection?.organizationId ?? "local-demo",
@@ -166,6 +177,14 @@ export default function Promote({
     newOperationId("uat-bind"),
   );
   const [bindingConnectionsJson, setBindingConnectionsJson] = useState("[]");
+  const [transferOperationId, setTransferOperationId] = useState(() =>
+    newOperationId("xfer"),
+  );
+  const [transferTargetOperationId, setTransferTargetOperationId] = useState(
+    () => newOperationId("uat-from-xfer"),
+  );
+  const [transferReceipt, setTransferReceipt] =
+    useState<SecurePackageTransferReceipt | null>(null);
 
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -192,6 +211,7 @@ export default function Promote({
       injectedSourceRelease,
       injectedConfigurations,
       injectedBindings,
+      injectedTransfers,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cold mount from App session
   }, []);
@@ -288,6 +308,7 @@ export default function Promote({
     sourceReleaseOverride?: ReleaseClient,
     configurationOverride?: ConfigurationClient,
     bindingOverride?: BindingClient,
+    transferOverride?: TransferClient,
   ) {
     if (!begin()) return;
     try {
@@ -325,11 +346,15 @@ export default function Promote({
         bindingOverride ??
         injectedBindings ??
         createBindingClient(targetConnection);
+      const transfersClient =
+        transferOverride ??
+        injectedTransfers ??
+        createTransferClient(sourceConnection);
       let listed: PackageImportMetadata[] = [];
       try {
         listed = await refreshImports(target);
       } catch (err) {
-        // Source export may still work when UAT grant is missing.
+        // Source export/transfer may still work when UAT grant is missing.
         if (
           err instanceof ProjectApiError &&
           (err.code === "forbidden" || err.code === "unauthorized")
@@ -339,6 +364,7 @@ export default function Promote({
           setConfigurationStatus("");
           setBindings([]);
           setBindingStatus("");
+          setTransferReceipt(null);
           setSession({
             ...next,
             source,
@@ -347,6 +373,7 @@ export default function Promote({
             sourceRelease,
             configurations: configurationsClient,
             bindings: bindingsClient,
+            transfers: transfersClient,
           });
           setError(
             `Connected source ${next.sourceEnvironmentId}, but target ${next.targetEnvironmentId} denied package.import. Grant business_author on UAT (local-demo is Dev-only by default), then reconnect. ${messageFor(err)}`,
@@ -363,13 +390,14 @@ export default function Promote({
         sourceRelease,
         configurations: configurationsClient,
         bindings: bindingsClient,
+        transfers: transfersClient,
       });
       const project = projectId.trim() || "welcome";
       await refreshConfigurations(configurationsClient, project);
       await refreshBindings(bindingsClient, project);
       setNotice(
         listed.length === 0
-          ? `Connected. Export from ${next.sourceEnvironmentId}, then stage into ${next.targetEnvironmentId}. Staging does not activate.`
+          ? `Connected. Export from ${next.sourceEnvironmentId}, then secure-transfer or stage into ${next.targetEnvironmentId}. Staging/transfer does not activate.`
           : `Connected. ${listed.length} staged import${listed.length === 1 ? "" : "s"} in ${next.targetEnvironmentId}.`,
       );
     } catch (err) {
@@ -379,6 +407,7 @@ export default function Promote({
       setConfigurationStatus("");
       setBindings([]);
       setBindingStatus("");
+      setTransferReceipt(null);
       setError(messageFor(err));
     } finally {
       end();
@@ -506,6 +535,69 @@ export default function Promote({
       );
     } catch (err) {
       setError(messageFor(err));
+    } finally {
+      end();
+    }
+  }
+
+  async function onTransfer() {
+    if (!session) return;
+    if (!begin()) return;
+    try {
+      let manifest = validated;
+      if (!manifest) {
+        if (!exported) throw new ProjectApiError("invalid_request");
+        manifest = await session.target.validatePackage(exported.bytes);
+        setValidated(manifest);
+      }
+      if (
+        manifest.project_id !== projectId.trim() ||
+        (releaseId.trim() && manifest.release_id !== releaseId.trim())
+      )
+        throw new ProjectApiError("invalid_request");
+      if (!releaseId.trim()) setReleaseId(manifest.release_id);
+      const receipt = await session.transfers.transfer({
+        operationId: transferOperationId.trim(),
+        projectId: manifest.project_id,
+        releaseId: manifest.release_id,
+        packageDigest: manifest.package_digest,
+        sourceRevision: manifest.source_revision,
+        targetOperationId: transferTargetOperationId.trim(),
+        targetEnvironmentId: session.targetEnvironmentId,
+      });
+      setTransferReceipt(receipt);
+      setImportOperationId(receipt.target_operation_id);
+      setMaterialized(null);
+      try {
+        const stagedImport = await session.target.getImport(
+          receipt.target_operation_id,
+        );
+        setStaged(stagedImport);
+        await refreshImports(session.target);
+      } catch {
+        setStaged(null);
+      }
+      setTransferOperationId(newOperationId("xfer"));
+      setNotice(
+        `Secure transfer ${receipt.operation_id} staged ${receipt.target_operation_id} in ${receipt.target_environment_id} (import revision ${receipt.target_import_revision}). Transfer does not activate — materialize explicitly next.`,
+      );
+    } catch (err) {
+      if (err instanceof ProjectApiError && err.code === "forbidden") {
+        setError(
+          `Secure transfer denied. Need package.export on ${session.sourceEnvironmentId} and package.import on ${session.targetEnvironmentId}. ${messageFor(err)}`,
+        );
+      } else if (
+        err instanceof ProjectApiError &&
+        err.code === "invalid_request" &&
+        !exported &&
+        !validated
+      ) {
+        setError(
+          "Export or validate a package first so digest and source revision are known, then retry transfer.",
+        );
+      } else {
+        setError(messageFor(err));
+      }
     } finally {
       end();
     }
@@ -717,11 +809,12 @@ export default function Promote({
         </div>
       </header>
       <p className="nf-promote-boundary">
-        Export a published Dev release ZIP, validate and stage it into UAT,
-        materialize a destination release, then activate. Import alone never
-        activates. Local-demo tokens are Dev-only by default — UAT needs an
-        explicit <code>business_author</code> grant. This UI is not multi-tenant
-        Entra or production-provider acceptance.
+        Export a published Dev release ZIP, then either secure-transfer or
+        manually validate/stage into UAT, materialize a destination release, and
+        activate. Transfer and import alone never activate. Local-demo tokens
+        are Dev-only by default — UAT needs an explicit{" "}
+        <code>business_author</code> grant. This UI is not multi-tenant Entra or
+        production-provider acceptance.
       </p>
 
       {!session && (
@@ -869,11 +962,85 @@ export default function Promote({
             )}
           </section>
 
+          <section
+            className="nf-promote-panel"
+            aria-label="Secure transfer to target"
+          >
+            <h2>Secure transfer to {session.targetEnvironmentId}</h2>
+            <p>
+              Authenticated handoff replaces download→upload. Export or validate
+              first so digest and source revision match the published release.
+              The result is a staged target import only — never an activation.
+            </p>
+            <fieldset disabled={busy}>
+              <label htmlFor="promote-xfer-op">Transfer operation ID</label>
+              <input
+                id="promote-xfer-op"
+                value={transferOperationId}
+                onChange={(event) => setTransferOperationId(event.target.value)}
+                autoComplete="off"
+              />
+              <label htmlFor="promote-xfer-target-op">
+                Target staged-import operation ID
+              </label>
+              <input
+                id="promote-xfer-target-op"
+                value={transferTargetOperationId}
+                onChange={(event) =>
+                  setTransferTargetOperationId(event.target.value)
+                }
+                autoComplete="off"
+              />
+            </fieldset>
+            <div className="nf-promote-actions">
+              <button
+                type="button"
+                className="nf-promote-primary"
+                disabled={
+                  busy ||
+                  !transferOperationId.trim() ||
+                  !transferTargetOperationId.trim() ||
+                  (!exported && !validated)
+                }
+                onClick={() => void onTransfer()}
+              >
+                Transfer package
+              </button>
+            </div>
+            {transferReceipt && (
+              <>
+                <h3>Transfer receipt</h3>
+                <ul className="nf-promote-meta">
+                  <li>
+                    {transferReceipt.operation_id} · {transferReceipt.state}
+                  </li>
+                  <li>
+                    {transferReceipt.source_environment_id} →{" "}
+                    {transferReceipt.target_environment_id}
+                  </li>
+                  <li>
+                    Target import{" "}
+                    <code>{transferReceipt.target_operation_id}</code> ·
+                    revision {transferReceipt.target_import_revision}
+                  </li>
+                  <li>
+                    Digest <code>{transferReceipt.package_digest}</code>
+                  </li>
+                  <li>
+                    Actor {transferReceipt.actor_id} ·{" "}
+                    {transferReceipt.created_at}
+                  </li>
+                </ul>
+              </>
+            )}
+          </section>
+
           <section className="nf-promote-panel" aria-label="Import to target">
             <h2>Import to {session.targetEnvironmentId}</h2>
             <p>
-              Validate without saving, or stage an immutable import. Reuse the
-              same operation ID for exact retries.
+              Validate without saving, or stage an immutable import (manual
+              upload path). Reuse the same operation ID for exact retries.
+              Prefer secure transfer above when both environments are reachable.
             </p>
             <fieldset disabled={busy}>
               <label htmlFor="promote-zip">Package ZIP (optional upload)</label>

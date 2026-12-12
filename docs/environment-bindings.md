@@ -42,7 +42,10 @@ Secure-transfer contracts (operation identity, dual-scope authz, non-activation)
 are frozen in [ADR 0082](decisions/0082-secure-package-transfer.md). Local/fake-port
 transfer (`POST /package-transfers`) stages the target without activating; see
 [evidence](../specs/001-nexus-flow-designer/implementation-secure-package-transfer.md).
-Production Key Vault / blob providers and React transfer UI remain open.
+The React Promote surface can start a transfer and show the staged receipt
+([evidence](../specs/001-nexus-flow-designer/implementation-react-secure-transfer.md));
+it never implies activation. Production Key Vault / blob providers and
+ProdSupport transfer UI remain open.
 
 See [ADR 0080](decisions/0080-package-trust-bindings.md),
 [API](api.md#environment-binding-revisions), contract freeze

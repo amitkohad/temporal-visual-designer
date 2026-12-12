@@ -50,6 +50,6 @@ uv run mypy nexusflow/modules/package_promotion/transfer_types.py \
 ## Non-claims
 
 - No Azure / blob / Service Bus / Key Vault / live Entra multi-environment providers.
-- No React Promote/ProdSupport automation UI for transfer.
+- No ProdSupport transfer UI (Promote React transfer UI landed separately; see [implementation-react-secure-transfer.md](implementation-react-secure-transfer.md)).
 - No Temporal start-plan BindingRevision pin.
 - No F09-A browser acceptance; mocked/domain/API tests are not production-provider acceptance.
