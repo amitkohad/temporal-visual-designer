@@ -1,7 +1,17 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Promote from "../src/Promote";
+import type {
+  ConfigurationClient,
+  ConfigurationMetadata,
+} from "../src/configuration-api";
 import type {
   MaterializationReceipt,
   PackageClient,
@@ -9,6 +19,7 @@ import type {
   PackageManifest,
 } from "../src/package-api";
 import type { ProjectActivation, ReleaseClient } from "../src/release-api";
+import { ProjectApiError } from "../src/project-api";
 
 const digest =
   "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -64,7 +75,7 @@ const materialized: MaterializationReceipt = {
   source_revision: 2,
   release_id: "import-dest-1",
   revision: 1,
-  configuration_revision: "local-v1",
+  configuration_revision: "uat-config-v1",
   runtime_version: "proof.v1",
   actor_id: "author",
   created_at: "2026-11-15T00:01:00Z",
@@ -91,7 +102,7 @@ const targetActivation: ProjectActivation = {
   operation_id: "uat-activate-001",
   previous_release_id: null,
   runtime_version: "proof.v1",
-  configuration_revision: "local-v1",
+  configuration_revision: "uat-config-v1",
   checksum: digest,
   actor_id: "author",
   created_at: "2026-11-15T00:02:00Z",
@@ -133,6 +144,29 @@ function mockReleaseClient(
   };
 }
 
+const configMeta: ConfigurationMetadata = {
+  project_id: "welcome",
+  configuration_revision: "uat-config-v1",
+  revision: 1,
+  values_digest: digest,
+  actor_id: "admin",
+  created_at: "2026-11-15T00:00:00Z",
+};
+
+function mockConfigurationClient(
+  overrides: Partial<ConfigurationClient> = {},
+): ConfigurationClient {
+  return {
+    putConfiguration: vi.fn().mockResolvedValue(configMeta),
+    getConfiguration: vi.fn().mockResolvedValue(configMeta),
+    listConfigurations: vi.fn().mockResolvedValue({
+      items: [configMeta],
+      next_before_revision: null,
+    }),
+    ...overrides,
+  };
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -162,6 +196,7 @@ describe("Promote critical path", () => {
         .mockResolvedValue({ revision: 0, release_id: null }),
       activate: vi.fn().mockResolvedValue(targetActivation),
     });
+    const configurations = mockConfigurationClient();
     const user = userEvent.setup();
     render(
       <Promote
@@ -171,12 +206,26 @@ describe("Promote critical path", () => {
         targetClient={target}
         sourceReleaseClient={sourceRelease}
         releaseClient={release}
+        configurationClient={configurations}
       />,
     );
 
     await waitFor(() => expect(target.listImports).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(configurations.listConfigurations).toHaveBeenCalledWith(
+        "welcome",
+        50,
+      ),
+    );
     expect(screen.getByRole("heading", { name: "Promote" })).toBeVisible();
     expect(screen.getByText(/Staging does not activate/i)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /uat-config-v1/i }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /uat-config-v1/i }));
+    expect(screen.getByLabelText("Configuration revision")).toHaveValue(
+      "uat-config-v1",
+    );
 
     await user.click(
       screen.getByRole("button", { name: "Use active release" }),
@@ -228,7 +277,7 @@ describe("Promote critical path", () => {
       expect(target.materialize).toHaveBeenCalledWith("uat-import-001", {
         operationId: "uat-materialize-001",
         expectedProjectRevision: 0,
-        configurationRevision: "local-v1",
+        configurationRevision: "uat-config-v1",
       }),
     );
     expect(
@@ -245,7 +294,7 @@ describe("Promote critical path", () => {
     await waitFor(() =>
       expect(release.activate).toHaveBeenCalledWith("welcome", {
         releaseId: "import-dest-1",
-        configurationRevision: "local-v1",
+        configurationRevision: "uat-config-v1",
         operationId: "uat-activate-001",
         expectedRevision: 0,
         runtimeVersion: "proof.v1",
@@ -255,10 +304,31 @@ describe("Promote critical path", () => {
     expect(
       await screen.findByText(/Activated import-dest-1 in uat/),
     ).toBeVisible();
+
+    const configPanel = screen.getByLabelText(
+      "Materialize destination release",
+    );
+    const values = within(configPanel).getByLabelText("Non-secret values JSON");
+    fireEvent.change(values, {
+      target: { value: '{"approval_region":"west"}' },
+    });
+    const newRev = within(configPanel).getByLabelText(
+      "New configuration revision (optional put)",
+    );
+    fireEvent.change(newRev, { target: { value: "uat-config-v2" } });
+    await user.click(
+      within(configPanel).getByRole("button", { name: "Put configuration" }),
+    );
+    await waitFor(() =>
+      expect(configurations.putConfiguration).toHaveBeenCalledWith(
+        "welcome",
+        "uat-config-v2",
+        { approval_region: "west" },
+      ),
+    );
   });
 
   it("surfaces missing UAT grant without claiming Entra multi-tenant readiness", async () => {
-    const { ProjectApiError } = await import("../src/project-api");
     const target = mockPackageClient({
       listImports: vi.fn().mockRejectedValue(new ProjectApiError("forbidden")),
     });
@@ -270,6 +340,7 @@ describe("Promote critical path", () => {
         targetClient={target}
         sourceReleaseClient={mockReleaseClient()}
         releaseClient={mockReleaseClient()}
+        configurationClient={mockConfigurationClient()}
       />,
     );
     expect(await screen.findByText(/business_author on UAT/i)).toBeVisible();
@@ -277,5 +348,32 @@ describe("Promote critical path", () => {
     expect(
       screen.queryByRole("button", { name: "Stage import" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps materialize usable when configuration list is forbidden", async () => {
+    const configurations = mockConfigurationClient({
+      listConfigurations: vi
+        .fn()
+        .mockRejectedValue(new ProjectApiError("forbidden")),
+    });
+    render(
+      <Promote
+        onClose={() => undefined}
+        connection={connection}
+        sourceClient={mockPackageClient()}
+        targetClient={mockPackageClient()}
+        sourceReleaseClient={mockReleaseClient()}
+        releaseClient={mockReleaseClient()}
+        configurationClient={configurations}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        /connection\.manage \(organization_administrator\)/i,
+      ),
+    ).toBeVisible();
+    expect(screen.getByLabelText("Configuration revision")).toHaveValue(
+      "local-v1",
+    );
   });
 });

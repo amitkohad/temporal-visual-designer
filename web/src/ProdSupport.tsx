@@ -379,6 +379,71 @@ export default function ProdSupport({
     }
   }
 
+  async function onRollback() {
+    if (!session || !selected || selected.action !== "activate") return;
+    if (!begin()) return;
+    try {
+      const currentActivation = await session.release.getActivation(
+        projectId.trim(),
+      );
+      setCurrent(currentActivation);
+      if (!currentActivation.release_id) {
+        throw new ProjectApiError("invalid_request");
+      }
+      const change = changeRequest.trim();
+      const noteText = notes.trim();
+      const evidence =
+        change || noteText
+          ? {
+              ...(change ? { change_request_number: change } : {}),
+              ...(noteText ? { notes: noteText } : {}),
+            }
+          : undefined;
+      const operationId = newOperationId("prod-rollback");
+      const activation = await session.release.activate(projectId.trim(), {
+        releaseId: selected.release_id,
+        configurationRevision: selected.configuration_revision,
+        operationId,
+        expectedRevision: currentActivation.revision,
+        runtimeVersion: "proof.v1",
+        action: "rollback",
+        evidence,
+      });
+      setCurrent(activation);
+      const page = await loadHistory(session.deployment, projectId.trim());
+      const created = page.items.find(
+        (item) => item.operation_id === operationId,
+      );
+      if (created) {
+        setSelected(created);
+        await loadAttachments(
+          session.deployment,
+          projectId.trim(),
+          created.operation_id,
+        );
+      }
+      setReleaseId(activation.release_id ?? selected.release_id);
+      setConfigurationRevision(
+        activation.configuration_revision || selected.configuration_revision,
+      );
+      setExpectedRevision(String(activation.revision));
+      setNotice(
+        `Rolled back to ${activation.release_id} in ${session.environmentId} as ${activation.operation_id}. Running executions stay pinned; new starts use the retained release.`,
+      );
+      setActivateOperationId(newOperationId("prod-activate"));
+    } catch (err) {
+      if (err instanceof ProjectApiError && err.code === "forbidden") {
+        setError(
+          `Prod rollback denied. production_support is required. ${messageFor(err)}`,
+        );
+      } else {
+        setError(messageFor(err));
+      }
+    } finally {
+      end();
+    }
+  }
+
   async function onPickFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -700,6 +765,17 @@ export default function ProdSupport({
                     <li>Notes: {selected.evidence.notes}</li>
                   )}
                 </ul>
+                {selected.action === "activate" && (
+                  <div className="nf-prod-actions">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void onRollback()}
+                    >
+                      Rollback to this release
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </section>
