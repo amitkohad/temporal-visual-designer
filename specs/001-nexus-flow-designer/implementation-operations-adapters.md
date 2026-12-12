@@ -37,5 +37,5 @@ Observed: **32 passed**; ruff + mypy clean.
 - No Azure Monitor / App Insights / OpenTelemetry exporters.
 - No Bicep/Terraform/Helm/ARM infrastructure files.
 - No production secret/identity/artifact cloud adapters.
-- F10-T04 sizing worksheet, F10-T05 disposable Temporal integration, and F10-T06
-  verification.md remain open.
+- Production cloud adapters and SC-06 numeric sizing remain open (F10-T06
+  verification records the production gate as pending).

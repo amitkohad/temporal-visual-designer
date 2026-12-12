@@ -29,6 +29,5 @@ Observed: **35 passed**.
 
 ## Non-claims
 
-- Does not close F10-T06 verification.md (F10-T05 disposable integration is separate evidence).
-- Does not supply production sizing numbers (explicitly unresolved).
+- Does not supply production sizing numbers (explicitly unresolved; see F10-T06 verification).
 - Does not run load generators or cloud providers.

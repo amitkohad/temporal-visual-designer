@@ -12,6 +12,7 @@ from nexusflow.modules.operations_portability.adapters import (
     FakeProviderBindings,
     bind_fake_providers,
 )
+from nexusflow.modules.operations_portability.service import OperationsPortabilityService
 from nexusflow.modules.operations_portability.types import PlacementTarget
 
 
@@ -57,7 +58,7 @@ class AssembledOperations:
     tasks: FakeTaskPort
 
     @property
-    def service(self):
+    def service(self) -> OperationsPortabilityService:
         return self.bindings.service
 
     def register_scope(self, target: PlacementTarget, *, max_concurrent: int) -> None:

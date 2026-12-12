@@ -15,5 +15,5 @@ Synthetic provider conformance adapters:
 Suites index and sizing worksheet:
 [`tests/`](tests/).
 
-Disposable Temporal + fake-port assembly:
-[`integration/`](integration/).
+Disposable Temporal + fake-port assembly and F10-T06 verification record:
+[`integration/`](integration/) ([`verification.md`](integration/verification.md)).
