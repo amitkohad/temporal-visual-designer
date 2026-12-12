@@ -31,4 +31,7 @@ uv run pytest -q nexusflow/tests/operations_portability/ nexusflow/tests/readine
 Nested **F10-T01a** is checked for this contract freeze. Parents **F10-T01**–**F10-T06**
 stay open. Full routing/lifecycle/diagnostics backend (F10-T02), provider adapters
 (F10-T03), complete suites/worksheet (F10-T04), integration (F10-T05) and production
-verification.md gate (F10-T06) remain outstanding.
+verification.md gate (F10-T06) remain outstanding. A later synthetic diagnostics /
+telemetry fake-port increment is recorded in
+[implementation-operations-diagnostics.md](implementation-operations-diagnostics.md)
+(ADR 0084) without closing those parents.

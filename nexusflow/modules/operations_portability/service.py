@@ -1,4 +1,4 @@
-"""Compose fake-port placement, admission and lifecycle for F10 acceptance."""
+"""Compose fake-port placement, admission, lifecycle and diagnostics for F10."""
 
 from nexusflow.contracts.models import Scope
 from nexusflow.modules.operations_portability.admission import FakeAdmissionPolicy
@@ -7,12 +7,15 @@ from nexusflow.modules.operations_portability.placement import FakePlacementReso
 from nexusflow.modules.operations_portability.types import (
     AdmissionBudget,
     AdmissionDecision,
+    DiagnosticsPort,
     DrainStatus,
+    MetricSample,
     OperationsError,
     PinnedWork,
     PlacementOverride,
     PlacementTarget,
     ReadinessReport,
+    TelemetryEvent,
 )
 
 
@@ -23,10 +26,12 @@ class OperationsPortabilityService:
         self,
         placement: FakePlacementResolver | None = None,
         admission: FakeAdmissionPolicy | None = None,
+        diagnostics: DiagnosticsPort | None = None,
     ) -> None:
         self.placement = placement or FakePlacementResolver()
         self.admission = admission or FakeAdmissionPolicy()
         self.lifecycle = FakeLifecycle(self.placement, self.admission)
+        self.diagnostics = diagnostics
 
     def register_scope(
         self,
@@ -51,22 +56,97 @@ class OperationsPortabilityService:
             release_id=release_id,
         )
         self.lifecycle.pin_accepted(work)
+        self._emit(
+            TelemetryEvent(
+                kind="admission",
+                scope=scope,
+                correlation_id=f"admit-{work_id}",
+                recorded_at="1970-01-01T00:00:00Z",
+                work_id=work_id,
+                release_id=release_id,
+                detail="Work admitted and pinned to trusted placement",
+                attributes=(("task_queue", target.task_queue),),
+            )
+        )
+        self._metric(
+            MetricSample(
+                name="admissions",
+                value=1.0,
+                scope=scope,
+                recorded_at="1970-01-01T00:00:00Z",
+                labels=(
+                    ("organization_id", scope.organization_id),
+                    ("environment_id", scope.environment_id),
+                    ("release_id", release_id),
+                    ("name", "admissions"),
+                ),
+            )
+        )
         return work
 
     def try_admit(self, scope: Scope, *, work_id: str) -> AdmissionDecision:
-        return self.admission.admit(scope, work_id=work_id)
+        decision = self.admission.admit(scope, work_id=work_id)
+        if not decision.admitted:
+            self._emit(
+                TelemetryEvent(
+                    kind="rejection",
+                    scope=scope,
+                    correlation_id=f"reject-{work_id}",
+                    recorded_at="1970-01-01T00:00:00Z",
+                    work_id=work_id,
+                    detail=decision.message,
+                    attributes=(("code", decision.code),),
+                )
+            )
+        return decision
 
     def readiness(self, scope: Scope, *, correlation_id: str, checked_at: str) -> ReadinessReport:
-        return self.lifecycle.report(scope, correlation_id=correlation_id, checked_at=checked_at)
+        report = self.lifecycle.report(scope, correlation_id=correlation_id, checked_at=checked_at)
+        self._emit(
+            TelemetryEvent(
+                kind="readiness",
+                scope=scope,
+                correlation_id=correlation_id,
+                recorded_at=checked_at,
+                detail="ready" if report.ready else "not_ready",
+                attributes=tuple(
+                    (component.name, "ready" if component.ready else "not_ready")
+                    for component in report.components
+                ),
+            )
+        )
+        return report
 
     def drain_status(self, scope: Scope) -> DrainStatus:
         return self.lifecycle.status(scope)
 
     def begin_drain(self, scope: Scope) -> DrainStatus:
-        return self.lifecycle.begin_drain(scope)
+        status = self.lifecycle.begin_drain(scope)
+        self._emit(
+            TelemetryEvent(
+                kind="drain",
+                scope=scope,
+                correlation_id=f"drain-{scope.organization_id}-{scope.environment_id}",
+                recorded_at="1970-01-01T00:00:00Z",
+                detail=status.message,
+                attributes=(("phase", status.phase),),
+            )
+        )
+        return status
 
     def complete_restart(self, scope: Scope) -> DrainStatus:
-        return self.lifecycle.complete_restart(scope)
+        status = self.lifecycle.complete_restart(scope)
+        self._emit(
+            TelemetryEvent(
+                kind="restart",
+                scope=scope,
+                correlation_id=f"restart-{scope.organization_id}-{scope.environment_id}",
+                recorded_at="1970-01-01T00:00:00Z",
+                detail=status.message,
+                attributes=(("phase", status.phase),),
+            )
+        )
+        return status
 
     def resume(self, scope: Scope, work_id: str) -> PinnedWork:
         return self.lifecycle.resume_pinned(scope, work_id)
@@ -90,3 +170,28 @@ class OperationsPortabilityService:
                 "Replacement placement must advance generation or change routing",
             )
         self.placement.replace_for_new_work(target)
+        self._emit(
+            TelemetryEvent(
+                kind="placement",
+                scope=target.scope,
+                correlation_id=(
+                    f"placement-{target.scope.organization_id}-{target.scope.environment_id}"
+                ),
+                recorded_at="1970-01-01T00:00:00Z",
+                detail="Placement updated for new work only",
+                attributes=(
+                    ("generation", str(target.placement_generation)),
+                    ("task_queue", target.task_queue),
+                ),
+            )
+        )
+
+    def _emit(self, event: TelemetryEvent) -> None:
+        if self.diagnostics is None:
+            return
+        self.diagnostics.emit_event(event)
+
+    def _metric(self, sample: MetricSample) -> None:
+        if self.diagnostics is None:
+            return
+        self.diagnostics.record_metric(sample)

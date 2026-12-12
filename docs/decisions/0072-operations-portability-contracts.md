@@ -15,7 +15,8 @@ Freeze feature-local ports under `nexusflow/modules/operations_portability/`:
 Shared C10 semantics apply: placement maps trusted organization/environment scope to
 Temporal namespace, task queue and worker pool. UI/API callers cannot supply arbitrary
 destinations. Quotas are per-scope. Telemetry correlation stays bounded; this slice
-does not emit metric series.
+does not emit metric series. Synthetic diagnostics / bounded metrics landed later as
+[ADR 0084](0084-operations-diagnostics-telemetry.md).
 
 ### Mapping
 
