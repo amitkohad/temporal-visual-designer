@@ -449,6 +449,23 @@ export function parseOnReject(mapping: unknown): ApprovalOnReject | undefined {
     : undefined;
 }
 
+/** `human_task.user_ids` when present and well-formed; otherwise undefined. */
+export function parseApprovalAssignees(mapping: unknown): string[] | undefined {
+  if (!isObject(mapping) || !isObject(mapping.human_task)) return undefined;
+  const userIds = mapping.human_task.user_ids;
+  if (
+    !Array.isArray(userIds) ||
+    userIds.length < 1 ||
+    userIds.length > 16 ||
+    !userIds.every(
+      (id): id is string => typeof id === "string" && isIdentifier(id),
+    ) ||
+    new Set(userIds).size !== userIds.length
+  )
+    return undefined;
+  return [...userIds];
+}
+
 /** proof.v1 wait `input_mapping.seconds` (0–86400 inclusive). */
 export function parseWaitConfig(mapping: unknown): { seconds: number } {
   if (!isObject(mapping)) throw new Error();

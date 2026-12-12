@@ -648,6 +648,45 @@ export function setApprovalOnReject(
   };
 }
 
+/** Replace managed-task `human_task.user_ids` on an approval (1–16 identifiers). */
+export function setApprovalAssignees(
+  document: ProjectDocument,
+  nodeId: string,
+  userIds: string[],
+): GraphEditResult {
+  const node = document.nodes.find((item) => item.id === nodeId);
+  if (!node || node.kind !== "approval") return fail("Select an approval.");
+  if (
+    userIds.length < 1 ||
+    userIds.length > 16 ||
+    !userIds.every(isIdentifier) ||
+    new Set(userIds).size !== userIds.length
+  )
+    return fail(
+      "Enter 1 to 16 distinct assignee user ids (letters, digits, dot, dash or underscore).",
+    );
+  return {
+    ok: true,
+    selectedId: nodeId,
+    document: {
+      nodes: document.nodes.map((item) =>
+        item.id === nodeId
+          ? {
+              ...item,
+              assigneeUserIds: [...userIds],
+              description:
+                item.description === "Approvers not configured" ||
+                item.description.startsWith("Assigned to ")
+                  ? `Assigned to ${userIds.join(", ")}`
+                  : item.description,
+            }
+          : item,
+      ),
+      edges: document.edges,
+    },
+  };
+}
+
 export function insertParallelBlock(
   document: ProjectDocument,
   afterId: string,

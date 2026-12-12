@@ -37,6 +37,7 @@ import {
   removeDecisionRule,
   removeParallelBranch,
   retargetDecisionBranch,
+  setApprovalAssignees,
   setApprovalOnReject,
   setDecisionDefaultPort,
   setHttpConfig,
@@ -46,10 +47,7 @@ import {
   usesGraphRuntime,
   type GraphEditResult,
 } from "./workflow-edit-graph";
-import {
-  insertSqlExecuteStep,
-  setSqlExecuteConfig,
-} from "./sql-execute-edit";
+import { insertSqlExecuteStep, setSqlExecuteConfig } from "./sql-execute-edit";
 import {
   deleteDesignerStep,
   rebuildWorkflowFromDocument,
@@ -399,7 +397,6 @@ describe("authoring operations on a linear workflow", () => {
     expect(runtimeVersionForWorkflow(wire)).toBe("proof.v1");
   });
 
-
   it("inserts a JSON map step with forced mock mapping (proof.v1)", () => {
     const inserted = ok(insertJsonMapStep(base, "start"));
     const node = inserted.nodes.find((item) => item.kind === "json_map")!;
@@ -610,6 +607,33 @@ describe("authoring operations on a linear workflow", () => {
       "start",
     );
     expect(target.ok).toBe(false);
+  });
+
+  it("sets managed-task assignees on a parallel branch approval", () => {
+    const document = ok(insertParallelBlock(base, "start"));
+    const approval = document.nodes.find((node) => node.kind === "approval")!;
+    const assigned = ok(
+      setApprovalAssignees(document, approval.id, [
+        "22222222-2222-4222-8222-222222222222",
+      ]),
+    );
+    expect(
+      assigned.nodes.find((node) => node.id === approval.id)?.assigneeUserIds,
+    ).toEqual(["22222222-2222-4222-8222-222222222222"]);
+    const wire = rebuildWorkflowFromDocument(baseWire, assigned);
+    const byId = new Map(
+      (wire.nodes as JsonObject[]).map((n) => [n.node_id as string, n]),
+    );
+    expect(byId.get(approval.id)?.input_mapping).toMatchObject({
+      human_task: {
+        user_ids: ["22222222-2222-4222-8222-222222222222"],
+      },
+      on_reject: "fail",
+    });
+    expect(setApprovalAssignees(document, approval.id, []).ok).toBe(false);
+    expect(setApprovalAssignees(document, approval.id, ["bad id"]).ok).toBe(
+      false,
+    );
   });
 
   it("inserts a parallel block and writes a paired fork and join", () => {

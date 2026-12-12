@@ -1,16 +1,18 @@
 # React graph.v1 Designer (MVP thin slice: F03-T004d/e, F03-T007e, F03-T008e)
 
-Status: implemented and verified against **fake HTTP only** (Vitest + jsdom component tests and
-Playwright Chromium with `page.route`). Nothing here is evidence of a real backend, real Temporal
-execution, Entra sign-in or production providers. Contract source: ADR 0073 and the frozen
-`web/src/graph-contract.ts`; golden fixtures: `nexusflow/tests/fixtures/mvp_slice/`.
+Status: implemented and verified against **fake HTTP** (Vitest + jsdom / Playwright `page.route`)
+and against the **real local launcher** for the remaining MVP thin-slice leftovers (TVD-47:
+`web/e2e-live/designer-real-api.spec.ts` on `nexusflow-local serve --ui`, real SQLite + Temporal,
+dev-mode token and mock connector only). Still not Entra sign-in or production providers.
+Contract source: ADR 0073 and the frozen `web/src/graph-contract.ts`; golden fixtures:
+`nexusflow/tests/fixtures/mvp_slice/`.
 
 ## What was built
 
 | Task | Slice | Code |
 | --- | --- | --- |
 | F03-T004d | HTTP activity node: insert, `ConnectionPicker` + Dev mock-fixture list, fixture digest, method, path, JSON body; no secrets or live mode accepted | `web/src/ProjectsGraphEditors.tsx` (`HttpStepEditor`), `web/src/workflow-edit-wire.ts`, `web/src/workflow-edit-graph.ts` |
-| F03-T004e | Rule decision editor (1-8 rules, mandatory default branch, retarget), parallel fork/join insertion with 2-8 branches, approval `on_reject`, branch layout | `ProjectsGraphEditors.tsx`, `workflow-edit-graph.ts`, `workflow-edit.ts`, `project-projection.ts`, `Canvas.tsx` |
+| F03-T004e | Rule decision editor (1-8 rules, mandatory default branch, retarget), parallel fork/join insertion with 2-8 branches, approval `on_reject`, branch layout, managed-task assignee editor | `ProjectsGraphEditors.tsx` (`ApprovalAssigneesEditor`), `workflow-edit-graph.ts` (`setApprovalAssignees`), `workflow-edit.ts`, `project-projection.ts`, `Canvas.tsx` |
 | TVD-15 / F03-T004e palette | Decision as first-class Activity palette entry (search → insert → configure) | `activity-palette.ts`, `ActivityPalette.tsx`, `Projects.tsx`, [implementation-decision-palette.md](./implementation-decision-palette.md) |
 | TVD-21 / F08-T03b | HTTP Activity palette entry + auth_header/OAuth connection kinds (mock-first; not Entra) | [implementation-http-auth-oauth.md](./implementation-http-auth-oauth.md) |
 | TVD-16 / F03-T004e palette | Wait as first-class Activity palette entry (proof.v1 timer duration; graph.v1 rejected honestly) | `activity-palette.ts`, `ActivityPalette.tsx`, `WaitDurationEditor`, [implementation-wait-palette.md](./implementation-wait-palette.md) |
@@ -75,13 +77,30 @@ Evidence mapping:
   fake routes: `e2e/graph-designer.spec.ts`. Walkthrough video of that test:
   `graph-designer-author-publish-run-overlay.webm` (PR attachment).
 
+## Real launcher leftovers (TVD-47)
+
+Run from `web/` after `npm run build` (Temporal CLI on PATH; see [local guide](../../docs/local-development.md#mvp-slice-acceptance-tests)):
+
+- `npm run test:e2e:live -- e2e-live/designer-real-api.spec.ts`
+
+Evidence mapping (dev-mode token / mock connector only):
+
+- F03-T004d: unconfigured HTTP under a Decision (graph.v1) → real located issues, Show-jump, publish
+  blocked (`designer-real-api.spec.ts` F03-T004d).
+- F03-T004e: seeded `missing-default-branch` / `unpaired-join` fixtures → `missing_default_branch` /
+  `unmatched_join` from the real validator; publish blocked; assignee editor replaces
+  `pending-assignment` on parallel-branch approvals.
+- F03-T007e: the same live suite exercises browser → real API for validation/publish/conflict/
+  fork-join (malicious-label / keyboard insertion remain on fake HTTP under this file's earlier
+  section). Remaining F03-A01–A09 stays under F03-T007b.
+- F03-T008e: concurrent API PUT bumps head; Publish hits `resolveRuntime` conflict on the live API.
+- NF-T016d-c: author parallel fork/join from the canvas, configure audit HTTP, run through approve to
+  overlay `completed`. New approvals send API-normalized `activity_ref` / `policy` /
+  `maximum_iterations` nulls so save acknowledgement matches.
+
 ## Not verified / remaining
 
-- Real backend: located graph validation errors (F03-T002c), activation capability preflight and the
-  progress route (RT-T03q/r) are consumed from the frozen contract and golden `api_responses.json`
-  only. Unpaired join and missing default branch are blocked client-side and flagged by the located
-  issues the fake returns, not by the real validator.
-- Real-Temporal browser end-to-end stays under NF-T016d.
+- Full F03-A01–A09 browser/security surface (F03-T007b); Entra / production providers; WCAG/AT.
 - Runtime selection follows ADR 0073 section 2: `graph.v1` only for workflows with a decision,
   parallel or join node; a workflow with only the built-in HTTP activity stays `proof.v1`
   (`web/src/workflow-edit-graph.test.ts` "inserts an HTTP step ..." asserts this).

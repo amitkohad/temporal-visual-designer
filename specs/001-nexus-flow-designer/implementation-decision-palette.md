@@ -40,8 +40,8 @@ Covered acceptance:
 
 ## Not verified / remaining
 
-- Real-validator located errors for missing default / unpaired join (still F03-T004e open
-  subtask).
 - Catalog-backed `/activities` listing of Temporal Activity descriptors (HTTP/email/notify)
   — separate TVD-14 items; Decision is authoring-palette only.
 - Variables palette entries — out of this PR's scope. Wait, Retry, and Child Workflow shipped separately ([implementation-wait-palette.md](./implementation-wait-palette.md), [implementation-retry-palette.md](./implementation-retry-palette.md), [implementation-child-workflow-palette.md](./implementation-child-workflow-palette.md)).
+- Real-validator located errors for missing default / unpaired join closed under F03-T004e via
+  [implementation-react-graph-designer.md](./implementation-react-graph-designer.md) (TVD-47 live suite).
