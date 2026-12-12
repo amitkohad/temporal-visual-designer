@@ -22,10 +22,7 @@ from nexusflow.modules.operations_portability.types import (
 )
 
 OWNERSHIP_INTEGRATION = (
-    Path(__file__).resolve().parents[2]
-    / "modules"
-    / "10-operations-portability"
-    / "integration"
+    Path(__file__).resolve().parents[2] / "modules" / "10-operations-portability" / "integration"
 )
 
 
@@ -77,9 +74,7 @@ def test_assembled_ports_cover_a01_through_a05() -> None:
 
     # A01
     with pytest.raises(OperationsError) as forbidden:
-        service.resolve_placement(
-            acme.scope, override=PlacementOverride(temporal_namespace="evil")
-        )
+        service.resolve_placement(acme.scope, override=PlacementOverride(temporal_namespace="evil"))
     assert forbidden.value.code == "forbidden"
     assert service.resolve_placement(acme.scope) == acme
 

@@ -30,6 +30,7 @@ REQUIRED_SUITES = (
     "test_suite_matrix.py",
     "test_integration_assembly.py",
     "test_integration_disposable.py",
+    "test_verification_record.py",
 )
 
 

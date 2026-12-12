@@ -51,5 +51,8 @@ This worksheet deliberately leaves them blank of invented SLOs:
 - [x] Disposable-Temporal restart breadth beyond fake-port (F10-T05; functional only, no production sizing)
 - [ ] Accessibility certification for operator surfaces (tracked under NF-T017)
 
-Production gate for F10-T06 / NF-T017 / SC-06 stays open until these targets are
-supplied and re-measured against disposable or approved environments.
+Production gate for NF-T017 / SC-06 stays open until these targets are supplied
+and re-measured against approved environments. Functional verification for
+F10-T06 is recorded in
+[`../integration/verification.md`](../integration/verification.md) with the
+production gate explicitly pending sizing.

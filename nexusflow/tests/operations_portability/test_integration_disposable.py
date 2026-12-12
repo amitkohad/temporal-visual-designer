@@ -63,9 +63,7 @@ async def test_disposable_runtime_a01_through_a05_and_worker_restart() -> None:
 
     # A01 — trusted resolve; hostile override rejected.
     with pytest.raises(OperationsError) as forbidden:
-        service.resolve_placement(
-            acme.scope, override=PlacementOverride(task_queue="hijacked")
-        )
+        service.resolve_placement(acme.scope, override=PlacementOverride(task_queue="hijacked"))
     assert forbidden.value.code == "forbidden"
     trusted = service.resolve_placement(acme.scope)
     assert trusted == acme

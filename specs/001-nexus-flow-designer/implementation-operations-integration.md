@@ -37,6 +37,6 @@ suite **1 passed** with local Temporal CLI 1.10.2 (no live infra).
 
 ## Non-claims
 
-- Does not close F10-T06 `verification.md` / production sizing gate.
+- Does not close production sizing gate (F10-T06 verification records it as pending).
 - Does not claim production-provider or cloud Temporal acceptance.
 - Does not invent SC-06 numeric capacity/RTO/RPO targets.

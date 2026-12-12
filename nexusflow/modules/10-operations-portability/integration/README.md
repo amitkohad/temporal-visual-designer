@@ -13,6 +13,10 @@ Acceptance suites:
 
 - Always-on assembly: `nexusflow/tests/operations_portability/test_integration_assembly.py`
 - Disposable Temporal: `nexusflow/tests/operations_portability/test_integration_disposable.py` (`pytest -m integration`)
+- Verification record gate: `nexusflow/tests/operations_portability/test_verification_record.py`
+
+Verification record (F10-T06): [`verification.md`](verification.md).
 
 No Azure/cloud infrastructure files. Production sizing remains unresolved (see
-[`../tests/sizing-worksheet.md`](../tests/sizing-worksheet.md)).
+[`../tests/sizing-worksheet.md`](../tests/sizing-worksheet.md) and
+[`verification.md`](verification.md)).
