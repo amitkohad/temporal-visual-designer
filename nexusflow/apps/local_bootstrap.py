@@ -24,10 +24,12 @@ from nexusflow.apps.api_backend import (
 )
 from nexusflow.apps.entra_pilot import (
     apply_entra_pilot_bootstrap,
+    apply_entra_task_participant_grants,
     browser_auth_from_settings,
     compose_group_resolver,
     compose_signing_keys,
     disabled_browser_auth,
+    entra_assignee_scopes,
     load_entra_pilot_settings,
 )
 from nexusflow.contracts.models import Contract, DataSchema, Identifier, Scope, check_data_schema
@@ -408,12 +410,18 @@ def _backend(
         local_keys = LocalSigningKeys(_public(_private(directory), settings))
         groups = None
         extra_orgs: tuple[str, ...] = ()
+        entra_assignees: dict[Scope, frozenset[str]] = {}
         if entra is not None:
             apply_entra_pilot_bootstrap(identity, entra)
             browser_auth = browser_auth_from_settings(entra)
             groups = compose_group_resolver(local_tenant_id=TENANT_ID, entra=entra)
             if entra.organization_id != settings.organization_id:
                 extra_orgs = (entra.organization_id,)
+            if profile is not None:
+                # Hosted Dev only: allow configured Entra author OIDs as assignees.
+                # Temporal dual-placement for the Entra org remains out of scope.
+                apply_entra_task_participant_grants(identity, entra)
+                entra_assignees = entra_assignee_scopes(entra)
         configurations = LocalDemoConfigurations(
             settings,
             directory / "configurations.db",
@@ -421,6 +429,15 @@ def _backend(
         )
         stack.callback(configurations.close)
         keys = compose_signing_keys(local_tenant_id=TENANT_ID, local_keys=local_keys, entra=entra)
+        task_assignments = None
+        task_fields = None
+        if profile is not None:
+            task_assignments = LocalTaskAssignments(
+                profile.scope, additional_scopes=entra_assignees or None
+            )
+            task_fields = LocalTaskFields(
+                directory, profile.scope, additional_scopes=entra_assignees or None
+            )
         yield ApiBackend(
             IdentityService(
                 identity,
@@ -437,8 +454,8 @@ def _backend(
             configurations,
             runtime,
             tasks_database=directory / profile.tasks_database if profile else None,
-            task_assignments=LocalTaskAssignments(profile.scope) if profile else None,
-            task_fields=LocalTaskFields(directory, profile.scope) if profile else None,
+            task_assignments=task_assignments,
+            task_fields=task_fields,
             package_imports=package_imports,
             debug_sessions=debug_sessions,
             debug_runtime=debug_runtime,

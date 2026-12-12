@@ -1,2 +1,6 @@
 # Keep browser sources compatible with Prettier on Windows and Linux checkouts.
 web/** text eol=lf
+
+# NF-T016d committed Playwright evidence must stay binary (override web/** text/eol).
+web/e2e-live/evidence/*.webm binary !eol
+web/e2e-live/evidence/*.zip binary !eol

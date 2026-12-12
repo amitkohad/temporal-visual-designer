@@ -13,6 +13,11 @@ from threading import RLock
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from nexusflow.contracts.models import Identifier, Scope
+from nexusflow.modules.durable_runtime.graph_starts import (
+    AsyncRoutedStartService,
+    GraphStartReceipt,
+    SQLiteGraphStartRepository,
+)
 from nexusflow.modules.durable_runtime.starts import (
     AsyncStartService,
     SQLiteStartRepository,
@@ -32,6 +37,9 @@ from nexusflow.modules.durable_runtime.webhook_types import (
     parse_delivery_timestamp,
     require_aware_utc,
 )
+
+AsyncStartPort = AsyncStartService | AsyncRoutedStartService
+StartReceiptPort = StartReceipt | GraphStartReceipt
 
 
 class SQLiteWebhookRepository:
@@ -221,10 +229,12 @@ class _WebhookBoundary:
         authorization: WebhookAuthorization,
         start_repository: SQLiteStartRepository,
         clock: WebhookClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
         self.repository = repository
         self.authorization = authorization
         self.start_repository = start_repository
+        self.graph_starts = graph_starts
         self.clock = clock
 
     def create(
@@ -310,23 +320,29 @@ class _WebhookBoundary:
 
     def _reserved_receipt(
         self, scope: Scope, definition: WebhookDefinition, delivery_id: str, input_json: str
-    ) -> StartReceipt | None:
+    ) -> StartReceiptPort | None:
         canonical = self._canonical_input(input_json)
         fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
+        request = StartRequest(
+            scope,
+            definition.project_id,
+            definition.workflow_id,
+            delivery_id,
+            canonical,
+            source="webhook",
+        )
         try:
-            return self.start_repository.lookup(
-                StartRequest(
-                    scope,
-                    definition.project_id,
-                    definition.workflow_id,
-                    delivery_id,
-                    canonical,
-                    source="webhook",
-                ),
-                fingerprint,
+            proof = self.start_repository.lookup(request, fingerprint)
+            graph = (
+                None
+                if self.graph_starts is None
+                else self.graph_starts.lookup(request, fingerprint)
             )
         except StartError as error:
             raise WebhookError(error.code, str(error)) from None
+        if proof is not None and graph is not None:
+            raise WebhookError("conflict", "Start key belongs to two runtime versions")
+        return proof or graph
 
     def _record_started(
         self,
@@ -334,7 +350,7 @@ class _WebhookBoundary:
         webhook_id: str,
         delivery_id: str,
         received_at: datetime,
-        receipt: StartReceipt,
+        receipt: StartReceiptPort,
     ) -> WebhookDeliveryRecord:
         return self.repository.save_delivery(
             scope,
@@ -362,8 +378,9 @@ class WebhookService(_WebhookBoundary):
         starts: StartService,
         start_repository: SQLiteStartRepository,
         clock: WebhookClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
-        super().__init__(repository, authorization, start_repository, clock)
+        super().__init__(repository, authorization, start_repository, clock, graph_starts)
         self.starts = starts
 
     def deliver(
@@ -375,7 +392,7 @@ class WebhookService(_WebhookBoundary):
         timestamp: str,
         delivery_id: str,
         input_json: str = "{}",
-    ) -> StartReceipt:
+    ) -> StartReceiptPort:
         existing = self.repository.get(scope, webhook_id)
         if existing is None:
             raise WebhookError("not_found", "Webhook was not found")
@@ -420,11 +437,12 @@ class AsyncWebhookService(_WebhookBoundary):
         self,
         repository: SQLiteWebhookRepository,
         authorization: WebhookAuthorization,
-        starts: AsyncStartService,
+        starts: AsyncStartPort,
         start_repository: SQLiteStartRepository,
         clock: WebhookClock,
+        graph_starts: SQLiteGraphStartRepository | None = None,
     ) -> None:
-        super().__init__(repository, authorization, start_repository, clock)
+        super().__init__(repository, authorization, start_repository, clock, graph_starts)
         self.starts = starts
 
     async def deliver(
@@ -436,7 +454,7 @@ class AsyncWebhookService(_WebhookBoundary):
         timestamp: str,
         delivery_id: str,
         input_json: str = "{}",
-    ) -> StartReceipt:
+    ) -> StartReceiptPort:
         existing = self.repository.get(scope, webhook_id)
         if existing is None:
             raise WebhookError("not_found", "Webhook was not found")

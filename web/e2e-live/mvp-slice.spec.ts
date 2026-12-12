@@ -132,7 +132,9 @@ test("build, publish, run, approve and debug the slice from the browser", async 
   ).toBeVisible();
   await expect(page.locator("[data-route-taken='true']").first()).toBeVisible();
 
-  // 7. Approve in the Tasks UI, opened as a second tab so the canvas keeps polling the run.
+  // 7. HT-T03a-2/3: deep-link from ReleaseControls into Tasks (same App session), approve the
+  // graph.v1 branch task, then confirm Temporal outcome routing via the signed progress API
+  // (App swaps to the Tasks view, so the canvas overlay unmounts by design).
   const executionId = (
     await page
       .locator("dt", { hasText: /^Execution$/ })
@@ -140,48 +142,55 @@ test("build, publish, run, approve and debug the slice from the browser", async 
       .innerText()
   ).trim();
   expect(executionId).toMatch(/^nf-/);
-  const tasksPage = await page.context().newPage();
-  await addCursor(tasksPage);
-  watch(tasksPage);
-  await tasksPage.goto(info.url + "/");
-  await click(tasksPage.getByRole("button", { name: "Tasks", exact: true }));
-  await tasksPage
-    .getByLabel("Organization ID", { exact: true })
-    .fill(info.organization_id);
-  await tasksPage
-    .getByLabel("Environment ID", { exact: true })
-    .fill(info.environment_id);
-  await tasksPage.getByLabel("Access token", { exact: true }).fill(info.token);
-  await click(tasksPage.getByRole("button", { name: "Connect", exact: true }));
-  await tasksPage.getByLabel("Filter by run ID").fill(executionId);
+  await click(button("Open tasks for this run"));
+  await expect(
+    page.getByRole("heading", { name: "Task portal" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Filter by run ID")).toHaveValue(executionId);
   await click(
-    tasksPage.getByRole("button", { name: "Refresh inbox", exact: true }),
-  );
-  await click(
-    tasksPage
+    page
       .getByRole("listitem")
       .filter({ hasText: executionId })
       .getByRole("button", { name: /^Open task / }),
   );
-  const detail = tasksPage.getByRole("region", { name: "Task detail" });
+  const detail = page.getByRole("region", { name: "Task detail" });
   await expect(detail.getByText("Managed form")).toBeVisible();
   await detail.getByLabel(/confirmed/).check();
   await click(detail.getByRole("button", { name: "Submit form", exact: true }));
   await click(detail.getByRole("button", { name: "Approve", exact: true }));
   await expect(
-    tasksPage
+    page
       .getByRole("status")
       .filter({ hasText: /Task approved\. Run nf-/ })
       .first(),
   ).toBeVisible();
 
-  // 8. The canvas overlay follows the run through the approval to the end step.
-  await page.bringToFront();
-  await expect(page.getByText(/Run progress: completed/)).toBeVisible();
-  await expect(page.locator("[data-run-state='completed']")).toHaveCount(5);
-  await expect(
-    page.getByRole("button", { name: "Select end", exact: true }).first(),
-  ).toHaveAttribute("data-run-state", "completed");
+  // 8. Real Temporal completion after the deep-linked approval (progress route, not remounted UI).
+  type Progress = {
+    run_state: string;
+    nodes: { node_id: string; state: string }[];
+  };
+  await expect
+    .poll(
+      async () => {
+        const { status, body } = await api<Progress>(
+          info,
+          `/projects/${PROJECT}/executions/${executionId}/progress`,
+        );
+        if (status !== 200) return `http-${status}`;
+        const end = body.nodes.find((node) => node.node_id === "end");
+        return `${body.run_state}:${end?.state ?? "missing"}`;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe("completed:completed");
+  const finished = await api<Progress>(
+    info,
+    `/projects/${PROJECT}/executions/${executionId}/progress`,
+  );
+  expect(
+    finished.body.nodes.filter((node) => node.state === "completed").length,
+  ).toBeGreaterThanOrEqual(5);
 
   // 9. Dev debug session on the same release: a small amount takes the default route to the end.
   const debug = await page.context().newPage();
@@ -250,10 +259,16 @@ test("build, publish, run, approve and debug the slice from the browser", async 
   await click(
     controls.getByRole("button", { name: "Reconnect baseline", exact: true }),
   );
+  // DB-A7 subset: reconnect keeps the completed snapshot and redacted inspection order.
+  await expect(controls.getByText(/#\d+ completed · completed/)).toBeVisible();
+  await expect(inspector).toContainText("Step output · http-1");
+  await expect(inspector).toContainText(
+    "Redacted paths: /amount, /currency, /item, /requester",
+  );
 
   // 10. Nothing failed server-side and the token never reached browser storage.
   expect(failures).toEqual([]);
-  for (const target of [page, tasksPage, debug]) {
+  for (const target of [page, debug]) {
     const stored = await target.evaluate(() =>
       JSON.stringify([
         { ...localStorage },

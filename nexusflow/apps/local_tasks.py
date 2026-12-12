@@ -1,6 +1,12 @@
-"""Explicit synthetic local human-task profile; never a production directory."""
+"""Explicit synthetic local human-task profile; never a production directory.
+
+When Hosted Dev Entra pilot settings list author object IDs, those OIDs may also
+be resolved as Dev assignees on the Entra organization scope. Group resolution and
+live Microsoft directory lookups remain out of scope for this profile.
+"""
 
 import sqlite3
+from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Literal
@@ -89,36 +95,83 @@ def load_task_profile(directory: Path, settings: LocalSettings) -> LocalTaskProf
     return profile
 
 
+def _dev_scope_map(
+    primary: Scope,
+    *,
+    allowed_user_ids: frozenset[str] | None = None,
+    additional_scopes: Mapping[Scope, frozenset[str]] | None = None,
+) -> dict[Scope, frozenset[str]]:
+    if primary.environment_id != "dev":
+        raise ValueError("Local task assignments support only Dev")
+    users = frozenset({USER_ID}) if allowed_user_ids is None else frozenset(allowed_user_ids)
+    if not users or any(not user or len(user) > 128 for user in users):
+        raise ValueError("Local task assignees require non-empty directory object IDs")
+    scopes: dict[Scope, frozenset[str]] = {primary: users}
+    if additional_scopes:
+        for scope, principals in additional_scopes.items():
+            if scope.environment_id != "dev":
+                raise ValueError("Local task assignments support only Dev")
+            allowed = frozenset(principals)
+            if not allowed or any(not user or len(user) > 128 for user in allowed):
+                raise ValueError("Local task assignees require non-empty directory object IDs")
+            scopes[scope] = allowed
+    return scopes
+
+
 class LocalTaskAssignments:
-    def __init__(self, scope: Scope) -> None:
-        if scope.environment_id != "dev":
-            raise ValueError("Local task assignments support only Dev")
+    """Resolve trusted assignees for local-demo and optional Entra pilot OIDs.
+
+    Groups always fail closed here: Graph overage/group assignees need a live
+    directory resolver and remain under F01-T005c2.
+    """
+
+    def __init__(
+        self,
+        scope: Scope,
+        *,
+        allowed_user_ids: frozenset[str] | None = None,
+        additional_scopes: Mapping[Scope, frozenset[str]] | None = None,
+    ) -> None:
+        self._allowed = _dev_scope_map(
+            scope, allowed_user_ids=allowed_user_ids, additional_scopes=additional_scopes
+        )
         self.scope = scope
 
     def resolve(
         self, scope: Scope, user_ids: tuple[str, ...], group_ids: tuple[str, ...]
     ) -> tuple[str, ...]:
+        allowed = self._allowed.get(scope)
         if (
-            scope != self.scope
+            allowed is None
             or group_ids
             or not user_ids
-            or any(user != USER_ID for user in user_ids)
+            or any(user not in allowed for user in user_ids)
         ):
             raise PermissionError("Unknown synthetic task assignment")
-        return (USER_ID,)
+        # Preserve first-seen order while collapsing duplicates.
+        return tuple(dict.fromkeys(user_ids))
 
 
 class LocalTaskFields:
-    """Explicit single-user field policy for the synthetic local task profile."""
+    """Explicit field policy for local-demo and optional Entra pilot assignees."""
 
-    def __init__(self, directory: Path, scope: Scope) -> None:
-        if scope.environment_id != "dev":
-            raise ValueError("Local task fields support only Dev")
+    def __init__(
+        self,
+        directory: Path,
+        scope: Scope,
+        *,
+        allowed_user_ids: frozenset[str] | None = None,
+        additional_scopes: Mapping[Scope, frozenset[str]] | None = None,
+    ) -> None:
         self.database = (directory / "tasks.db").resolve()
+        self._allowed = _dev_scope_map(
+            scope, allowed_user_ids=allowed_user_ids, additional_scopes=additional_scopes
+        )
         self.scope = scope
 
     def access(self, scope: Scope, task_id: str, actor_id: str) -> TaskFieldAccess:
-        if scope != self.scope or actor_id != USER_ID:
+        allowed = self._allowed.get(scope)
+        if allowed is None or actor_id not in allowed:
             raise PermissionError("Local task field access denied")
         TypeAdapter(Identifier).validate_python(task_id, strict=True)
         connection = sqlite3.connect(self.database.as_uri() + "?mode=ro", uri=True)
@@ -171,6 +224,8 @@ def enable_tasks(directory: Path) -> LocalTaskProfile:
             Grant("local-task-participant", scope, TENANT_ID, "user", USER_ID, "task_participant"),
             expected_revision=0,
         )
+        # Optional Entra OID participants are applied on open_backend when the
+        # pilot is configured; enable-tasks itself stays local-demo scoped.
         tasks = TaskService(
             directory / profile.tasks_database,
             LocalTaskWorkerAuthorization(scope),

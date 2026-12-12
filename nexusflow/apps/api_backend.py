@@ -65,8 +65,9 @@ from nexusflow.modules.durable_runtime.graph_starts import (
     GraphStartReceipt,
     SQLiteGraphStartRepository,
 )
-from nexusflow.modules.durable_runtime.schedule_types import ScheduleError
+from nexusflow.modules.durable_runtime.schedule_types import ScheduleAuthorization, ScheduleError
 from nexusflow.modules.durable_runtime.schedules import (
+    AsyncScheduleService,
     ScheduleAdmin,
     SQLiteScheduleRepository,
     UtcClock,
@@ -326,14 +327,10 @@ class ApiBackend:
         return AsyncWebhookService(
             self.webhooks,
             auth,
-            AsyncStartService(
-                self.starts,
-                auth,
-                ActivatedReleaseResolver(self.activations),
-                PlacedStartDispatcher(self.runtime, placement),
-            ),
+            self.start_service(auth, placement),
             self.starts,
             WebhookUtcClock(),
+            graph_starts=self.graph_starts,
         )
 
     def webhook_placement(self, scope: Scope) -> Environment:
@@ -365,14 +362,25 @@ class ApiBackend:
         return AsyncFormStartService(
             self.form_starts,
             auth,
-            AsyncStartService(
-                self.starts,
-                auth,
-                ActivatedReleaseResolver(self.activations),
-                PlacedStartDispatcher(self.runtime, placement),
-            ),
+            self.start_service(auth, placement),
             self.starts,
             FormStartUtcClock(),
+            graph_starts=self.graph_starts,
+        )
+
+    def schedule_fire(
+        self, authorization: ScheduleAuthorization, placement: Environment
+    ) -> AsyncScheduleService:
+        """Local poller fire path; routes by active release `runtime_version` when graph is on."""
+        if self.schedules is None:
+            raise ScheduleError("unavailable", "Schedule provider is not configured")
+        return AsyncScheduleService(
+            self.schedules,
+            authorization,
+            self.start_service(authorization, placement),
+            self.starts,
+            UtcClock(),
+            graph_starts=self.graph_starts,
         )
 
     def email_connection_service(

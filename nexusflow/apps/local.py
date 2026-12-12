@@ -187,33 +187,15 @@ async def serve_local(
                         watcher = asyncio.create_task(watch_stop())
                         schedule_task = None
                         if schedule_profile is not None and backend.schedules is not None:
-                            from nexusflow.apps.api_backend import PlacedStartDispatcher
                             from nexusflow.apps.local_schedules import (
                                 LocalScheduleFireAuthorization,
                             )
                             from nexusflow.modules.durable_runtime.schedules import (
-                                AsyncScheduleService,
-                                UtcClock,
                                 run_schedule_poller,
-                            )
-                            from nexusflow.modules.durable_runtime.starts import AsyncStartService
-                            from nexusflow.modules.package_promotion.service import (
-                                ActivatedReleaseResolver,
                             )
 
                             fire_auth = LocalScheduleFireAuthorization(schedule_profile.scope)
-                            fire = AsyncScheduleService(
-                                backend.schedules,
-                                fire_auth,
-                                AsyncStartService(
-                                    backend.starts,
-                                    fire_auth,
-                                    ActivatedReleaseResolver(backend.activations),
-                                    PlacedStartDispatcher(backend.runtime, placement),
-                                ),
-                                backend.starts,
-                                UtcClock(),
-                            )
+                            fire = backend.schedule_fire(fire_auth, placement)
                             schedule_task = asyncio.create_task(
                                 run_schedule_poller(fire, schedule_profile.scope)
                             )

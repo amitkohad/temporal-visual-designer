@@ -1,0 +1,45 @@
+name: Live browser e2e
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # NF-T016d-d: Playwright against real `nexusflow-local serve --ui` + local Temporal.
+  # Runs after `npm run build`. Dev-mode token and mock connector only.
+  e2e-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.7.7'
+          python-version: '3.12'
+      - uses: temporalio/setup-temporal@v0
+        with:
+          version: v1.9.1
+      - run: uv sync --locked
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e:live
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-live-results
+          path: web/test-results-live/
+          if-no-files-found: ignore
+          retention-days: 14
