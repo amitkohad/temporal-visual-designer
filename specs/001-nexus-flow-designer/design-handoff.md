@@ -2,19 +2,19 @@
 
 File: [Nexus Flow Designer — Product Experience](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv).
 
-Status: reference-led Designer canvas visual direction approved by the user on 2026-10-23. Live Figma MCP inventory (2026-12-12) records page frames, canvas region node IDs, library subscriptions and static-state gaps (NF-T018c / NF-T019c / NF-T020b). Shared product-component freeze, clickable prototypes, accessibility certification and usability verification remain pending. Figma MCP authentication verified on 2026-10-23; re-verified 2026-12-12. Requirements and review gates: [ux-design.md](ux-design.md).
+Status: reference-led Designer canvas visual direction approved by the user on 2026-10-23. Live Figma MCP inventory (2026-12-12) plus authored local foundations and missing state frames (NF-T018d / NF-T019d, same day). Product-component **freeze**, clickable prototypes, accessibility certification and usability verification remain pending. Figma MCP authentication verified on 2026-10-23; re-verified 2026-12-12. Requirements and review gates: [ux-design.md](ux-design.md).
 
 ## Artifact tracking
 
 | Artifact | Reference | State |
 |---|---|---|
-| Product concept file | File link above; single page `0:1` · **01 · Experience concepts** | Created |
-| Shared components/tokens | No local Figma `COMPONENT` nodes in file; SDS Button instances only on older frames; code tokens in [`web/src/tokens.css`](../../web/src/tokens.css) revision **2026-12-12**; catalogs NF-T018b / NF-T018c | Partial — inventory recorded; product Figma library freeze still open |
-| Designer UX-S02 | [Spatial frame 5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14) | Visual direction approved 2026-10-23; region IDs inventoried (NF-T018c/020b); initial frame 2:132 superseded |
-| Mobile task UX-S05 | [Frame 2:193](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-193) | Static happy-path concept; state variants pending |
-| Admin activation UX-S07 | [Frame 2:218](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-218) | Static happy-path concept; other Admin/connection states pending |
-| Clickable journeys | No prototype comments or journey entry points found (MCP `get_comments` empty 2026-12-12) | Pending |
-| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke (NF-T017b) + Chromium contrast (NF-T017c); certification pending — static frames do not certify |
+| Product concept file | File link above; pages `0:1` Experience concepts, `16:14` Foundations, `17:39` Screen states | Created |
+| Shared components/tokens | Local **NF / Semantic** variables + component sets on Foundations (`16:14`); code tokens in [`web/src/tokens.css`](../../web/src/tokens.css) revision **2026-12-12**; catalogs NF-T018b–d | Draft authored — **not** user-frozen UX-T001 |
+| Designer UX-S02 | [Spatial frame 5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14); empty/validation drafts on Screen states | Visual direction approved 2026-10-23; state drafts NF-T019d; initial frame 2:132 superseded |
+| Mobile task UX-S05 | [Frame 2:193](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-193); attachment-error draft `17:160` | Happy path + attachment-error draft |
+| Admin activation UX-S07 | [Frame 2:218](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-218); permission-denied draft `17:194` | Happy path + denied draft |
+| Clickable journeys | No prototype comments or journey entry points found | Pending |
+| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke (NF-T017b/c); certification pending — static frames do not certify |
 | Business-user usability review | Session outcomes against UX-A01–07 | Pending |
 | User-approved canvas direction | Frame 5:14, visual revision v2, 1600×1000 | Approved 2026-10-23; other screens and interaction validation pending |
 
@@ -26,14 +26,14 @@ Code-side inventory of UX-001–012 screen owners and known states. This does **
 
 | Screen | Feature owner | Figma | Shipped React surface | Documented states covered in product UI today | Still missing for design freeze |
 |---|---|---|---|---|---|
-| UX-S01 Projects/templates/history/conflict | 02 + 03 | No dedicated frame yet | `Projects.tsx` | Connect, list, template create, open, save conflict banner, validation issues | Empty/offline/unauthorized variants as annotated Figma states |
-| UX-S02 Designer canvas | 03 | Frame 5:14 approved visual | `App.tsx` sample + connected `Projects` canvas | Selection, insert, outline, properties, skip link, keyboard help, minimap/zoom | Full interaction annotations, all empty/error/loading chrome in Figma |
-| UX-S03 Form builder + preview | 03 | Pending | `FormBuilder.tsx`, `FormRenderer.tsx` | Connect, list, edit, validation (`aria-invalid`) | Desktop/mobile preview frames; conditional-field states |
-| UX-S04 Debugger | 07 | Pending (beyond happy path) | `DebuggerPanel.tsx` | Connect, session list, step/continue, overlay | Paused/running/waiting/error/reconnect frame set |
-| UX-S05 Task inbox/detail | 06 | Frame 2:193 static | `Tasks.tsx` | Connect, inbox, detail, approve/reject, form | Delegation/attachment error/mobile 390 complete state set |
-| UX-S06 Admin catalog | 04 | Pending | `AdminCatalog.tsx` | Connect, list, deprecate/publish actions | Import → validation full journey frames |
-| UX-S07 Admin promote/activate | 09 | Frame 2:218 static | `Promote.tsx`, `ProdSupport.tsx`, `ReleaseControls.tsx` | Stage/materialize/activate/rollback controls in Dev | Optional Prod evidence + denied-permission frames |
-| UX-S08 Connections | 08 | Pending | `Connections.tsx` | HTTP/email connection setup forms | Denied/unavailable/secret-redaction annotated states |
+| UX-S01 Projects/templates/history/conflict | 02 + 03 | Empty `17:40`; conflict `17:56` | `Projects.tsx` | Connect, list, template create, open, save conflict banner, validation issues | Offline/unauthorized; clickable recovery prototype |
+| UX-S02 Designer canvas | 03 | Approved `5:14`; empty `17:81`; validation `17:103` | `App.tsx` sample + connected `Projects` canvas | Selection, insert, outline, properties, skip link, keyboard help, minimap/zoom | Focus/hover annotations; Inputs/Outputs tabs; connection-handle prototypes |
+| UX-S03 Form builder + preview | 03 | Desktop draft `17:124` | `FormBuilder.tsx`, `FormRenderer.tsx` | Connect, list, edit, validation (`aria-invalid`) | Mobile 390 preview; conditional-field states |
+| UX-S04 Debugger | 07 | Paused draft `17:140` | `DebuggerPanel.tsx` | Connect, session list, step/continue, overlay | Running/waiting/error/reconnect full set |
+| UX-S05 Task inbox/detail | 06 | Happy `2:193`; attachment error `17:160` | `Tasks.tsx` | Connect, inbox, detail, approve/reject, form | Delegation flow; unauthorized; loading |
+| UX-S06 Admin catalog | 04 | Import draft `17:178` | `AdminCatalog.tsx` | Connect, list, deprecate/publish actions | Validation-failure + palette-availability variants |
+| UX-S07 Admin promote/activate | 09 | Happy `2:218`; denied `17:194` | `Promote.tsx`, `ProdSupport.tsx`, `ReleaseControls.tsx` | Stage/materialize/activate/rollback controls in Dev | Binding failure; rollback confirm; loading |
+| UX-S08 Connections | 08 | Unavailable draft `17:212` | `Connections.tsx` | HTTP/email connection setup forms | Denied; secret-redaction detail annotations |
 
 Shared-frame collision rule (unchanged): one design-system owner edits shared Figma foundations; screen owners use dedicated frames. Code token owner for this increment: React web lane (`web/src/tokens.css`, `web/src/app.css`).
 
@@ -62,16 +62,50 @@ Figma MCP session against file `6WxO7fCgLm0yq9UUv0o4wv` on **2026-12-12**. Advan
 
 | Finding | Evidence | Implication |
 |---|---|---|
-| Page set | One page: `0:1` · 01 · Experience concepts | No separate foundations/components page yet |
-| Top-level frames | `2:132` UX-S02 stacked (superseded); `2:193` UX-S05 mobile task; `2:218` UX-S07 activation; `5:14` UX-S02 v2 spatial (approved) | UX-S01/S03/S04/S06/S08 still lack dedicated frames |
-| Local components | Metadata: **0** `COMPONENT` / component-set nodes in file | Product design system not authored as editable main components |
+| Page set (inventory moment) | Then one page: `0:1` · 01 · Experience concepts | Superseded by NF-T018d/019d pages `16:14` and `17:39` |
+| Top-level frames (inventory moment) | `2:132` superseded; `2:193`; `2:218`; `5:14` approved | Missing screens addressed as drafts in NF-T019d |
+| Local components (inventory moment) | Then **0** local component-sets | Superseded by NF-T018d draft `NF /*` sets |
 | Library instances | **4** SDS `Button` instances: `2:140`, `2:144` (frame 2:132), `2:212` (2:193), `2:237` (2:218). Frame **5:14 has none** | Spatial canvas is freeform frames/text/vectors, not SDS instances |
 | Subscribed libraries | Simple Design System; Material 3 Design Kit; Apple UI kits (iOS/macOS/watchOS/visionOS) | SDS is the only library with product instances in-file; Apple kits unused for these frames |
 | SDS references usable for later freeze | Button set key `cc8b558dc7d9684011b6b99ce8e6509399bc836b`; Background/Default/Default variable key `a4865545b526a5b3399a512667f40c9efe0c2fc4` (SDS Color collection) | External library keys — not product-owned token revision |
 | Variables on approved canvas | `get_variable_defs` for `5:14` and toolbar control `5:32` returned **empty** | No bound semantic variables on the approved spatial frame |
 | File comments | `get_comments` → empty | No review threads or prototype notes in file |
 
-Ownership rule (unchanged): one design-system owner may create a future foundations page / local components; screen owners keep dedicated frames and must not edit shared mains concurrently.
+Ownership rule (unchanged): one design-system owner edits Foundations / shared mains; screen owners keep dedicated frames and must not edit shared mains concurrently.
+
+## Local foundations authored (NF-T018d; draft, not freeze)
+
+Figma MCP write on **2026-12-12** created page [02 · Foundations](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=16-14) (`16:14`) with product-owned drafts aligned to `web/src/tokens.css`. Advances UX-T001 authorship. Does **not** close parent NF-T018 / UX-T001 (no user freeze, incomplete component inventory, variables not yet bound across all screens).
+
+| Asset | Node ID | Variants / notes |
+|---|---|---|
+| Variable collection `NF / Semantic` | `VariableCollectionId:16:15` | `ink`, `muted`, `teal`, `surface`, `border`, `success`, `danger`, `focus`, `white` |
+| `NF / Button` | `16:37` | Default, Primary, Focus, Disabled, Loading, Error |
+| `NF / EnvChip` | `16:44` | DEV, UAT, PROD (text + color) |
+| `NF / StatusBadge` | `16:55` | Saved, Conflict, Error, Loading, Unauthorized |
+| `NF / ActivityNode` | `16:66` | Default, Selected |
+| Specimen frame | `16:69` | Instance strip for handoff review |
+
+Still missing for UX-T001 freeze: Decision/End event components, form controls, tables/task cards, variable binding on approved `5:14`, published library, user review.
+
+## Missing state frames authored (NF-T019d; static drafts)
+
+Page [03 · Screen states](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=17-39) (`17:39`) uses local NF instances. Static concept frames only — **not** clickable prototypes, usability review, or AT certification.
+
+| Frame | Node ID |
+|---|---|
+| UX-S01 · Empty projects | `17:40` |
+| UX-S01 · Save conflict | `17:56` |
+| UX-S02 · Empty canvas | `17:81` |
+| UX-S02 · Validation issues | `17:103` |
+| UX-S03 · Form builder desktop | `17:124` |
+| UX-S04 · Debugger paused | `17:140` |
+| UX-S05 · Attachment error | `17:160` |
+| UX-S06 · Activity import | `17:178` |
+| UX-S07 · Permission denied | `17:194` |
+| UX-S08 · Connection unavailable | `17:212` |
+
+Evidence: [implementation-figma-states-local-components.md](implementation-figma-states-local-components.md).
 
 ## Approved canvas region register (NF-T020b; still provisional)
 
@@ -101,11 +135,12 @@ Static-frame coverage for UX-T002–004 inventory. Distinguishes illustrated chr
 
 | Screen / concern | Illustrated in Figma today | Missing / not annotated | Static vs tested |
 |---|---|---|---|
-| UX-S02 happy authoring | Header, toolbar, rails, graph with both branches + convergence, selected decision, properties Setup, zoom/minimap, status | Focus/hover/disabled/error/loading for controls; empty canvas; validation failure chrome; save conflict; offline; unauthorized; collapsed inspector; connection-handle/snapping prototypes; Inputs/Outputs tab contents | Static concept; React covers partial interactions (see NF-T019a/b) — not prototype-tested |
-| UX-S02 keyboard / a11y | Status text mentions Outline · Keyboard shortcuts · Help | Focus rings, skip-link annotation, port target-size, non-color state matrix | Annotations incomplete; code smoke only |
-| UX-S05 mobile task (`2:193`) | Inbox→detail happy path, amount, progress, comment, Approve SDS button, Reject/Delegate text | Attachment error, delegation flow, unauthorized, loading, validation failure | Static only |
-| UX-S07 activation (`2:218`) | Import→validate→bind→review copy, optional CR/evidence, Activate SDS button | Permission-denied, binding failure, rollback confirm, loading | Static only |
-| UX-S01 / S03 / S04 / S06 / S08 | No dedicated frames | All required states | Block UX-T002–004 completion |
+| UX-S02 happy authoring | Header, toolbar, rails, graph with both branches + convergence, selected decision, properties Setup, zoom/minimap, status (`5:14`) | Focus/hover matrix on chrome; collapsed inspector; connection-handle/snapping prototypes; Inputs/Outputs tab contents | Static concept; React partial — not prototype-tested |
+| UX-S02 empty / validation | Drafts `17:81`, `17:103` (NF-T019d) | Offline/unauthorized canvas chrome | Static drafts only |
+| UX-S02 keyboard / a11y | Status text mentions Outline · Keyboard shortcuts · Help | Focus rings, skip-link annotation, port target-size | Annotations incomplete; code smoke only |
+| UX-S05 mobile task | Happy `2:193`; attachment error `17:160` | Delegation flow, unauthorized, loading | Static only |
+| UX-S07 activation | Happy `2:218`; permission denied `17:194` | Binding failure, rollback confirm, loading | Static only |
+| UX-S01 / S03 / S04 / S06 / S08 | Draft frames on page `17:39` (NF-T019d) | Deeper state matrices; mobile form preview | Static drafts — UX-T002–004 incomplete |
 | Clickable journeys (UX-T005) | None found | Prototype flows for UX-A01–07 | Open |
 | UX-A08 spatial path | Start → approval → decision → Approved/Rejected → end readable on `5:14` | Interactive portability under reflow; non-color branch proof under AT | Static illustration only |
 
@@ -116,12 +151,12 @@ Distinguishes static concepts from implemented UI. Does **not** claim UX-A01–0
 | Acceptance | Static Figma | Shipped / tested in code | Gap |
 |---|---|---|---|
 | UX-A01 template → approval language | Partial concepts | Purchase/onboarding starters + approval insert | No representative-user study |
-| UX-A02 mapping/conflict recovery | Not designed | Save conflict + validation issue list in Projects | No annotated recovery prototype |
+| UX-A02 mapping/conflict recovery | Conflict draft `17:56` | Save conflict + validation issue list in Projects | No clickable recovery prototype |
 | UX-A03 keyboard-only authoring | Annotations pending | Skip link, outline select without drag ([keyboard-authoring-path.test.tsx](../../web/tests/keyboard-authoring-path.test.tsx) NF-T019b); insert controls; canvas keyboard help; axe smoke | No full AT verification |
-| UX-A04 Dev debugger clarity | Pending | Debugger Dev session controls + banners | State matrix incomplete in Figma |
-| UX-A05 Prod activation without evidence | Frame 2:218 happy path | Prod support / promote surfaces exist | Permission-denied teaching states incomplete |
-| UX-A06 390px task/form | Frame 2:193 concept | Tasks/forms usable at narrow widths in implementation; not certified | No 390 prototype review |
-| UX-A07 shared component freeze | Pending | CSS semantic tokens shared across screens | No local Figma component IDs; SDS Button keys only on older frames (NF-T018c) |
+| UX-A04 Dev debugger clarity | Paused draft `17:140` | Debugger Dev session controls + banners | Running/waiting/error/reconnect still incomplete |
+| UX-A05 Prod activation without evidence | Happy `2:218` + denied `17:194` | Prod support / promote surfaces exist | Binding-failure / rollback confirm still open |
+| UX-A06 390px task/form | Happy `2:193` + attachment error `17:160` | Tasks/forms usable at narrow widths in implementation; not certified | No 390 prototype review |
+| UX-A07 shared component freeze | Local NF sets drafted (NF-T018d) | CSS semantic tokens shared across screens | Not user-frozen; incomplete inventory |
 
 ## Accessibility smoke findings (NF-T017b/c; not certification)
 
@@ -143,9 +178,11 @@ Exact references implementers may use **today** under the existing 2026-11-09 bo
 | Canvas region node IDs | NF-T020b table above (live MCP 2026-12-12) | Inventoried; not user-frozen |
 | Code token revision | `web/src/tokens.css` 2026-12-12 (`#007a86` accent/teal) | Code-owned; no variables bound on frame 5:14 |
 | Code component catalog | NF-T018b table above | Code-owned |
-| Figma library inventory | NF-T018c (SDS + empty local components) | Inventory only |
-| Screen owners | UX-S01–08 table (NF-T018a) | Owners assigned; Figma frames incomplete |
-| Unresolved limitations | No local Figma components; missing state frames for S01/S03/S04/S06/S08 and variants on S02/S05/S07; no clickable journeys; canvas port target-size neighbor overlap; no AT/usability review | Blocks NF-T020 closure |
+| Figma library inventory | NF-T018c inventory + NF-T018d local drafts | Draft — not frozen |
+| Local component set IDs | Button `16:37`, EnvChip `16:44`, StatusBadge `16:55`, ActivityNode `16:66` | Draft authorship |
+| Screen state drafts | Page `17:39` frame table (NF-T019d) | Static only |
+| Screen owners | UX-S01–08 table (NF-T018a) | Owners assigned; deeper states incomplete |
+| Unresolved limitations | Incomplete component inventory; no clickable journeys; canvas port target-size neighbor overlap; no AT/usability review; variables unbound on `5:14` | Blocks NF-T020 closure |
 
 ## Initial review evidence and limitations
 
