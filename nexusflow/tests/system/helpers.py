@@ -52,6 +52,28 @@ def grant_author(state: Path, organization: str, environment: str, grant_id: str
         repository.close()
 
 
+def grant_administrator(
+    state: Path, organization: str, environment: str, grant_id: str
+) -> None:
+    """Seed connection.manage on a target environment (BindingRevision / configs)."""
+    scope = Scope(organization_id=organization, environment_id=environment)
+    repository = SQLiteIdentityRepository(state / "identity.db")
+    try:
+        repository.save_grant(
+            Grant(
+                grant_id,
+                scope,
+                TENANT_ID,
+                "user",
+                USER_ID,
+                "organization_administrator",
+            ),
+            expected_revision=0,
+        )
+    finally:
+        repository.close()
+
+
 def env_base(organization: str, environment: str) -> str:
     return f"/api/v1/organizations/{organization}/environments/{environment}"
 
@@ -355,6 +377,7 @@ __all__ = [
     "env_base",
     "finish_remaining_approvals",
     "grant_author",
+    "grant_administrator",
     "pending_task",
     "publish_release",
     "start_run",
