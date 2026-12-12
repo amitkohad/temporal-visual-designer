@@ -408,25 +408,37 @@
 .canvas-port {
   appearance: none;
   position: absolute;
-  width: 12px;
-  height: 12px;
+  /* WCAG 2.2 AA target-size: ≥24×24 hit area; visual disc stays compact via ::after. */
+  width: 24px;
+  height: 24px;
   margin: 0;
   padding: 0;
-  border: 2px solid #087f89;
+  border: 0;
   border-radius: 50%;
-  background: #fff;
+  background: transparent;
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: crosshair;
   z-index: 3;
 }
+.canvas-port::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 2px solid var(--accent, #007a86);
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: none;
+}
 .canvas-port-in {
-  border-color: #5b7c88;
   cursor: default;
 }
-.canvas-port-snap {
-  background: #087f89;
-  box-shadow: 0 0 0 4px rgb(8 127 137 / 25%);
+.canvas-port-in::after {
+  border-color: #5b7c88;
+}
+.canvas-port-snap::after {
+  background: var(--accent, #007a86);
+  box-shadow: 0 0 0 4px rgb(0 122 134 / 25%);
 }
 .canvas-port:focus-visible {
   outline: 3px solid var(--focus);
@@ -435,17 +447,26 @@
 .canvas-edge-endpoint {
   appearance: none;
   position: absolute;
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   padding: 0;
-  border: 2px solid #087f89;
+  border: 0;
   border-radius: 50%;
-  background: #e5f6f8;
+  background: transparent;
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: grab;
   z-index: 4;
+}
+.canvas-edge-endpoint::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 2px solid var(--accent, #007a86);
+  border-radius: 50%;
+  background: #e5f6f8;
+  pointer-events: none;
 }
 .canvas-edge-endpoint:active {
   cursor: grabbing;

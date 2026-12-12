@@ -9,12 +9,12 @@ Status: reference-led Designer canvas visual direction approved by the user on 2
 | Artifact | Reference | State |
 |---|---|---|
 | Product concept file | File link above | Created |
-| Shared components/tokens | Figma library node IDs still pending; code tokens in [`web/src/tokens.css`](../../web/src/tokens.css) revision **2026-12-12** (`--teal`/`--accent` `#007a86`, AA text on white/surface) | Partial — code-side ownership recorded (NF-T018a); Figma freeze still open |
+| Shared components/tokens | Figma library node IDs still pending; code tokens in [`web/src/tokens.css`](../../web/src/tokens.css) revision **2026-12-12** (`--teal`/`--accent` `#007a86`, AA text on white/surface); code component catalog below (NF-T018b) | Partial — code-side ownership + catalog recorded; Figma freeze still open |
 | Designer UX-S02 | [Spatial frame 5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14) | Visual direction approved 2026-10-23; initial frame 2:132 superseded |
 | Mobile task UX-S05 | [Frame 2:193](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-193) | Static concept reviewed; debugger/task states pending |
 | Admin activation UX-S07 | [Frame 2:218](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-218) | Static concept reviewed; other Admin/connection states pending |
 | Clickable journeys | Record prototype entry points | Pending |
-| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke started (NF-T017b); certification pending |
+| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke (NF-T017b) + Chromium contrast (NF-T017c); certification pending |
 | Business-user usability review | Session outcomes against UX-A01–07 | Pending |
 | User-approved canvas direction | Frame 5:14, visual revision v2, 1600×1000 | Approved 2026-10-23; other screens and interaction validation pending |
 
@@ -37,6 +37,25 @@ Code-side inventory of UX-001–012 screen owners and known states. This does **
 
 Shared-frame collision rule (unchanged): one design-system owner edits shared Figma foundations; screen owners use dedicated frames. Code token owner for this increment: React web lane (`web/src/tokens.css`, `web/src/app.css`).
 
+## Code design-system component catalog (NF-T018b)
+
+Code-side shared building blocks used across screens. This is **not** a Figma component-ID freeze and does **not** close parent NF-T018 / UX-T001.
+
+| Component / pattern | Code reference | Default / focus / disabled / error / loading notes |
+|---|---|---|
+| Semantic tokens | `web/src/tokens.css` | `--ink`, `--muted`, `--teal`, `--accent`, `--surface`, `--border`, `--success`, `--danger`, `--focus`; `:focus-visible` ring; `prefers-reduced-motion` |
+| Primary / default buttons | `tokens.css` + per-surface CSS | Min height 36px; disabled opacity; hover on non-disabled |
+| Text inputs / textareas | `tokens.css` | Shared border/radius; invalid via `aria-invalid` in forms |
+| Dev-loop / sample nav | `app.css` `.dev-loop-nav`, `.sample-nav` | `aria-current="page"` on active |
+| Skip link | `app.css` `.skip-link` | Off-screen until focus; Sample workspace only today |
+| Activity / execution rails | `app.css` / Projects styles | Labeled `aside` regions; icon buttons with `aria-label` |
+| Canvas nodes / ports / edges | `canvas.css`, `Canvas.tsx`, `CanvasConnectLayer.tsx` | Node buttons `aria-pressed`; ports ≥24×24 hit area (visual disc smaller); keyboard help `canvas-sr-only` |
+| Outline / properties panels | Sample + Projects | `nav` / `aside` landmarks; close controls labeled |
+| Status / alert live regions | Tasks, Projects, Forms, … | `role="status"` / `role="alert"` / `aria-live="polite"` |
+| Status badges / env chip | `.environment`, task/list current markers | Text + color; not color-only |
+
+Owner for concurrent code edits to shared tokens/components: single React web lane (same rule as Figma shared foundations).
+
 ## Static Figma vs shipped interaction coverage (NF-T019a)
 
 Distinguishes static concepts from implemented UI. Does **not** claim UX-A01–07 usability review, clickable Figma prototypes, or NF-T019/NF-T020 closure.
@@ -45,19 +64,33 @@ Distinguishes static concepts from implemented UI. Does **not** claim UX-A01–0
 |---|---|---|---|
 | UX-A01 template → approval language | Partial concepts | Purchase/onboarding starters + approval insert | No representative-user study |
 | UX-A02 mapping/conflict recovery | Not designed | Save conflict + validation issue list in Projects | No annotated recovery prototype |
-| UX-A03 keyboard-only authoring | Annotations pending | Skip link, outline, insert controls, canvas keyboard help; axe jsdom smoke | No full AT verification |
+| UX-A03 keyboard-only authoring | Annotations pending | Skip link, outline select without drag ([keyboard-authoring-path.test.tsx](../../web/tests/keyboard-authoring-path.test.tsx) NF-T019b); insert controls; canvas keyboard help; axe smoke | No full AT verification |
 | UX-A04 Dev debugger clarity | Pending | Debugger Dev session controls + banners | State matrix incomplete in Figma |
 | UX-A05 Prod activation without evidence | Frame 2:218 happy path | Prod support / promote surfaces exist | Permission-denied teaching states incomplete |
 | UX-A06 390px task/form | Frame 2:193 concept | Tasks/forms usable at narrow widths in implementation; not certified | No 390 prototype review |
 | UX-A07 shared component freeze | Pending | CSS semantic tokens shared across screens | No Figma component ID freeze |
 
-## Accessibility smoke findings (NF-T017b; not certification)
+## Accessibility smoke findings (NF-T017b/c; not certification)
 
 | Finding | Severity | Disposition |
 |---|---|---|
 | `--accent` `#009cab` text on white ≈ 3.31:1 (below AA normal text) | Serious (contrast) | Fixed: `--accent`/`--teal` → `#007a86` (≥4.5:1 on white and `--surface`) with token unit proof |
-| Sample / Tasks / Forms / Debugger connect shells | — | axe-core jsdom smoke (color-contrast rule disabled in jsdom) reports no serious violations |
+| Sample / Tasks / Forms / Debugger / Connections / Admin / Promote / Prod connect shells | — | axe-core jsdom smoke (color-contrast disabled in jsdom) reports no serious violations |
+| Sample workspace Chromium axe (color-contrast enabled) | — | Passes serious A/AA tags with `target-size` disabled; see NF-T017c |
+| Canvas ports / edge endpoints target-size vs dense node edges | Serious (WCAG 2.2 target-size) | Hit areas expanded to 24×24; residual neighbor/obscured overlap remains open for certification |
 | Full WCAG 2.2 AA, AT, and five-user usability | Critical gate | Still open — see measured-results and parent NF-T017 / NF-T019 |
+
+## Provisional code handoff register (NF-T020a; not user freeze)
+
+Exact references implementers may use **today** under the existing 2026-11-09 bounded UI authorization. This does **not** close parent NF-T020 / UX-T006 and is **not** a user-reviewed Figma freeze.
+
+| Reference | Value | Review state |
+|---|---|---|
+| Approved canvas visual direction | Figma frame [5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14), 2026-10-23 | User-approved visual only |
+| Code token revision | `web/src/tokens.css` 2026-12-12 (`#007a86` accent/teal) | Code-owned; Figma tokens pending |
+| Code component catalog | NF-T018b table above | Code-owned |
+| Screen owners | UX-S01–08 table (NF-T018a) | Owners assigned; Figma frames incomplete |
+| Unresolved limitations | Missing Figma state frames; no clickable journeys; canvas port target-size neighbor overlap; no AT/usability review; Admin/mobile/form complete state sets | Blocks NF-T020 closure |
 
 ## Initial review evidence and limitations
 
