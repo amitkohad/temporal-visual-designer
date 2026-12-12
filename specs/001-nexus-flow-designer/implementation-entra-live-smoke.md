@@ -26,7 +26,9 @@ environment. Manual live steps are recorded in `docs/entra-pilot.md`.
 
 ## Explicit non-claims / remaining
 
-- Live tenant consent, real JWKS fetch, Graph overage/revocation (F01-T005c2).
-- Entra OID task assignment in the local managed-approval profile.
+- Live tenant consent, real JWKS fetch, Graph overage/revocation (F01-T005c2b/c).
+- Hosted Dev Entra OID assignees shipped separately as F01-T005c2a
+  ([implementation-entra-oid-assignees.md](implementation-entra-oid-assignees.md));
+  group assignees and Temporal dual-placement remain open (F01-T005c2d/e).
 - Environment switcher / grant feedback UI (F01-T003 / F01-T005d).
 - Full F01-T005 consumer conformance and production multi-tenant deployment.
