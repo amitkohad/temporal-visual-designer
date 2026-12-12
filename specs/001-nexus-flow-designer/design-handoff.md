@@ -9,16 +9,55 @@ Status: reference-led Designer canvas visual direction approved by the user on 2
 | Artifact | Reference | State |
 |---|---|---|
 | Product concept file | File link above | Created |
-| Shared components/tokens | Record node IDs and token revision after design | Pending |
+| Shared components/tokens | Figma library node IDs still pending; code tokens in [`web/src/tokens.css`](../../web/src/tokens.css) revision **2026-12-12** (`--teal`/`--accent` `#007a86`, AA text on white/surface) | Partial — code-side ownership recorded (NF-T018a); Figma freeze still open |
 | Designer UX-S02 | [Spatial frame 5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14) | Visual direction approved 2026-10-23; initial frame 2:132 superseded |
 | Mobile task UX-S05 | [Frame 2:193](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-193) | Static concept reviewed; debugger/task states pending |
 | Admin activation UX-S07 | [Frame 2:218](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-218) | Static concept reviewed; other Admin/connection states pending |
 | Clickable journeys | Record prototype entry points | Pending |
-| Accessibility review | Contrast/focus/keyboard annotations and findings | Pending |
+| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke started (NF-T017b); certification pending |
 | Business-user usability review | Session outcomes against UX-A01–07 | Pending |
 | User-approved canvas direction | Frame 5:14, visual revision v2, 1600×1000 | Approved 2026-10-23; other screens and interaction validation pending |
 
 Every approved screen needs frame URL/node ID, component/token version, interaction/state annotations, feature/acceptance IDs, screenshot review outcome, owner and open defects. Do not claim interaction, responsiveness or accessibility merely from a static screenshot. Figma permission to edit design does not imply approval to implement it.
+
+## Screen-state inventory and ownership (NF-T018a)
+
+Code-side inventory of UX-001–012 screen owners and known states. This does **not** freeze the Figma shared library or close parent NF-T018.
+
+| Screen | Feature owner | Figma | Shipped React surface | Documented states covered in product UI today | Still missing for design freeze |
+|---|---|---|---|---|---|
+| UX-S01 Projects/templates/history/conflict | 02 + 03 | No dedicated frame yet | `Projects.tsx` | Connect, list, template create, open, save conflict banner, validation issues | Empty/offline/unauthorized variants as annotated Figma states |
+| UX-S02 Designer canvas | 03 | Frame 5:14 approved visual | `App.tsx` sample + connected `Projects` canvas | Selection, insert, outline, properties, skip link, keyboard help, minimap/zoom | Full interaction annotations, all empty/error/loading chrome in Figma |
+| UX-S03 Form builder + preview | 03 | Pending | `FormBuilder.tsx`, `FormRenderer.tsx` | Connect, list, edit, validation (`aria-invalid`) | Desktop/mobile preview frames; conditional-field states |
+| UX-S04 Debugger | 07 | Pending (beyond happy path) | `DebuggerPanel.tsx` | Connect, session list, step/continue, overlay | Paused/running/waiting/error/reconnect frame set |
+| UX-S05 Task inbox/detail | 06 | Frame 2:193 static | `Tasks.tsx` | Connect, inbox, detail, approve/reject, form | Delegation/attachment error/mobile 390 complete state set |
+| UX-S06 Admin catalog | 04 | Pending | `AdminCatalog.tsx` | Connect, list, deprecate/publish actions | Import → validation full journey frames |
+| UX-S07 Admin promote/activate | 09 | Frame 2:218 static | `Promote.tsx`, `ProdSupport.tsx`, `ReleaseControls.tsx` | Stage/materialize/activate/rollback controls in Dev | Optional Prod evidence + denied-permission frames |
+| UX-S08 Connections | 08 | Pending | `Connections.tsx` | HTTP/email connection setup forms | Denied/unavailable/secret-redaction annotated states |
+
+Shared-frame collision rule (unchanged): one design-system owner edits shared Figma foundations; screen owners use dedicated frames. Code token owner for this increment: React web lane (`web/src/tokens.css`, `web/src/app.css`).
+
+## Static Figma vs shipped interaction coverage (NF-T019a)
+
+Distinguishes static concepts from implemented UI. Does **not** claim UX-A01–07 usability review, clickable Figma prototypes, or NF-T019/NF-T020 closure.
+
+| Acceptance | Static Figma | Shipped / tested in code | Gap |
+|---|---|---|---|
+| UX-A01 template → approval language | Partial concepts | Purchase/onboarding starters + approval insert | No representative-user study |
+| UX-A02 mapping/conflict recovery | Not designed | Save conflict + validation issue list in Projects | No annotated recovery prototype |
+| UX-A03 keyboard-only authoring | Annotations pending | Skip link, outline, insert controls, canvas keyboard help; axe jsdom smoke | No full AT verification |
+| UX-A04 Dev debugger clarity | Pending | Debugger Dev session controls + banners | State matrix incomplete in Figma |
+| UX-A05 Prod activation without evidence | Frame 2:218 happy path | Prod support / promote surfaces exist | Permission-denied teaching states incomplete |
+| UX-A06 390px task/form | Frame 2:193 concept | Tasks/forms usable at narrow widths in implementation; not certified | No 390 prototype review |
+| UX-A07 shared component freeze | Pending | CSS semantic tokens shared across screens | No Figma component ID freeze |
+
+## Accessibility smoke findings (NF-T017b; not certification)
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| `--accent` `#009cab` text on white ≈ 3.31:1 (below AA normal text) | Serious (contrast) | Fixed: `--accent`/`--teal` → `#007a86` (≥4.5:1 on white and `--surface`) with token unit proof |
+| Sample / Tasks / Forms / Debugger connect shells | — | axe-core jsdom smoke (color-contrast rule disabled in jsdom) reports no serious violations |
+| Full WCAG 2.2 AA, AT, and five-user usability | Critical gate | Still open — see measured-results and parent NF-T017 / NF-T019 |
 
 ## Initial review evidence and limitations
 

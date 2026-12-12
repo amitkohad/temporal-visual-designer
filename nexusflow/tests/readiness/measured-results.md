@@ -27,5 +27,24 @@ product/ops targets before production readiness acceptance:
 - Drain deadline / forced-cancel policy under incomplete worker pools
 - Accessibility certification evidence for operator surfaces (out of this fake-port slice)
 
-Production gate for parent **NF-T017** / **SC-06** stays open until these targets
-are supplied and re-measured against disposable or approved environments.
+## Accessibility smoke (NF-T017b; 2026-12-12)
+
+Boundary: React operator shells under `web/` plus semantic tokens. No assistive-technology
+session, no WCAG certification, no production cluster.
+
+| Observation | Result | Conditions |
+|---|---|---|
+| Text token contrast on white | All of `--ink`, `--muted`, `--teal`, `--accent`, `--success`, `--danger`, `--focus` ≥ 4.5:1 | Unit proof in `web/tests/token-contrast.test.ts` |
+| Text token contrast on `--surface` `#f4f7f8` | Same tokens ≥ 4.5:1 after `--teal`/`--accent` → `#007a86` | Previous `--accent` `#009cab` was ≈ 3.31:1 on white (failed AA normal text) |
+| axe-core jsdom smoke | No serious violations on Sample, Tasks, Forms, Debugger connect shells | `color-contrast` and `link-in-text-block` disabled (jsdom); see `web/tests/accessibility.readiness.test.tsx` |
+
+Unresolved for accessibility certification (still blocks parent **NF-T017** / UX gates):
+
+- Full WCAG 2.2 AA audit with real Chromium layout + contrast
+- Keyboard path completeness across all Admin/Promote/Prod states
+- Screen-reader / assistive-technology verification
+- Representative-user usability review (UX-T005 / NF-T019)
+
+Production gate for parent **NF-T017** / **SC-06** stays open until capacity/recovery targets
+are supplied and re-measured against disposable or approved environments, and accessibility
+certification (beyond this smoke) is complete.
