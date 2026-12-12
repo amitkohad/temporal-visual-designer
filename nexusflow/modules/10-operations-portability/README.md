@@ -5,3 +5,6 @@ imports use `nexusflow.modules.operations_portability`.
 
 Frozen contracts, F10-A01–A05 mapping, and fixtures:
 [`contracts/`](contracts/).
+
+Fake-port routing / admission / lifecycle backend ownership:
+[`backend/`](backend/).
