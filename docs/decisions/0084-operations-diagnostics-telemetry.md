@@ -1,8 +1,9 @@
 # ADR 0084: Synthetic operations diagnostics / telemetry ports (F10)
 
 Status: accepted for the F10-T02 / T03 / T04 / NF-T014 synthetic adapter–telemetry
-slice. Parents F10-T01–T06 and NF-T014 remain open for production providers and
-full F10-A01–A05 verification.
+slice. F10-T03 fake provider conformance bindings compose these ports via
+`bind_fake_providers`. Parents F10-T04–T06 and NF-T014 remain open for sizing,
+disposable Temporal integration, production providers, and full verification.
 
 ## Context
 

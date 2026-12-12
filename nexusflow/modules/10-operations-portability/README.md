@@ -8,3 +8,6 @@ Frozen contracts, F10-A01–A05 mapping, and fixtures:
 
 Fake-port routing / admission / lifecycle backend ownership:
 [`backend/`](backend/).
+
+Synthetic provider conformance adapters:
+[`adapters/`](adapters/).
