@@ -8,11 +8,12 @@ on Hosted Dev (`nexusflow-local serve --ui`).
 | Verified | Not verified (needs live tenant) |
 |---|---|
 | Config-gated Microsoft JWKS adapter with allowlisted HTTPS | Live Microsoft JWKS fetch against your tenant |
-| Optional Graph group resolver with fail-closed errors | Live Graph consent, overage paging, revocation SLA |
+| Optional Graph group resolver with fail-closed errors | Live Graph overage paging / revocation with operator credentials |
 | Public `GET /api/v1/auth/browser` SPA config (no secrets) | App registration / redirect URI consent in Entra |
 | MSAL popup Connect in Projects/Tasks when config enabled | End-to-end SSO with real users in a customer tenant |
-| Local-demo token paste still works when Entra env is unset | Live JWKS/Graph consent and Temporal dual-placement |
+| Local-demo token paste still works when Entra env is unset | Temporal dual-placement / managed creation on Entra org |
 | Hosted Dev Entra author OIDs as Dev task assignees (recorded) | Live-tenant SSO inbox with real Microsoft credentials |
+| Hosted Dev Graph group assignees among author OIDs (recorded) | Live Graph consent beyond recorded membership fixtures |
 | Critical-path tests with **recorded/mocked** Microsoft boundaries | Production multi-tenant hosting, TLS edge, HA |
 | Operator `nexusflow-entra-smoke` for browser config + projects list | Automatic live-tenant CI without operator credentials |
 
@@ -81,6 +82,7 @@ JSON file with the same fields). When the core fields are absent, Entra stays
 | `NEXUSFLOW_ENTRA_DELEGATED_SCOPE` | Optional; default `access_as_user` |
 | `NEXUSFLOW_ENTRA_REDIRECT_URI` | Optional; default `http://127.0.0.1:8000/` |
 | `NEXUSFLOW_ENTRA_AUTHOR_OBJECT_IDS` | Comma-separated Entra user `oid` values to grant Dev author; with tasks enabled, also Dev `task_participant` + assignee allowlist |
+| `NEXUSFLOW_ENTRA_ASSIGNEE_GROUP_IDS` | Optional comma-separated Entra group object IDs; with Graph credentials + tasks, expand group assignees among author OIDs and grant group `task_participant` |
 | `NEXUSFLOW_ENTRA_GRAPH_CLIENT_ID` | Optional app-only client for Graph group refresh |
 | `NEXUSFLOW_ENTRA_GRAPH_CLIENT_SECRET` | Optional; required with Graph client id |
 | `NEXUSFLOW_ENTRA_CONFIG` | Optional path to JSON overlay for the fields above |
@@ -137,11 +139,12 @@ host (local-demo remains). Exit `1` = request/auth failure.
 
 Optional follow-ups still outside this smoke:
 
-- JWKS rotation / unknown `kid` fails closed.
-- Graph: revoke group membership and confirm the next request denies.
+- Live JWKS fetch / rotation against a customer tenant (operator credentials).
+- Live Graph: revoke group membership and confirm the next request denies.
 - Live-tenant task inbox with operator credentials (Hosted Dev already resolves
-  configured Entra author OIDs as Dev assignees under recorded/mocked tests;
-  Temporal still places managed creation on `local-demo` only).
+  configured Entra author OIDs and allowlisted groups among those OIDs under
+  recorded/mocked tests; Temporal still places managed creation on `local-demo`
+  only).
 - Environment switcher / grant feedback UI (F01-T003).
 
 ## Local-demo vs Entra

@@ -44,6 +44,7 @@ class EntraPilotSettings(Contract):
     allowed_user_client_id: str
     delegated_scope: str = "access_as_user"
     author_object_ids: tuple[str, ...] = ()
+    assignee_group_ids: tuple[str, ...] = ()
     redirect_uri: str = "http://127.0.0.1:8000/"
     graph_client_id: str | None = None
     graph_client_secret: str | None = None
@@ -56,13 +57,13 @@ class EntraPilotSettings(Contract):
             raise ValueError("Must be a canonical UUID")
         return value.lower()
 
-    @field_validator("author_object_ids")
+    @field_validator("author_object_ids", "assignee_group_ids")
     @classmethod
-    def author_ids(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+    def directory_ids(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         normalized: list[str] = []
         for item in value:
             if str(UUID(item)) != item.lower():
-                raise ValueError("Author object IDs must be canonical UUIDs")
+                raise ValueError("Directory object IDs must be canonical UUIDs")
             normalized.append(item.lower())
         return tuple(normalized)
 
@@ -189,6 +190,11 @@ def load_entra_pilot_settings(
         data["author_object_ids"] = tuple(
             part.strip() for part in authors.split(",") if part.strip()
         )
+    assignee_groups = env.get("NEXUSFLOW_ENTRA_ASSIGNEE_GROUP_IDS", "").strip()
+    if assignee_groups:
+        data["assignee_group_ids"] = tuple(
+            part.strip() for part in assignee_groups.split(",") if part.strip()
+        )
     # Same-app pilots often omit API client id; default azp allowlist to the SPA.
     spa = data.get("spa_client_id")
     api_client = data.get("allowed_user_client_id")
@@ -270,10 +276,21 @@ def entra_assignee_scopes(settings: EntraPilotSettings) -> dict[Scope, frozenset
     return {entra_task_scope(settings): frozenset(settings.author_object_ids)}
 
 
+def entra_assignee_groups(settings: EntraPilotSettings) -> dict[Scope, frozenset[str]]:
+    """Dev Entra org → configured group IDs allowed in assignment declarations."""
+    if not settings.assignee_group_ids:
+        return {}
+    return {entra_task_scope(settings): frozenset(settings.assignee_group_ids)}
+
+
+def entra_scope_tenants(settings: EntraPilotSettings) -> dict[Scope, str]:
+    return {entra_task_scope(settings): settings.directory_tenant_id}
+
+
 def apply_entra_task_participant_grants(
     repository: SQLiteIdentityRepository, settings: EntraPilotSettings
 ) -> None:
-    """Idempotently grant Dev task_participant to configured Entra author OIDs.
+    """Idempotently grant Dev task_participant to configured Entra authors/groups.
 
     Requires an existing Entra binding/membership from apply_entra_pilot_bootstrap.
     Does not restore revoked tombstones (fixed grant id, revision zero). Does not
@@ -292,6 +309,25 @@ def apply_entra_task_participant_grants(
                 settings.directory_tenant_id,
                 "user",
                 object_id,
+                "task_participant",
+            ),
+            expected_revision=0,
+        )
+    for group_id in settings.assignee_group_ids:
+        repository.add_membership(
+            settings.organization_id, settings.directory_tenant_id, "group", group_id
+        )
+        grant_id = f"entra-task-group-{group_id}"
+        current = {grant.grant_id: grant for grant in repository.grants(scope)}
+        if grant_id in current:
+            continue
+        repository.save_grant(
+            Grant(
+                grant_id,
+                scope,
+                settings.directory_tenant_id,
+                "group",
+                group_id,
                 "task_participant",
             ),
             expected_revision=0,

@@ -20,7 +20,7 @@ from nexusflow.modules.durable_runtime.human_completions import SQLiteCompletion
 from nexusflow.modules.human_tasks.form_types import TaskFieldAccess
 from nexusflow.modules.human_tasks.service import TaskService
 from nexusflow.modules.identity_environments.repository import SQLiteIdentityRepository
-from nexusflow.modules.identity_environments.types import Grant
+from nexusflow.modules.identity_environments.types import Grant, GroupResolver
 from nexusflow.modules.project_versioning.types import FormDefinition
 
 
@@ -121,8 +121,9 @@ def _dev_scope_map(
 class LocalTaskAssignments:
     """Resolve trusted assignees for local-demo and optional Entra pilot OIDs.
 
-    Groups always fail closed here: Graph overage/group assignees need a live
-    directory resolver and remain under F01-T005c2.
+    When a GroupResolver and allowlisted group IDs are configured for a scope,
+    declared groups expand among that scope's allowed user OIDs via fresh
+    directory membership. Without a resolver, groups still fail closed.
     """
 
     def __init__(
@@ -131,25 +132,65 @@ class LocalTaskAssignments:
         *,
         allowed_user_ids: frozenset[str] | None = None,
         additional_scopes: Mapping[Scope, frozenset[str]] | None = None,
+        allowed_groups: Mapping[Scope, frozenset[str]] | None = None,
+        scope_tenants: Mapping[Scope, str] | None = None,
+        group_resolver: GroupResolver | None = None,
     ) -> None:
         self._allowed = _dev_scope_map(
             scope, allowed_user_ids=allowed_user_ids, additional_scopes=additional_scopes
         )
+        groups: dict[Scope, frozenset[str]] = {}
+        if allowed_groups:
+            for group_scope, group_ids in allowed_groups.items():
+                if group_scope.environment_id != "dev":
+                    raise ValueError("Local task assignments support only Dev")
+                allowed = frozenset(group_ids)
+                if not allowed or any(not item or len(item) > 128 for item in allowed):
+                    raise ValueError("Local task groups require non-empty directory object IDs")
+                groups[group_scope] = allowed
+        tenants: dict[Scope, str] = {}
+        if scope_tenants:
+            for tenant_scope, tenant_id in scope_tenants.items():
+                if tenant_scope.environment_id != "dev" or not tenant_id or len(tenant_id) > 128:
+                    raise ValueError("Local task group tenants must be Dev directory IDs")
+                tenants[tenant_scope] = tenant_id
+        self._allowed_groups = groups
+        self._scope_tenants = tenants
+        self._group_resolver = group_resolver
         self.scope = scope
 
     def resolve(
         self, scope: Scope, user_ids: tuple[str, ...], group_ids: tuple[str, ...]
     ) -> tuple[str, ...]:
         allowed = self._allowed.get(scope)
-        if (
-            allowed is None
-            or group_ids
-            or not user_ids
-            or any(user not in allowed for user in user_ids)
-        ):
+        if allowed is None:
+            raise PermissionError("Unknown synthetic task assignment")
+        if any(user not in allowed for user in user_ids):
+            raise PermissionError("Unknown synthetic task assignment")
+        resolved: list[str] = list(user_ids)
+        if group_ids:
+            allowlisted = self._allowed_groups.get(scope)
+            tenant = self._scope_tenants.get(scope)
+            resolver = self._group_resolver
+            if (
+                allowlisted is None
+                or tenant is None
+                or resolver is None
+                or any(group not in allowlisted for group in group_ids)
+            ):
+                raise PermissionError("Unknown synthetic task assignment")
+            wanted = frozenset(group_ids)
+            for candidate in sorted(allowed):
+                try:
+                    membership = resolver.groups(tenant, candidate)
+                except Exception as error:
+                    raise PermissionError("Directory membership unavailable") from error
+                if wanted & membership:
+                    resolved.append(candidate)
+        if not resolved:
             raise PermissionError("Unknown synthetic task assignment")
         # Preserve first-seen order while collapsing duplicates.
-        return tuple(dict.fromkeys(user_ids))
+        return tuple(dict.fromkeys(resolved))
 
 
 class LocalTaskFields:
