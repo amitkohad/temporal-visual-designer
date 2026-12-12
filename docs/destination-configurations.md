@@ -11,7 +11,7 @@ Content-Type: application/json
 {"values": {"approval_region": "west"}}
 ```
 
-Use non-secret configuration only. Secret values and connection credentials belong in environment bindings (`BindingRevision`, [ADR 0080](decisions/0080-package-trust-bindings.md) / [walkthrough](environment-bindings.md)); that freeze defines contracts only—persistence remains open. Configuration is stored outside exported project packages and is not copied into workflow history or injected into workflow inputs by this feature.
+Use non-secret configuration only. Secret values and connection credentials belong in environment bindings (`BindingRevision`, [ADR 0080](decisions/0080-package-trust-bindings.md) / [walkthrough](environment-bindings.md)); local BindingRevision persistence is documented there and does not replace configuration snapshots. Configuration is stored outside exported project packages and is not copied into workflow history or injected into workflow inputs by this feature.
 
 The response is immutable metadata: `project_id`, `configuration_revision`, project-local sequence `revision`, `values_digest`, original actor and timestamp. Exact retries return this original receipt; changed values under the same revision return 409. Choose a new revision ID to change configuration. A target project need not exist yet. No activation is performed.
 

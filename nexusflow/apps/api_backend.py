@@ -100,6 +100,8 @@ from nexusflow.modules.human_tasks.types import AssignmentResolver, TaskAuthoriz
 from nexusflow.modules.identity_environments.service import IdentityService
 from nexusflow.modules.identity_environments.types import Environment
 from nexusflow.modules.package_promotion.attachments import DeploymentAttachmentService
+from nexusflow.modules.package_promotion.binding_types import BindingRepositoryPort
+from nexusflow.modules.package_promotion.bindings import BindingService
 from nexusflow.modules.package_promotion.configuration_types import ConfigurationRepository
 from nexusflow.modules.package_promotion.configurations import ConfigurationService
 from nexusflow.modules.package_promotion.materialization_types import MaterializationRepository
@@ -286,6 +288,7 @@ class ApiBackend:
     tasks_database: Path | None = None
     task_assignments: AssignmentResolver | None = None
     task_fields: TaskFieldPolicy | None = None
+    bindings: BindingRepositoryPort | None = None
     package_imports: PackageImportRepository | None = None
     debug_sessions: SQLiteDebugSessionRepository | None = None
     debug_runtime: DebugRuntime | None = None
@@ -496,6 +499,12 @@ class ApiBackend:
         if not isinstance(self.configurations, ConfigurationRepository):
             raise ActivationError("unavailable", "Configuration provider is not configured")
         return ConfigurationService(self.configurations, authorization)
+
+    def binding_service(self, authorization: RequestAuthorization, scope: Scope) -> BindingService:
+        authorization.authorize(scope, "connection.manage", "bindings")
+        if self.bindings is None:
+            raise ActivationError("unavailable", "Binding provider is not configured")
+        return BindingService(self.bindings, authorization)
 
     def package_import_service(
         self, authorization: RequestAuthorization, scope: Scope

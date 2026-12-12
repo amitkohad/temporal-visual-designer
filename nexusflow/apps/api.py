@@ -77,17 +77,17 @@ from nexusflow.modules.connectors.sql_connection_types import (
     SQLConnectionPage,
     SQLConnectionWrite,
 )
-from nexusflow.modules.connectors.sql_mock_admin_types import (
-    SQLMockFixtureAdminError,
-    SQLMockFixtureMetadata,
-    SQLMockFixtureReceipt,
-    SQLMockFixtureWrite,
-)
 from nexusflow.modules.connectors.sql_execute_mock_admin_types import (
     SQLExecuteMockFixtureAdminError,
     SQLExecuteMockFixtureMetadata,
     SQLExecuteMockFixtureReceipt,
     SQLExecuteMockFixtureWrite,
+)
+from nexusflow.modules.connectors.sql_mock_admin_types import (
+    SQLMockFixtureAdminError,
+    SQLMockFixtureMetadata,
+    SQLMockFixtureReceipt,
+    SQLMockFixtureWrite,
 )
 from nexusflow.modules.connectors.types import (
     ConnectionError,
@@ -153,6 +153,11 @@ from nexusflow.modules.human_tasks.types import (
 )
 from nexusflow.modules.identity_environments.types import IdentityError
 from nexusflow.modules.package_promotion.attachments import AttachmentMetadata
+from nexusflow.modules.package_promotion.binding_types import (
+    BindingRevisionMetadata,
+    BindingRevisionPage,
+    BindingRevisionWrite,
+)
 from nexusflow.modules.package_promotion.configuration_types import (
     ConfigurationMetadata,
     ConfigurationPage,
@@ -654,9 +659,9 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
     ) -> SQLExecuteMockFixtureReceipt:
         if request.query_params:
             raise SQLExecuteMockFixtureAdminError("invalid_request")
-        return backend.sql_execute_mock_fixture_admin(
-            context.authorization, context.scope
-        ).put(context.scope, connection_id, connection_revision, payload)
+        return backend.sql_execute_mock_fixture_admin(context.authorization, context.scope).put(
+            context.scope, connection_id, connection_revision, payload
+        )
 
     @app.get(prefix + "/sql-connections/execute-mock-fixtures")
     def list_sql_execute_mock_fixtures(
@@ -671,9 +676,9 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
             name not in allowed for name, _ in pairs
         ):
             raise SQLExecuteMockFixtureAdminError("invalid_request")
-        return backend.sql_execute_mock_fixture_admin(
-            context.authorization, context.scope
-        ).list(context.scope, connection_id=connection_id, limit=limit)
+        return backend.sql_execute_mock_fixture_admin(context.authorization, context.scope).list(
+            context.scope, connection_id=connection_id, limit=limit
+        )
 
     @app.put(
         prefix + "/connections/{connection_id}/revisions/{connection_revision}", status_code=201
@@ -806,6 +811,38 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
         before_revision: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
     ) -> ConfigurationPage:
         return backend.configuration_service(context.authorization, context.scope).list(
+            context.scope, project_id, limit=limit, before_revision=before_revision
+        )
+
+    @app.put(prefix + "/projects/{project_id}/bindings/{binding_revision}", status_code=201)
+    def put_binding(
+        project_id: Identifier,
+        binding_revision: Identifier,
+        payload: BindingRevisionWrite,
+        context: SessionDependency,
+    ) -> BindingRevisionMetadata:
+        return backend.binding_service(context.authorization, context.scope).put(
+            context.scope, project_id, binding_revision, payload
+        )
+
+    @app.get(prefix + "/projects/{project_id}/bindings/{binding_revision}")
+    def get_binding(
+        project_id: Identifier,
+        binding_revision: Identifier,
+        context: SessionDependency,
+    ) -> BindingRevisionMetadata:
+        return backend.binding_service(context.authorization, context.scope).get(
+            context.scope, project_id, binding_revision
+        )
+
+    @app.get(prefix + "/projects/{project_id}/bindings")
+    def list_bindings(
+        project_id: Identifier,
+        context: SessionDependency,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        before_revision: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+    ) -> BindingRevisionPage:
+        return backend.binding_service(context.authorization, context.scope).list(
             context.scope, project_id, limit=limit, before_revision=before_revision
         )
 

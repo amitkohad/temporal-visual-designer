@@ -151,6 +151,17 @@ Explicit hosts can configure `SQLiteConfigurationRepository` as `ApiBackend.conf
 Receipt fields are `project_id`, `configuration_revision`, project-local `revision`, `values_digest`, `actor_id` and `created_at`. Responses never include stored values. Values are non-secret configuration objects, limited to 32 KiB, depth 16 and 1,000 aggregate container entries. The default scoped-project quota is 1,000 revisions. Configuration writes never activate or modify projects. The provider validates the actual immutable values against local release schemas during materialization/activation, rejects reference-dependent schemas, and keeps configuration outside packages. See [walkthrough](destination-configurations.md) and [ADR 0035](decisions/0035-destination-configurations.md).
 
 
+## Environment binding revisions
+
+Explicit hosts can configure `SQLiteBindingRepository` as `ApiBackend.bindings` for persistent BindingRevision administration (ADR 0080 / C05). All binding administration routes require fresh scoped `connection.manage`; unsupported providers report sanitized 503 after permission checks. BindingRevision is orthogonal to destination configuration snapshots: configurations hold non-secret JSON; bindings map connection declarations and opaque `secret_reference` labels only.
+
+- `PUT /projects/{project_id}/bindings/{binding_revision}`: strict body `{"connections":[{...}]}`, 201 metadata receipt. An absent project is allowed for pre-import preparation. Exact canonical retries retain original actor/time; changed mappings under the same revision return 409.
+- `GET /projects/{project_id}/bindings/{binding_revision}`: metadata only, 404 if absent.
+- `GET /projects/{project_id}/bindings?limit=50&before_revision=100`: metadata-only descending history, limit 1–100, exclusive sequence cursor through `next_before_revision`.
+
+Receipt fields are `project_id`, `binding_revision`, project-local `revision`, `bindings_digest`, `actor_id` and `created_at`. Responses never include connection mapping payloads or secret values. Encoded payload limit is 32 KiB; default scoped-project quota is 1,000 revisions. Binding writes never activate or modify projects. Activation still pins `configuration_revision` only; pinning `binding_revision_id` on the active pointer remains open. See [walkthrough](environment-bindings.md) and [ADR 0080](decisions/0080-package-trust-bindings.md).
+
+
 ## Dev debugger sessions
 
 Generic hosts explicitly configure both `ApiBackend.debug_sessions` and `debug_runtime`. Fresh `debug.execute`, an explicit Dev-only guard and session ownership govern every operation; permission checks precede provider availability. The standalone local demo supplies these providers after the explicit [enable-debugger command](local-development.md#enable-dev-debugging).

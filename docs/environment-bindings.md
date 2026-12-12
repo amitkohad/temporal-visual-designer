@@ -10,10 +10,34 @@ can activate with real connectors in UAT/Prod, an administrator prepares a
 `BindingRevision` in the target scope. Exact retries keep the original receipt;
 changed mappings under the same revision conflict.
 
-This freeze defines the Python contracts and production provider Protocols only.
-There is no BindingRevision HTTP API, SQLite store, or secure package-transfer
-automation yet. Activation still pins `configuration_revision`; pinning
-`binding_revision_id` on the active pointer is a follow-on schema change.
+An explicit host can configure `SQLiteBindingRepository` as
+`ApiBackend.bindings`. The store keeps organization/environment/project-scoped
+immutable revisions with canonical digests, verified actor/time, monotonic
+project-local sequences, atomic quotas, and integrity-verified reads. The
+standalone local demo persists administrator put/get/list revisions in
+`.nexusflow-local/bindings.db`. List/put still require target-scoped
+`connection.manage`. Responses are metadata-only; HTTP never returns connection
+mapping payloads or secret values.
 
-See [ADR 0080](decisions/0080-package-trust-bindings.md) and
-[implementation evidence](../specs/001-nexus-flow-designer/implementation-package-trust-bindings.md).
+```http
+PUT /projects/hr/bindings/uat-bind-v1
+Authorization: Bearer …
+Content-Type: application/json
+
+{"connections":[{"declaration_name":"approvals-http","connector_kind":"http","connection_id":"uat-approvals","connection_revision":"v1","secret_reference":"kv-bearer"}]}
+```
+
+- `GET /projects/hr/bindings/uat-bind-v1`
+- `GET /projects/hr/bindings?limit=50&before_revision=100`
+
+Default quota is 1,000 revisions per scoped project; encoded payload limit is
+32 KiB. Binding writes never activate or modify projects. Activation still pins
+`configuration_revision`; evolving the active pointer to also pin
+`binding_revision_id` remains a follow-on schema change. Secure package-transfer
+automation and production Key Vault / blob providers remain open.
+
+See [ADR 0080](decisions/0080-package-trust-bindings.md),
+[API](api.md#environment-binding-revisions), contract freeze
+[evidence](../specs/001-nexus-flow-designer/implementation-package-trust-bindings.md),
+and store
+[evidence](../specs/001-nexus-flow-designer/implementation-binding-revision-store.md).

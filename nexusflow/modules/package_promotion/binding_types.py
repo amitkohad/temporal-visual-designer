@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol, runtime_checkable
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from nexusflow.contracts.models import Contract, Digest, Identifier, Scope
 
@@ -36,6 +36,14 @@ class BindingRevisionWrite(Contract):
     """Caller-supplied mapping; never includes secret values."""
 
     connections: Annotated[tuple[ConnectionBindingEntry, ...], Field(min_length=0, max_length=100)]
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_connection_list(cls, value: object) -> object:
+        # JSON bodies arrive as lists; Contract.strict rejects list→tuple without this.
+        if isinstance(value, dict) and isinstance(value.get("connections"), list):
+            return {**value, "connections": tuple(value["connections"])}
+        return value
 
     @field_validator("connections")
     @classmethod

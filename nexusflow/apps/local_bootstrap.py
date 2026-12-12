@@ -49,6 +49,7 @@ from nexusflow.modules.identity_environments.types import (
     Grant,
     IdentityRepository,
 )
+from nexusflow.modules.package_promotion.bindings import SQLiteBindingRepository
 from nexusflow.modules.package_promotion.configuration_types import (
     ConfigurationMetadata,
     ConfigurationPage,
@@ -455,6 +456,8 @@ def _backend(
             extra_organization_ids=extra_orgs,
         )
         stack.callback(configurations.close)
+        bindings = SQLiteBindingRepository(directory / "bindings.db")
+        stack.callback(bindings.close)
         keys = compose_signing_keys(local_tenant_id=TENANT_ID, local_keys=local_keys, entra=entra)
         task_assignments = None
         task_fields = None
@@ -487,6 +490,7 @@ def _backend(
             tasks_database=directory / profile.tasks_database if profile else None,
             task_assignments=task_assignments,
             task_fields=task_fields,
+            bindings=bindings,
             package_imports=package_imports,
             debug_sessions=debug_sessions,
             debug_runtime=debug_runtime,
