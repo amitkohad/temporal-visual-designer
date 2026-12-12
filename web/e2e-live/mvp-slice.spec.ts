@@ -250,6 +250,12 @@ test("build, publish, run, approve and debug the slice from the browser", async 
   await click(
     controls.getByRole("button", { name: "Reconnect baseline", exact: true }),
   );
+  // DB-A7 subset: reconnect keeps the completed snapshot and redacted inspection order.
+  await expect(controls.getByText(/#\d+ completed · completed/)).toBeVisible();
+  await expect(inspector).toContainText("Step output · http-1");
+  await expect(inspector).toContainText(
+    "Redacted paths: /amount, /currency, /item, /requester",
+  );
 
   // 10. Nothing failed server-side and the token never reached browser storage.
   expect(failures).toEqual([]);
