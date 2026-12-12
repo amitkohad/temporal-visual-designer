@@ -236,6 +236,7 @@ def activation_view(record: ActivationRecord | None) -> ProjectActivation:
             "actor_id": record.actor_id,
             "created_at": record.created_at,
             "evidence": record.request.evidence,
+            "binding_revision_id": record.request.binding_revision_id,
         }
     )
 

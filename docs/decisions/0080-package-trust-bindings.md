@@ -43,5 +43,5 @@ Automated secure Dev→UAT/Prod package transfer (authenticated handoff of ZIP b
 ## Consequences
 
 - Contract tests validate BindingRevision shapes and reject embedded secret values / blank references.
-- Local BindingRevision persistence and signed metadata-only HTTP (F09-T02b store slice) landed separately; see [implementation-binding-revision-store.md](../../specs/001-nexus-flow-designer/implementation-binding-revision-store.md). Activation pointer `binding_revision_id`, Admin UI, secure transfer, end-to-end F09-A browser acceptance, and production providers remain open.
+- Local BindingRevision persistence and signed metadata-only HTTP (F09-T02b store slice) landed separately; see [implementation-binding-revision-store.md](../../specs/001-nexus-flow-designer/implementation-binding-revision-store.md). Optional activation pin of `binding_revision_id` landed as [ADR 0081](0081-activation-binding-revision-pin.md). Admin UI, secure transfer, Temporal start-plan propagation, end-to-end F09-A browser acceptance, and production providers remain open.
 - Evidence: [implementation-package-trust-bindings.md](../../specs/001-nexus-flow-designer/implementation-package-trust-bindings.md); walkthrough: [environment-bindings.md](../environment-bindings.md).

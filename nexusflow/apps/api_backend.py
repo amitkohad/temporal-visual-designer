@@ -525,7 +525,9 @@ class ApiBackend:
             self.projects,
             self.catalog,
             authorization,
-            ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
+            ProofActivationReadiness(
+                self.catalog, self.capabilities, self.configurations, self.bindings
+            ),
         )
 
     @contextmanager
@@ -597,10 +599,13 @@ class ApiBackend:
 
     def activation_readiness(self) -> RoutedActivationReadiness:
         return RoutedActivationReadiness(
-            ProofActivationReadiness(self.catalog, self.capabilities, self.configurations),
+            ProofActivationReadiness(
+                self.catalog, self.capabilities, self.configurations, self.bindings
+            ),
             self.configurations,
             graph_capabilities=self.graph_capabilities,
             mock_fixtures=self.mock_fixtures,
+            bindings=self.bindings,
         )
 
     def start_service(
