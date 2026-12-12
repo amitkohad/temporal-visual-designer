@@ -38,10 +38,10 @@ Freeze host ports that later production adapters must satisfy. No Azure, Key Vau
 
 ### Secure transfer
 
-Automated secure Dev→UAT/Prod package transfer (authenticated handoff of ZIP bytes between environment scopes without manual download/upload) is **not** frozen here. Manual export/stage via existing signed APIs remains the verified path. A later ADR must freeze transfer operation identity, authorization, and non-activation guarantees before F09-T05b can close.
+Automated secure Dev→UAT/Prod package transfer (authenticated handoff of ZIP bytes between environment scopes without manual download/upload) is **not** frozen here. Manual export/stage via existing signed APIs remains the verified path. Follow-on [ADR 0082](0082-secure-package-transfer.md) freezes transfer operation identity, authorization, and non-activation guarantees (Protocol/types only); live automation remains open under F09-T05b.
 
 ## Consequences
 
 - Contract tests validate BindingRevision shapes and reject embedded secret values / blank references.
-- Local BindingRevision persistence and signed metadata-only HTTP (F09-T02b store slice) landed separately; see [implementation-binding-revision-store.md](../../specs/001-nexus-flow-designer/implementation-binding-revision-store.md). Optional activation pin of `binding_revision_id` landed as [ADR 0081](0081-activation-binding-revision-pin.md). Admin UI, secure transfer, Temporal start-plan propagation, end-to-end F09-A browser acceptance, and production providers remain open.
+- Local BindingRevision persistence and signed metadata-only HTTP (F09-T02b store slice) landed separately; see [implementation-binding-revision-store.md](../../specs/001-nexus-flow-designer/implementation-binding-revision-store.md). Optional activation pin of `binding_revision_id` landed as [ADR 0081](0081-activation-binding-revision-pin.md). Secure-transfer contracts landed as [ADR 0082](0082-secure-package-transfer.md). Live transfer automation, Temporal start-plan propagation, end-to-end F09-A browser acceptance, and production providers remain open.
 - Evidence: [implementation-package-trust-bindings.md](../../specs/001-nexus-flow-designer/implementation-package-trust-bindings.md); walkthrough: [environment-bindings.md](../environment-bindings.md).

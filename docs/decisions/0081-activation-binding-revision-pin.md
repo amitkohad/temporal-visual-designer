@@ -20,5 +20,5 @@ ADR 0011 freezes whole-project activation with a required destination `configura
 
 - Callers can optionally pin an existing BindingRevision on activate/rollback receipts and history.
 - Secret values remain forbidden in BindingRevision and activation receipts.
-- React Promote and ProdSupport BindingRevision list/select/put + optional activate pin landed separately; Temporal start-plan propagation, secure transfer, connection-declaration coverage gates, secret resolution, and production providers remain open.
+- React Promote and ProdSupport BindingRevision list/select/put + optional activate pin landed separately; secure-transfer contracts landed as [ADR 0082](0082-secure-package-transfer.md). Temporal start-plan propagation, live transfer automation, connection-declaration coverage gates, secret resolution, and production providers remain open.
 - Evidence: [implementation-activation-binding-pin.md](../../specs/001-nexus-flow-designer/implementation-activation-binding-pin.md). Cross-links: [ADR 0011](0011-project-activation.md), [ADR 0080](0080-package-trust-bindings.md), [environment bindings](../environment-bindings.md).
