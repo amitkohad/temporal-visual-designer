@@ -29,7 +29,9 @@ from nexusflow.apps.entra_pilot import (
     compose_group_resolver,
     compose_signing_keys,
     disabled_browser_auth,
+    entra_assignee_groups,
     entra_assignee_scopes,
+    entra_scope_tenants,
     load_entra_pilot_settings,
 )
 from nexusflow.contracts.models import Contract, DataSchema, Identifier, Scope, check_data_schema
@@ -356,6 +358,8 @@ def _backend(
         groups = None
         extra_orgs: tuple[str, ...] = ()
         entra_assignees: dict[Scope, frozenset[str]] = {}
+        entra_groups: dict[Scope, frozenset[str]] = {}
+        entra_tenants: dict[Scope, str] = {}
         if entra is not None:
             apply_entra_pilot_bootstrap(identity, entra)
             browser_auth = browser_auth_from_settings(entra)
@@ -364,15 +368,22 @@ def _backend(
                 extra_orgs = (entra.organization_id,)
             if profile is not None:
                 # Hosted Dev only: allow configured Entra author OIDs as assignees.
-                # Temporal dual-placement for the Entra org remains out of scope.
+                # Group expansion requires the Graph resolver; dual-placement stays open.
                 apply_entra_task_participant_grants(identity, entra)
                 entra_assignees = entra_assignee_scopes(entra)
+                if groups is not None:
+                    entra_groups = entra_assignee_groups(entra)
+                    entra_tenants = entra_scope_tenants(entra)
         keys = compose_signing_keys(local_tenant_id=TENANT_ID, local_keys=local_keys, entra=entra)
         task_assignments = None
         task_fields = None
         if profile is not None:
             task_assignments = LocalTaskAssignments(
-                profile.scope, additional_scopes=entra_assignees or None
+                profile.scope,
+                additional_scopes=entra_assignees or None,
+                allowed_groups=entra_groups or None,
+                scope_tenants=entra_tenants or None,
+                group_resolver=groups,
             )
             task_fields = LocalTaskFields(
                 directory, profile.scope, additional_scopes=entra_assignees or None
