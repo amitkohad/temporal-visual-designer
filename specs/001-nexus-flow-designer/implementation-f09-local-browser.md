@@ -18,7 +18,7 @@
 | F09-A05 | Not required for this slice |
 | F09-A06 | Not in this suite |
 
-Parents F09-T03 / T04b / T05b / T06 / NF-T013b remain open. Azure/Key Vault/live Entra and full A01–A06 are not claimed.
+Parents F09-T03 / T04b / T05b / T06 / NF-T013b remain open. Azure/Key Vault/live Entra and full A01–A06 are not claimed. Local subset consolidation lives in [F09-T06 verification.md](../../nexusflow/modules/09-package-promotion/integration/verification.md) (partial; does not close F09-T06).
 
 ## Paths
 
@@ -45,5 +45,5 @@ Pass observed: `1 passed` (Chromium, headless, real local Temporal + SQLite).
 
 - No Azure / Key Vault / live Entra production providers.
 - No ProdSupport transfer UI or Prod evidence browser path.
-- No F09-T06 close — verification.md would need a full A01–A06 + production claim; this slice records only the local browser subset.
+- No F09-T06 parent close — the local verification record consolidates this browser slice with #136–#155 without claiming production/full A01–A06.
 - A02–A06 remain open outside this Chromium path.
