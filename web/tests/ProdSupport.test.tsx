@@ -1,7 +1,17 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ProdSupport from "../src/ProdSupport";
+import type {
+  BindingClient,
+  BindingRevisionMetadata,
+} from "../src/binding-api";
 import type {
   ActivationSummary,
   AttachmentMetadata,
@@ -60,6 +70,15 @@ const attachment: AttachmentMetadata = {
   created_at: "2026-11-16T00:01:00Z",
 };
 
+const bindingMeta: BindingRevisionMetadata = {
+  project_id: "welcome",
+  binding_revision: "prod-bind-v1",
+  revision: 1,
+  bindings_digest: digest,
+  actor_id: "admin",
+  created_at: "2026-11-16T00:00:00Z",
+};
+
 function mockDeploymentClient(
   overrides: Partial<DeploymentClient> = {},
 ): DeploymentClient {
@@ -98,6 +117,20 @@ function mockReleaseClient(
     }),
     start: vi.fn(),
     getExecution: vi.fn(),
+    ...overrides,
+  };
+}
+
+function mockBindingClient(
+  overrides: Partial<BindingClient> = {},
+): BindingClient {
+  return {
+    putBinding: vi.fn().mockResolvedValue(bindingMeta),
+    getBinding: vi.fn().mockResolvedValue(bindingMeta),
+    listBindings: vi.fn().mockResolvedValue({
+      items: [bindingMeta],
+      next_before_revision: null,
+    }),
     ...overrides,
   };
 }
@@ -147,6 +180,7 @@ describe("Prod support critical path", () => {
         };
       }),
     });
+    const bindings = mockBindingClient();
     const user = userEvent.setup();
     render(
       <ProdSupport
@@ -154,11 +188,15 @@ describe("Prod support critical path", () => {
         connection={connection}
         deploymentClient={deployment}
         releaseClient={release}
+        bindingClient={bindings}
       />,
     );
 
     await waitFor(() =>
       expect(deployment.listActivations).toHaveBeenCalledWith("welcome", 50),
+    );
+    await waitFor(() =>
+      expect(bindings.listBindings).toHaveBeenCalledWith("welcome", 50),
     );
     expect(screen.getByRole("heading", { name: "Prod support" })).toBeVisible();
     expect(screen.getByText(/production_support grant/i)).toBeVisible();
@@ -265,12 +303,144 @@ describe("Prod support critical path", () => {
         connection={connection}
         deploymentClient={deployment}
         releaseClient={mockReleaseClient()}
+        bindingClient={mockBindingClient()}
       />,
     );
     expect(
       await screen.findByText(/production_support on Prod/i),
     ).toBeVisible();
     expect(screen.getByText(/not multi-tenant Entra/i)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Activate release" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists BindingRevisions, puts one, and pins it on activate", async () => {
+    const listed: ActivationSummary[] = [summary];
+    const deployment = mockDeploymentClient({
+      listActivations: vi.fn(async () => ({
+        project_id: "welcome",
+        items: [...listed],
+        next_before_revision: null,
+      })),
+    });
+    const release = mockReleaseClient({
+      activate: vi.fn().mockResolvedValue({
+        ...activation,
+        revision: 2,
+        operation_id: "prod-activate-bound",
+        binding_revision_id: "prod-bind-v2",
+      }),
+    });
+    const createdBinding = {
+      ...bindingMeta,
+      binding_revision: "prod-bind-v2",
+      revision: 2,
+    };
+    const bindings = mockBindingClient({
+      listBindings: vi
+        .fn()
+        .mockResolvedValueOnce({
+          items: [bindingMeta],
+          next_before_revision: null,
+        })
+        .mockResolvedValue({
+          items: [bindingMeta, createdBinding],
+          next_before_revision: null,
+        }),
+      putBinding: vi.fn().mockResolvedValue(createdBinding),
+    });
+    const user = userEvent.setup();
+    render(
+      <ProdSupport
+        onClose={() => undefined}
+        connection={connection}
+        deploymentClient={deployment}
+        releaseClient={release}
+        bindingClient={bindings}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(bindings.listBindings).toHaveBeenCalledWith("welcome", 50),
+    );
+    expect(
+      await screen.findByRole("button", { name: /prod-bind-v1/i }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /prod-bind-v1/i }));
+    expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
+      "prod-bind-v1",
+    );
+
+    const actPanel = screen.getByLabelText("Activate with optional evidence");
+    const connections = within(actPanel).getByLabelText(
+      "Connections JSON (secret references only)",
+    );
+    fireEvent.change(connections, { target: { value: "[]" } });
+    const newRev = within(actPanel).getByLabelText(
+      "New BindingRevision (optional put)",
+    );
+    fireEvent.change(newRev, { target: { value: "prod-bind-v2" } });
+    await user.click(
+      within(actPanel).getByRole("button", { name: "Put BindingRevision" }),
+    );
+    await waitFor(() =>
+      expect(bindings.putBinding).toHaveBeenCalledWith(
+        "welcome",
+        "prod-bind-v2",
+        { connections: [] },
+      ),
+    );
+    expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
+      "prod-bind-v2",
+    );
+
+    const releaseField = within(actPanel).getByLabelText("Release ID");
+    await user.clear(releaseField);
+    await user.type(releaseField, "rel-prod-2");
+    const opField = within(actPanel).getByLabelText("Activation operation ID");
+    await user.clear(opField);
+    await user.type(opField, "prod-activate-bound");
+    await user.click(
+      within(actPanel).getByRole("button", { name: "Activate release" }),
+    );
+    await waitFor(() =>
+      expect(release.activate).toHaveBeenCalledWith("welcome", {
+        releaseId: "rel-prod-2",
+        configurationRevision: "local-v1",
+        operationId: "prod-activate-bound",
+        expectedRevision: 1,
+        runtimeVersion: "proof.v1",
+        action: "activate",
+        bindingRevisionId: "prod-bind-v2",
+      }),
+    );
+    expect(
+      await screen.findByText(/pinned to BindingRevision prod-bind-v2/),
+    ).toBeVisible();
+  });
+
+  it("keeps activate usable when binding list is forbidden", async () => {
+    const bindings = mockBindingClient({
+      listBindings: vi.fn().mockRejectedValue(new ProjectApiError("forbidden")),
+    });
+    render(
+      <ProdSupport
+        onClose={() => undefined}
+        connection={connection}
+        deploymentClient={mockDeploymentClient()}
+        releaseClient={mockReleaseClient()}
+        bindingClient={bindings}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        /Binding list denied — connection\.manage \(organization_administrator\)/i,
+      ),
+    ).toBeVisible();
+    expect(screen.getByLabelText("BindingRevision pin (optional)")).toHaveValue(
+      "",
+    );
     expect(
       screen.getByRole("button", { name: "Activate release" }),
     ).toBeInTheDocument();

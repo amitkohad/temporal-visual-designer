@@ -34,8 +34,9 @@ Default quota is 1,000 revisions per scoped project; encoded payload limit is
 32 KiB. Binding writes never activate or modify projects. Activation always pins
 `configuration_revision` and may optionally also pin `binding_revision_id` when
 the BindingRevision already exists in the target scope ([ADR 0081](decisions/0081-activation-binding-revision-pin.md)).
-Absent pins keep legacy activation fingerprints. The React Promote surface can
-list/select/put BindingRevisions and pass the optional activate pin
+Absent pins keep legacy activation fingerprints. The React Promote and
+ProdSupport surfaces can list/select/put BindingRevisions and pass the optional
+activate pin
 ([evidence](../specs/001-nexus-flow-designer/implementation-react-binding-revisions.md)).
 Secure package-transfer automation and production Key Vault / blob providers
 remain open.

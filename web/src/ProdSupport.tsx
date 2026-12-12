@@ -4,12 +4,19 @@
  * Composition contract:
  * - connection — optional App session reuse (org/token; env defaults to prod)
  * - deploymentClient / releaseClient — injected for tests
+ * - bindingClient — injected BindingClient for optional activate pin prep
  * - onClose — return to prior Dev-loop view
  *
  * Local-demo has no Prod production_support grant by default.
+ * BindingRevision list/put require connection.manage.
  */
 import { createElement, useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import {
+  createBindingClient,
+  type BindingClient,
+  type BindingRevisionMetadata,
+} from "./binding-api";
 import {
   createDeploymentClient,
   downloadAttachmentBytes,
@@ -32,6 +39,8 @@ export interface ProdSupportProps {
   connection?: ProjectConnection;
   deploymentClient?: DeploymentClient;
   releaseClient?: ReleaseClient;
+  /** Prod-environment BindingRevision client (optional activate pin). */
+  bindingClient?: BindingClient;
 }
 
 type Session = {
@@ -40,20 +49,21 @@ type Session = {
   token: string;
   deployment: DeploymentClient;
   release: ReleaseClient;
+  bindings: BindingClient;
 };
 
 const failureMessages: Record<string, string> = {
   invalid_request:
-    "Check identifiers, evidence bounds (change request ≤128, notes ≤2000), and attachment size (1–2 MiB), then retry.",
+    "Check identifiers, evidence bounds (change request ≤128, notes ≤2000), binding mappings, revision IDs, and attachment size (1–2 MiB), then retry.",
   unauthorized: "The token was rejected. Mint a fresh bearer token.",
   forbidden:
-    "This identity lacks package.activate / run.read in the selected environment. Local-demo grants business_author on Dev only; Prod needs an explicit production_support grant.",
+    "This identity lacks package.activate / run.read / connection.manage in the selected environment. Local-demo grants business_author on Dev only; Prod needs an explicit production_support grant, and BindingRevision administration needs organization_administrator.",
   not_found:
-    "That project, activation operation, or attachment was not found in this environment.",
+    "That project, activation operation, binding, or attachment was not found in this environment.",
   conflict:
-    "Operation identity, expected revision, or attachment bytes/label conflict. Reuse exact IDs for retries, or choose a new ID.",
+    "Operation identity, binding revision immutability, expected revision, or attachment bytes/label conflict. Reuse exact IDs for retries, or choose a new ID.",
   unavailable:
-    "The host or attachment store is unavailable. Confirm serve is running and activations.db is intact.",
+    "The host, attachment store, or binding provider is unavailable. Confirm serve is running and activations.db / bindings.db are intact.",
   invalid_response: "The host returned an unexpected response.",
 };
 
@@ -86,6 +96,7 @@ export default function ProdSupport({
   connection,
   deploymentClient: injectedDeployment,
   releaseClient: injectedRelease,
+  bindingClient: injectedBindings,
 }: ProdSupportProps) {
   const [organizationId, setOrganizationId] = useState(
     connection?.organizationId ?? "local-demo",
@@ -111,6 +122,13 @@ export default function ProdSupport({
   const [activateOperationId, setActivateOperationId] = useState(() =>
     newOperationId("prod-activate"),
   );
+  const [bindingRevisionId, setBindingRevisionId] = useState("");
+  const [bindings, setBindings] = useState<BindingRevisionMetadata[]>([]);
+  const [bindingStatus, setBindingStatus] = useState("");
+  const [newBindingRevision, setNewBindingRevision] = useState(() =>
+    newOperationId("prod-bind"),
+  );
+  const [bindingConnectionsJson, setBindingConnectionsJson] = useState("[]");
   const [changeRequest, setChangeRequest] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -139,6 +157,7 @@ export default function ProdSupport({
       },
       injectedDeployment,
       injectedRelease,
+      injectedBindings,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cold mount from App session
   }, []);
@@ -175,6 +194,36 @@ export default function ProdSupport({
     return listed;
   }
 
+  async function refreshBindings(
+    client: BindingClient,
+    project: string,
+  ): Promise<BindingRevisionMetadata[]> {
+    try {
+      const page = await client.listBindings(project, 50);
+      setBindings(page.items);
+      setBindingStatus(
+        page.items.length === 0
+          ? "No stored BindingRevisions for this project. Activate may omit the pin (legacy) or use a revision you put first."
+          : `Loaded ${page.items.length} BindingRevision${page.items.length === 1 ? "" : "s"}.`,
+      );
+      return page.items;
+    } catch (err) {
+      setBindings([]);
+      if (err instanceof ProjectApiError && err.code === "forbidden") {
+        setBindingStatus(
+          "Binding list denied — connection.manage (organization_administrator) is required. Activate may still omit the optional pin.",
+        );
+      } else if (err instanceof ProjectApiError && err.code === "unavailable") {
+        setBindingStatus(
+          "Binding store unavailable on this host. Leave the pin empty or wire SQLiteBindingRepository.",
+        );
+      } else {
+        setBindingStatus(messageFor(err));
+      }
+      return [];
+    }
+  }
+
   async function connectWith(
     next: {
       organizationId: string;
@@ -183,6 +232,7 @@ export default function ProdSupport({
     },
     deploymentOverride?: DeploymentClient,
     releaseOverride?: ReleaseClient,
+    bindingOverride?: BindingClient,
   ) {
     if (!begin()) return;
     try {
@@ -199,9 +249,14 @@ export default function ProdSupport({
         releaseOverride ??
         injectedRelease ??
         createReleaseClient(projectConnection);
+      const bindingsClient =
+        bindingOverride ??
+        injectedBindings ??
+        createBindingClient(projectConnection);
+      const project = projectId.trim() || "welcome";
       let page: ActivationHistoryPage;
       try {
-        page = await loadHistory(deployment, projectId.trim() || "welcome");
+        page = await loadHistory(deployment, project);
       } catch (err) {
         if (
           err instanceof ProjectApiError &&
@@ -211,11 +266,13 @@ export default function ProdSupport({
             ...next,
             deployment,
             release,
+            bindings: bindingsClient,
           });
           setHistory(null);
           setSelected(null);
           setAttachments([]);
           setCurrent(null);
+          await refreshBindings(bindingsClient, project);
           setError(
             `Connected session for ${next.environmentId}, but history/read was denied. Grant production_support on Prod (local-demo is Dev-only by default), then reconnect. ${messageFor(err)}`,
           );
@@ -225,7 +282,7 @@ export default function ProdSupport({
       }
       let activation: ProjectActivation | null = null;
       try {
-        activation = await release.getActivation(projectId.trim() || "welcome");
+        activation = await release.getActivation(project);
         setCurrent(activation);
       } catch {
         setCurrent(null);
@@ -234,9 +291,11 @@ export default function ProdSupport({
         ...next,
         deployment,
         release,
+        bindings: bindingsClient,
       });
       setSelected(null);
       setAttachments([]);
+      await refreshBindings(bindingsClient, project);
       setNotice(
         page.items.length === 0
           ? `Connected to ${next.environmentId}. No successful deployment history yet. Activate with optional evidence, then attach files.`
@@ -247,10 +306,14 @@ export default function ProdSupport({
         setExpectedRevision(String(activation.revision));
         if (activation.configuration_revision)
           setConfigurationRevision(activation.configuration_revision);
+        if (activation.binding_revision_id)
+          setBindingRevisionId(activation.binding_revision_id);
       }
     } catch (err) {
       setSession(null);
       setHistory(null);
+      setBindings([]);
+      setBindingStatus("");
       setError(messageFor(err));
     } finally {
       end();
@@ -270,9 +333,11 @@ export default function ProdSupport({
     if (!session) return;
     if (!begin()) return;
     try {
-      const page = await loadHistory(session.deployment, projectId.trim());
-      const activation = await session.release.getActivation(projectId.trim());
+      const project = projectId.trim();
+      const page = await loadHistory(session.deployment, project);
+      const activation = await session.release.getActivation(project);
       setCurrent(activation);
+      await refreshBindings(session.bindings, project);
       if (selected) {
         const match = page.items.find(
           (item) => item.operation_id === selected.operation_id,
@@ -281,7 +346,7 @@ export default function ProdSupport({
           setSelected(match);
           await loadAttachments(
             session.deployment,
-            projectId.trim(),
+            project,
             match.operation_id,
           );
         } else {
@@ -290,7 +355,7 @@ export default function ProdSupport({
         }
       }
       setNotice(
-        `Refreshed ${projectId.trim()} in ${session.environmentId}: ${page.items.length} history item${page.items.length === 1 ? "" : "s"}.`,
+        `Refreshed ${project} in ${session.environmentId}: ${page.items.length} history item${page.items.length === 1 ? "" : "s"}.`,
       );
     } catch (err) {
       setError(messageFor(err));
@@ -339,6 +404,7 @@ export default function ProdSupport({
               ...(noteText ? { notes: noteText } : {}),
             }
           : undefined;
+      const pin = bindingRevisionId.trim();
       const activation = await session.release.activate(projectId.trim(), {
         releaseId: releaseId.trim(),
         configurationRevision: configurationRevision.trim(),
@@ -347,6 +413,7 @@ export default function ProdSupport({
         runtimeVersion: "proof.v1",
         action: "activate",
         evidence,
+        ...(pin ? { bindingRevisionId: pin } : {}),
       });
       setCurrent(activation);
       const page = await loadHistory(session.deployment, projectId.trim());
@@ -363,13 +430,72 @@ export default function ProdSupport({
       }
       setExpectedRevision(String(activation.revision));
       setNotice(
-        `Activated ${activation.release_id} in ${session.environmentId} as ${activation.operation_id}. Attachments can be uploaded next; missing text evidence never blocks an authorized Prod deploy.`,
+        pin
+          ? `Activated ${activation.release_id} in ${session.environmentId} as ${activation.operation_id} pinned to BindingRevision ${pin}. Attachments can be uploaded next; missing text evidence never blocks an authorized Prod deploy.`
+          : `Activated ${activation.release_id} in ${session.environmentId} as ${activation.operation_id}. Attachments can be uploaded next; missing text evidence never blocks an authorized Prod deploy.`,
       );
       setActivateOperationId(newOperationId("prod-activate"));
     } catch (err) {
       if (err instanceof ProjectApiError && err.code === "forbidden") {
         setError(
           `Prod activation denied. Local-demo business_author cannot deploy to Prod — add a production_support grant on identity.db for this user, then retry. ${messageFor(err)}`,
+        );
+      } else {
+        setError(messageFor(err));
+      }
+    } finally {
+      end();
+    }
+  }
+
+  async function onRefreshBindings() {
+    if (!session) return;
+    if (!begin()) return;
+    try {
+      await refreshBindings(session.bindings, projectId.trim());
+      setNotice(
+        `Refreshed BindingRevisions for ${projectId.trim()} in ${session.environmentId}.`,
+      );
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      end();
+    }
+  }
+
+  function selectBinding(item: BindingRevisionMetadata) {
+    setBindingRevisionId(item.binding_revision);
+    setNotice(
+      `Selected BindingRevision ${item.binding_revision} (sequence ${item.revision}) for optional activate pin.`,
+    );
+  }
+
+  async function onPutBinding() {
+    if (!session) return;
+    if (!begin()) return;
+    try {
+      let connections: unknown;
+      try {
+        connections = JSON.parse(bindingConnectionsJson);
+        if (!Array.isArray(connections)) throw new Error();
+      } catch {
+        throw new ProjectApiError("invalid_request");
+      }
+      const created = await session.bindings.putBinding(
+        projectId.trim(),
+        newBindingRevision.trim(),
+        { connections: connections as never },
+      );
+      setBindingRevisionId(created.binding_revision);
+      await refreshBindings(session.bindings, projectId.trim());
+      setNotice(
+        `Stored BindingRevision ${created.binding_revision} (digest ${created.bindings_digest}). Secret references only — never secret values.`,
+      );
+      setNewBindingRevision(newOperationId("prod-bind"));
+    } catch (err) {
+      if (err instanceof ProjectApiError && err.code === "forbidden") {
+        setError(
+          `Binding put denied. Grant organization_administrator (connection.manage) on ${session.environmentId}, then retry. ${messageFor(err)}`,
         );
       } else {
         setError(messageFor(err));
@@ -520,10 +646,11 @@ export default function ProdSupport({
         </div>
       </header>
       <p className="nf-prod-boundary">
-        Signed activation history, optional evidence text, and bounded evidence
-        file upload/list/download against existing APIs. Local-demo tokens are
-        not multi-tenant Entra; Prod needs an explicit production_support grant
-        (Dev business_author alone is denied). Attachments never block
+        Signed activation history, optional evidence text, bounded evidence file
+        upload/list/download, and optional BindingRevision pin against existing
+        APIs. Local-demo tokens are not multi-tenant Entra; Prod needs an
+        explicit production_support grant (Dev business_author alone is denied).
+        BindingRevision list/put need connection.manage. Attachments never block
         activation and are not scanned.
       </p>
 
@@ -625,6 +752,11 @@ export default function ProdSupport({
                 {current.operation_id && (
                   <li>Operation {current.operation_id}</li>
                 )}
+                {current.binding_revision_id && (
+                  <li>
+                    Binding <code>{current.binding_revision_id}</code>
+                  </li>
+                )}
                 {current.evidence && (
                   <li>
                     Evidence{" "}
@@ -646,6 +778,8 @@ export default function ProdSupport({
             <h2>Activate in {session.environmentId}</h2>
             <p>
               Optional change-request / notes are immutable with the operation.
+              Optionally pin a BindingRevision that already exists in Prod
+              (connection.manage to list/put); leave empty for legacy activate.
               Authorized Prod activation is not blocked when evidence is
               omitted; unauthorized identities (including Dev-only authors) are
               rejected with a clear forbidden response.
@@ -684,6 +818,16 @@ export default function ProdSupport({
                 onChange={(event) => setActivateOperationId(event.target.value)}
                 autoComplete="off"
               />
+              <label htmlFor="prod-binding">
+                BindingRevision pin (optional)
+              </label>
+              <input
+                id="prod-binding"
+                value={bindingRevisionId}
+                onChange={(event) => setBindingRevisionId(event.target.value)}
+                autoComplete="off"
+                placeholder="omit for legacy activate"
+              />
               <label htmlFor="prod-cr">Change request (optional)</label>
               <input
                 id="prod-cr"
@@ -699,6 +843,85 @@ export default function ProdSupport({
               />
             </fieldset>
             <div className="nf-prod-actions">
+              <button
+                type="button"
+                disabled={busy || !session}
+                onClick={() => void onRefreshBindings()}
+              >
+                Refresh bindings
+              </button>
+            </div>
+            {bindingStatus && (
+              <p className="nf-prod-config-status">{bindingStatus}</p>
+            )}
+            <h3>BindingRevisions</h3>
+            {bindings.length === 0 ? (
+              <p className="nf-prod-empty">
+                No listed BindingRevisions. Put one below or leave the pin
+                empty.
+              </p>
+            ) : (
+              <ul className="nf-prod-list">
+                {bindings.map((item) => (
+                  <li key={item.binding_revision}>
+                    <button
+                      type="button"
+                      aria-current={
+                        bindingRevisionId === item.binding_revision
+                          ? "true"
+                          : undefined
+                      }
+                      disabled={busy}
+                      onClick={() => selectBinding(item)}
+                    >
+                      <span className="nf-prod-list-title">
+                        {item.binding_revision}
+                      </span>
+                      <span className="nf-prod-list-meta">
+                        seq {item.revision} ·{" "}
+                        {item.bindings_digest.slice(0, 18)}…
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <fieldset disabled={busy}>
+              <label htmlFor="prod-binding-new">
+                New BindingRevision (optional put)
+              </label>
+              <input
+                id="prod-binding-new"
+                value={newBindingRevision}
+                onChange={(event) => setNewBindingRevision(event.target.value)}
+                autoComplete="off"
+              />
+              <label htmlFor="prod-binding-connections">
+                Connections JSON (secret references only)
+              </label>
+              <textarea
+                id="prod-binding-connections"
+                value={bindingConnectionsJson}
+                onChange={(event) =>
+                  setBindingConnectionsJson(event.target.value)
+                }
+                rows={4}
+                spellCheck={false}
+              />
+            </fieldset>
+            <div className="nf-prod-actions">
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  !session ||
+                  !newBindingRevision.trim() ||
+                  !bindingConnectionsJson.trim()
+                }
+                onClick={() => void onPutBinding()}
+              >
+                Put BindingRevision
+              </button>
               <button
                 type="button"
                 className="nf-prod-primary"
