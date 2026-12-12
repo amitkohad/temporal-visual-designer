@@ -117,6 +117,25 @@ class PinnedWork(Contract):
     release_id: Identifier
 
 
+RecoveryDomain = Literal[
+    "definitions",
+    "artifacts",
+    "tasks",
+    "activations",
+    "pinned_work",
+]
+
+
+class RecoveryResponsibility(Contract):
+    """Documents what must survive drain/restart (F10-A03 / FR05); not a provisioner."""
+
+    domain: RecoveryDomain
+    retained_across_drain_restart: bool
+    owner: SafeDetail
+    detail: SafeDetail
+
+
+@runtime_checkable
 class PlacementResolver(Protocol):
     def resolve(
         self, scope: Scope, *, override: PlacementOverride | None = None
@@ -125,6 +144,7 @@ class PlacementResolver(Protocol):
         ...
 
 
+@runtime_checkable
 class AdmissionPolicy(Protocol):
     def admit(self, scope: Scope, *, work_id: str) -> AdmissionDecision:
         """Admit or explicitly reject under the scope budget / drain phase."""
@@ -135,12 +155,14 @@ class AdmissionPolicy(Protocol):
         ...
 
 
+@runtime_checkable
 class ReadinessReporter(Protocol):
     def report(self, scope: Scope, *, correlation_id: str, checked_at: str) -> ReadinessReport:
         """Emit readiness without secrets or high-cardinality run labels."""
         ...
 
 
+@runtime_checkable
 class DrainController(Protocol):
     def status(self, scope: Scope) -> DrainStatus: ...
 

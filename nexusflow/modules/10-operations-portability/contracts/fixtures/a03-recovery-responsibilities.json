@@ -1,0 +1,35 @@
+{
+  "scenario": "F10-A03",
+  "responsibilities": [
+    {
+      "domain": "definitions",
+      "retained_across_drain_restart": true,
+      "owner": "project_versioning / package stores",
+      "detail": "Published release definitions remain addressable by release_id"
+    },
+    {
+      "domain": "artifacts",
+      "retained_across_drain_restart": true,
+      "owner": "activity catalog / artifact store",
+      "detail": "Executable digests required by pinned releases stay readable"
+    },
+    {
+      "domain": "tasks",
+      "retained_across_drain_restart": true,
+      "owner": "human_tasks providers",
+      "detail": "Open tasks retain run identity across worker restart"
+    },
+    {
+      "domain": "activations",
+      "retained_across_drain_restart": true,
+      "owner": "package_promotion activation store",
+      "detail": "Active release pointer is durable; drain does not clear activation"
+    },
+    {
+      "domain": "pinned_work",
+      "retained_across_drain_restart": true,
+      "owner": "operations_portability PinnedWork / DrainController",
+      "detail": "Accepted work restores in-flight IDs after complete_restart"
+    }
+  ]
+}

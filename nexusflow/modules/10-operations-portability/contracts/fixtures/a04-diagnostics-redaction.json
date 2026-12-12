@@ -1,0 +1,28 @@
+{
+  "scenario": "F10-A04",
+  "forbidden_attribute_tokens": [
+    "secret",
+    "password",
+    "token",
+    "apikey",
+    "api_key",
+    "authorization",
+    "credential",
+    "private_key",
+    "connection_string"
+  ],
+  "forbidden_metric_label_keys": ["work_id", "run_id", "execution_id", "activity_id"],
+  "allowed_metric_label_keys": [
+    "organization_id",
+    "environment_id",
+    "project_id",
+    "release_id",
+    "name"
+  ],
+  "forbidden_imports": [
+    "azure",
+    "opencensus",
+    "opentelemetry",
+    "applicationinsights"
+  ]
+}

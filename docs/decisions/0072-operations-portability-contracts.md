@@ -1,7 +1,7 @@
 # ADR 0072: Operations portability contracts (F10-T01a)
 
-Status: accepted for the F10-T01a contract freeze and fake-port first slice.
-Parents F10-T01–T06 and NF-T017 remain open.
+Status: accepted for the F10-T01 contract freeze (T01a types + T01b ownership-path
+`contracts/` packaging/fixtures). Parents F10-T02–T06 and NF-T017 remain open.
 
 ## Decision
 
