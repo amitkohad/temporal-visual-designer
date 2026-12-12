@@ -39,7 +39,8 @@ class SQLiteActivationRepository:
         json_extract(record,'$.request.configuration_revision'),
         json_extract(record,'$.release.executable_digest'),
         json_extract(record,'$.actor_id'), json_extract(record,'$.created_at'),
-        json_extract(record,'$.request.evidence')"""
+        json_extract(record,'$.request.evidence'),
+        json_extract(record,'$.request.binding_revision_id')"""
 
     @staticmethod
     def _summary(row: tuple[object, ...]) -> ActivationSummary:
@@ -65,6 +66,7 @@ class SQLiteActivationRepository:
                 evidence=None
                 if row[11] is None
                 else DeploymentEvidence.model_validate_json(cast(str, row[11])),
+                binding_revision_id=row[12],
             )
         )
 

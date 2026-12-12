@@ -33,7 +33,11 @@ from nexusflow.modules.connectors.mock_scenarios import scenario_digest
 from nexusflow.modules.durable_runtime.graph_preflight import validate_graph_plan_structure
 from nexusflow.modules.durable_runtime.preflight import MAX_DEFINITION_BYTES, PlanError
 from nexusflow.modules.durable_runtime.types import ReleaseBinding
-from nexusflow.modules.package_promotion.readiness import ProofActivationReadiness
+from nexusflow.modules.package_promotion.binding_types import BindingRepositoryPort
+from nexusflow.modules.package_promotion.readiness import (
+    ProofActivationReadiness,
+    binding_revision_issues,
+)
 from nexusflow.modules.package_promotion.types import ActivationRequest, ConfigurationCompatibility
 from nexusflow.modules.project_versioning.types import ProjectContent, Release
 
@@ -74,11 +78,13 @@ class RoutedActivationReadiness:
         *,
         graph_capabilities: frozenset[str] = frozenset(),
         mock_fixtures: HTTPMockFixtureStore | None = None,
+        bindings: BindingRepositoryPort | None = None,
     ) -> None:
         self.proof = proof
         self.configurations = configurations
         self.graph_capabilities = graph_capabilities
         self.mock_fixtures = mock_fixtures
+        self.bindings = bindings
 
     def validate(
         self, scope: Scope, release: Release, request: ActivationRequest
@@ -117,6 +123,7 @@ class RoutedActivationReadiness:
                     "Destination configuration is unavailable or invalid",
                 )
             )
+        issues.extend(binding_revision_issues(scope, request, self.bindings))
         binding = ReleaseBinding(
             scope.organization_id,
             scope.environment_id,

@@ -1,6 +1,7 @@
 """Proof-runtime graph and actual catalog checks without executing bundle code."""
 
 import json
+import sqlite3
 
 from pydantic import JsonValue, TypeAdapter
 
@@ -14,8 +15,46 @@ from nexusflow.modules.durable_runtime.preflight import (
     validate_plan_structure,
 )
 from nexusflow.modules.durable_runtime.types import ReleaseBinding
-from nexusflow.modules.package_promotion.types import ActivationRequest, ConfigurationCompatibility
+from nexusflow.modules.package_promotion.binding_types import BindingRepositoryPort
+from nexusflow.modules.package_promotion.types import (
+    ActivationError,
+    ActivationRequest,
+    ConfigurationCompatibility,
+)
 from nexusflow.modules.project_versioning.types import ProjectContent, Release
+
+
+def binding_revision_issues(
+    scope: Scope,
+    request: ActivationRequest,
+    bindings: BindingRepositoryPort | None,
+) -> tuple[ValidationIssue, ...]:
+    """When a pin is present, require a configured store and an existing BindingRevision."""
+    if request.binding_revision_id is None:
+        return ()
+    if bindings is None:
+        return (
+            ValidationIssue(
+                "/binding_revision_id",
+                "unavailable_binding",
+                "Binding provider is not configured for a pinned BindingRevision",
+            ),
+        )
+    try:
+        bindings.get(scope, request.project_id, request.binding_revision_id)
+    except ActivationError as error:
+        if error.code == "not_found":
+            return (
+                ValidationIssue(
+                    "/binding_revision_id",
+                    "invalid_binding",
+                    "Pinned BindingRevision is unavailable or invalid",
+                ),
+            )
+        raise OSError("Destination binding storage is unavailable") from None
+    except (OSError, RuntimeError, sqlite3.Error, ValueError, TypeError):
+        raise OSError("Destination binding storage is unavailable") from None
+    return ()
 
 
 class ProofActivationReadiness:
@@ -24,10 +63,12 @@ class ProofActivationReadiness:
         catalog: CatalogRepository,
         capabilities: RuntimeCapabilities,
         configurations: ConfigurationCompatibility,
+        bindings: BindingRepositoryPort | None = None,
     ) -> None:
         self.catalog = catalog
         self.capabilities = capabilities
         self.configurations = configurations
+        self.bindings = bindings
 
     def validate(
         self, scope: Scope, release: Release, request: ActivationRequest
@@ -50,6 +91,7 @@ class ProofActivationReadiness:
                     "Destination configuration is unavailable or invalid",
                 )
             )
+        issues.extend(binding_revision_issues(scope, request, self.bindings))
         binding = ReleaseBinding(
             scope.organization_id,
             scope.environment_id,

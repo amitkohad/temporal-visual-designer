@@ -31,6 +31,7 @@ class ActivationRequest(Contract):
     runtime_version: Identifier = "proof.v1"
     action: Literal["activate", "rollback"] = "activate"
     evidence: DeploymentEvidence | None = None
+    binding_revision_id: Identifier | None = None
 
     @model_serializer(mode="wrap")
     def serialize(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
@@ -39,6 +40,8 @@ class ActivationRequest(Contract):
         result: dict[str, object] = handler(self)
         if self.evidence is None:
             result.pop("evidence", None)
+        if self.binding_revision_id is None:
+            result.pop("binding_revision_id", None)
         return result
 
 
@@ -55,6 +58,16 @@ class ActivationSummary(Contract):
     actor_id: str
     created_at: str
     evidence: DeploymentEvidence | None = None
+    binding_revision_id: Identifier | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        result: dict[str, object] = handler(self)
+        if self.evidence is None:
+            result.pop("evidence", None)
+        if self.binding_revision_id is None:
+            result.pop("binding_revision_id", None)
+        return result
 
 
 class ActivationHistory(Contract):

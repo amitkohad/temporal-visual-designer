@@ -31,13 +31,16 @@ Content-Type: application/json
 - `GET /projects/hr/bindings?limit=50&before_revision=100`
 
 Default quota is 1,000 revisions per scoped project; encoded payload limit is
-32 KiB. Binding writes never activate or modify projects. Activation still pins
-`configuration_revision`; evolving the active pointer to also pin
-`binding_revision_id` remains a follow-on schema change. Secure package-transfer
+32 KiB. Binding writes never activate or modify projects. Activation always pins
+`configuration_revision` and may optionally also pin `binding_revision_id` when
+the BindingRevision already exists in the target scope ([ADR 0081](decisions/0081-activation-binding-revision-pin.md)).
+Absent pins keep legacy activation fingerprints. Secure package-transfer
 automation and production Key Vault / blob providers remain open.
 
 See [ADR 0080](decisions/0080-package-trust-bindings.md),
 [API](api.md#environment-binding-revisions), contract freeze
 [evidence](../specs/001-nexus-flow-designer/implementation-package-trust-bindings.md),
-and store
-[evidence](../specs/001-nexus-flow-designer/implementation-binding-revision-store.md).
+store
+[evidence](../specs/001-nexus-flow-designer/implementation-binding-revision-store.md),
+and activation pin
+[evidence](../specs/001-nexus-flow-designer/implementation-activation-binding-pin.md).
