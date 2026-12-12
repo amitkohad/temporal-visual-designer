@@ -23,10 +23,12 @@ uv run pytest -q nexusflow/tests/readiness/
 
 - Full NF-T017 accessibility certification (partial smoke moved to **NF-T017b**)
 - Capacity load campaign or agreed numeric throughput/availability/RTO/RPO targets
-- Disposable Temporal restart integration beyond the fake-port pin/restore model
+- Disposable Temporal restart (moved to **NF-T017d** local subset)
 - Live Azure providers
 
 Parent **NF-T017** remains open. Nested **NF-T017a** is checked for this slice only.
 Accessibility smoke (token contrast + axe jsdom) is tracked under
 [implementation-accessibility-readiness.md](implementation-accessibility-readiness.md)
-(**NF-T017b**).
+(**NF-T017b**). Disposable Temporal recovery + a11y remaining inventory:
+[implementation-readiness-local-subset.md](implementation-readiness-local-subset.md)
+(**NF-T017d**).

@@ -1,10 +1,11 @@
-# Readiness measured results (NF-T017a)
+# Readiness measured results (NF-T017)
 
-Date: 2026-11-17. Boundary: fake-port operations under
-`nexusflow/modules/operations_portability/` plus critical-path tests in this
-directory. No production cluster, Azure provider or load generator was used.
+Date: 2026-12-12 (Asia/Calcutta). Boundary: fake-port operations under
+`nexusflow/modules/operations_portability/`, disposable Temporal CLI (local), and
+React accessibility **smoke** under `web/`. No production cluster, Azure provider,
+load generator, WCAG AT certification, or live Entra was used.
 
-## Measurements recorded this slice
+## Measurements recorded (NF-T017a fake-port)
 
 | Observation | Result | Conditions |
 |---|---|---|
@@ -14,18 +15,38 @@ directory. No production cluster, Azure provider or load generator was used.
 | Restart restores pinned work IDs | pins + in-flight rebuilt; phase returns `accepting` | Same process; no Temporal server |
 | Placement replacement vs pinned run | resume keeps original pin; `diagnose_migration` → `incompatible_dependency` | Generation bump + queue rename |
 
+## Disposable Temporal recovery (NF-T017d; 2026-12-12)
+
+Boundary: local Temporal CLI via `WorkflowEnvironment.start_local` (same harness as
+F10-T05). Functional recovery only — **not** a capacity campaign or production RTO.
+
+| Observation | Result | Conditions |
+|---|---|---|
+| Trusted placement queue smoke | Smoke workflow completes on placed task queue | `test_disposable_recovery.py` |
+| Drain rejects new admits while pin held | `rejected_draining`; unfinished work_id retained | Fake admission + disposable env |
+| Restart restores pin | `resume` returns original `PinnedWork` | Same disposable env |
+| Worker restart after drain/restart | Second smoke succeeds on same trusted queue | Worker stop/start around drain |
+
+Commands:
+
+```sh
+uv run pytest -q nexusflow/tests/readiness/
+uv run pytest -q -m integration nexusflow/tests/readiness/test_disposable_recovery.py
+```
+
 ## Unresolved sizing / recovery targets (SC-06)
 
 Do **not** invent numbers. The following remain **unresolved** pending approved
 product/ops targets before production readiness acceptance:
 
-- Sustained and peak start throughput per organization/environment
-- Maximum concurrent in-flight executions / waiting tasks / artifact storage quotas
-- Multi-tenant noisy-neighbor isolation SLOs under shared worker pools
-- Availability objective for control plane vs worker data plane
-- RTO and RPO for control metadata, artifacts, task state and Temporal namespaces
-- Drain deadline / forced-cancel policy under incomplete worker pools
-- Accessibility certification evidence for operator surfaces (out of this fake-port slice)
+- [ ] Sustained and peak start throughput per organization/environment
+- [ ] Maximum concurrent in-flight executions / waiting tasks / artifact storage quotas
+- [ ] Multi-tenant noisy-neighbor isolation SLOs under shared worker pools
+- [ ] Availability objective for control plane vs worker data plane
+- [ ] RTO and RPO for control metadata, artifacts, task state and Temporal namespaces
+- [ ] Drain deadline / forced-cancel policy under incomplete worker pools
+- [ ] Production-provider / live Entra readiness gates
+- [ ] Accessibility certification evidence for operator surfaces (see inventory below)
 
 ## Accessibility smoke (NF-T017b; 2026-12-12)
 
@@ -46,13 +67,26 @@ session, no WCAG certification, no production cluster.
 | Canvas port / edge hit area | Expanded to 24×24 CSS px (visual disc remains compact) | `web/src/canvas.css` |
 | Dense canvas `target-size` neighbor/obscured overlap | Still fails axe when rule enabled | Ports must sit on node edges; tracked as open for certification |
 
-Unresolved for accessibility certification (still blocks parent **NF-T017** / UX gates):
+## Accessibility remaining inventory (NF-T017d; not certification)
 
-- Full WCAG 2.2 AA audit including canvas `target-size` without exclusions
-- Keyboard path completeness across all Admin/Promote/Prod states
-- Screen-reader / assistive-technology verification
-- Representative-user usability review (UX-T005 / NF-T019)
+Inventory of gaps **after** NF-T017b/c smoke. Explicit non-claims: **no production
+certification**, **no WCAG AT pass**, **no live Entra**.
 
-Production gate for parent **NF-T017** / **SC-06** stays open until capacity/recovery targets
-are supplied and re-measured against disposable or approved environments, and accessibility
-certification (beyond this smoke) is complete.
+| Gap | Status | Notes |
+|---|---|---|
+| Full WCAG 2.2 AA audit (all operator shells) | Open | Smoke covers subset; canvas `target-size` excluded |
+| Canvas `target-size` without rule disable | Open | Dense neighbor/obscured overlap remains |
+| Keyboard path completeness (Admin/Promote/Prod states) | Partial smoke only | UX-A03 partial under NF-T019b; not certification |
+| Screen-reader / AT verification | Open | No VoiceOver/NVDA/JAWS sessions recorded |
+| Representative-user usability review | Open | UX-T005 / NF-T019 |
+| Color-contrast in jsdom axe | N/A in jsdom | Covered in Chromium smoke + token unit proof |
+| Production / Entra-authenticated surfaces | Open | Local-demo / mock identity only |
+
+## Production gate
+
+Parent **NF-T017** / **SC-06** stays open until:
+
+1. Approved capacity/recovery numeric targets are supplied and re-measured, and
+2. Accessibility **certification** (beyond smoke + this inventory) is complete.
+
+This local subset does not modify deployments or claim production readiness.
