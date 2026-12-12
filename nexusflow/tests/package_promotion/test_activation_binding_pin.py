@@ -119,6 +119,9 @@ def test_legacy_activation_omits_binding_pin(system):
     summary = activations.operation(SCOPE, "hr", "act-1")
     assert summary.binding_revision_id is None
     assert "binding_revision_id" not in summary.model_dump(mode="json")
+    binding, _ = ActivatedReleaseResolver(service.repository).resolve(SCOPE, "hr", "onboarding")
+    assert binding.binding_revision_id is None
+    assert binding.configuration_revision == "cfg-1"
 
 
 def test_pinned_binding_must_exist_and_survives_retry(system):
@@ -134,6 +137,29 @@ def test_pinned_binding_must_exist_and_survives_retry(system):
     assert summary.binding_revision_id == "bind-1"
     history = activations.history_page(SCOPE, "hr", limit=10)
     assert history.items[0].binding_revision_id == "bind-1"
+    binding, _ = ActivatedReleaseResolver(service.repository, bindings).resolve(
+        SCOPE, "hr", "onboarding"
+    )
+    assert binding.binding_revision_id == "bind-1"
+    with pytest.raises(ActivationError) as missing_provider:
+        ActivatedReleaseResolver(service.repository).resolve(SCOPE, "hr", "onboarding")
+    assert missing_provider.value.code == "unavailable"
+
+
+def test_start_resolve_rechecks_missing_binding_pin(system):
+    service, release, bindings, _ = system
+    bindings.put(
+        SCOPE, "hr", "bind-1", BindingRevisionWrite.model_validate({"connections": ()}), "a"
+    )
+    service.apply(SCOPE, activate(release, binding_revision_id="bind-1"))
+
+    class Gone:
+        def get(self, scope, project, revision):
+            raise ActivationError("not_found", "gone")
+
+    with pytest.raises(ActivationError) as error:
+        ActivatedReleaseResolver(service.repository, Gone()).resolve(SCOPE, "hr", "onboarding")
+    assert error.value.code == "not_found"
 
 
 def test_missing_or_cross_scope_binding_is_incompatible(system):
@@ -207,5 +233,8 @@ def test_changed_binding_pin_conflicts_and_rollback_rechecks(system):
                 binding_revision_id="never-written",
             ),
         )
-    binding, _ = ActivatedReleaseResolver(service.repository).resolve(SCOPE, "hr", "onboarding")
+    binding, _ = ActivatedReleaseResolver(service.repository, bindings).resolve(
+        SCOPE, "hr", "onboarding"
+    )
     assert binding.configuration_revision == "cfg-1"
+    assert binding.binding_revision_id == "bind-2"

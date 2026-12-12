@@ -99,6 +99,7 @@ class ProofActivationReadiness:
             release.executable_digest,
             request.configuration_revision,
             request.runtime_version,
+            request.binding_revision_id,
         )
         for index, workflow in enumerate(content.workflows):
             original_json = json.dumps(

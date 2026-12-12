@@ -73,12 +73,17 @@ def test_retry_pins_release_and_configuration_even_after_activation_changes(setu
     service, request, _ = setup
     first = service.start(request)
     service.releases.binding = replace(
-        service.releases.binding, release_id="release-b", configuration_revision="cfg-b"
+        service.releases.binding,
+        release_id="release-b",
+        configuration_revision="cfg-b",
+        binding_revision_id="bind-b",
     )
     assert service.start(request) == first
     second = service.start(replace(request, idempotency_key="request-2"))
     assert second.plan.binding.release_id == "release-b"
     assert first.plan.binding.configuration_revision == "cfg-a"
+    assert first.plan.binding.binding_revision_id is None
+    assert second.plan.binding.binding_revision_id == "bind-b"
     assert first.execution_id != second.execution_id
     assert service.dispatcher.calls == 2
 

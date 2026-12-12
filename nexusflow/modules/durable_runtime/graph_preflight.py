@@ -165,17 +165,17 @@ def _check_binding(
     if breakpoints and not debug:
         raise PlanError("Breakpoints require debug mode")
     try:
-        return GraphReleaseBinding.model_validate(
-            {
-                "organization_id": binding.organization_id,
-                "environment_id": binding.environment_id,
-                "release_id": binding.release_id,
-                "release_digest": binding.release_digest,
-                "configuration_revision": binding.configuration_revision,
-                "runtime_version": binding.runtime_version,
-            },
-            strict=True,
-        )
+        payload: dict[str, object] = {
+            "organization_id": binding.organization_id,
+            "environment_id": binding.environment_id,
+            "release_id": binding.release_id,
+            "release_digest": binding.release_digest,
+            "configuration_revision": binding.configuration_revision,
+            "runtime_version": binding.runtime_version,
+        }
+        if binding.binding_revision_id is not None:
+            payload["binding_revision_id"] = binding.binding_revision_id
+        return GraphReleaseBinding.model_validate(payload, strict=True)
     except ValidationError:
         raise PlanError("Release binding is invalid") from None
 

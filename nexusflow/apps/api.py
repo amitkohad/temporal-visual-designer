@@ -1570,6 +1570,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
             execution_id=receipt.execution_id,
             release_id=receipt.plan.binding.release_id,
             configuration_revision=receipt.plan.binding.configuration_revision,
+            binding_revision_id=receipt.plan.binding.binding_revision_id,
         )
 
     def form_start_view(record: FormStartRecord) -> FormStartView:
@@ -1640,6 +1641,7 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
             execution_id=receipt.execution_id,
             release_id=receipt.plan.binding.release_id,
             configuration_revision=receipt.plan.binding.configuration_revision,
+            binding_revision_id=receipt.plan.binding.binding_revision_id,
         )
 
     @app.post(prefix + "/projects/{project_id}/executions", status_code=202)
@@ -1665,14 +1667,15 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
                 payload.source,
             )
         )
-        return ExecutionAccepted.model_validate(
-            {
-                "execution_id": receipt.execution_id,
-                "release_id": receipt.plan.binding.release_id,
-                "configuration_revision": receipt.plan.binding.configuration_revision,
-                "state": "accepted",
-            }
-        )
+        accepted: dict[str, object] = {
+            "execution_id": receipt.execution_id,
+            "release_id": receipt.plan.binding.release_id,
+            "configuration_revision": receipt.plan.binding.configuration_revision,
+            "state": "accepted",
+        }
+        if receipt.plan.binding.binding_revision_id is not None:
+            accepted["binding_revision_id"] = receipt.plan.binding.binding_revision_id
+        return ExecutionAccepted.model_validate(accepted)
 
     @app.get(prefix + "/projects/{project_id}/executions/{execution_id}")
     async def execution(

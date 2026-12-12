@@ -105,3 +105,67 @@ def test_missing_binding_pin_is_rejected_without_pointer_write(configured):
     assert rejected.status_code == 422, rejected.text
     assert rejected.json()["code"] == "invalid_input"
     assert backend.activations.current(data[1], "hr") is None
+
+
+def test_start_surfaces_pinned_binding_on_execution_accepted(configured):
+    client, _, data, runtime, _ = configured
+    release_id = publish(client)
+    set_role(data, "organization_administrator", 1)
+    assert (
+        client.put(BASE + "/projects/hr/bindings/bind-1", json={"connections": []}).status_code
+        == 201
+    )
+    set_role(data, "business_author", 2)
+    activation = client.post(
+        BASE + "/projects/hr/activation",
+        json={
+            "project_id": "hr",
+            "release_id": release_id,
+            "configuration_revision": "cfg-1",
+            "binding_revision_id": "bind-1",
+            "operation_id": "activate-start-pin",
+            "expected_revision": 0,
+        },
+    )
+    assert activation.status_code == 200, activation.text
+    started = client.post(
+        BASE + "/projects/hr/executions",
+        json={"workflow_id": "onboarding", "idempotency_key": "run-bound", "input": {}},
+    )
+    assert started.status_code == 202, started.text
+    body = started.json()
+    assert body["binding_revision_id"] == "bind-1"
+    assert body["configuration_revision"] == "cfg-1"
+    plan = next(iter(runtime.plans.values()))
+    assert plan.binding.binding_revision_id == "bind-1"
+    retried = client.post(
+        BASE + "/projects/hr/executions",
+        json={"workflow_id": "onboarding", "idempotency_key": "run-bound", "input": {}},
+    )
+    assert retried.status_code == 202 and retried.json() == body
+
+
+def test_start_without_pin_omits_binding_revision_id(configured):
+    client, _, _, runtime, _ = configured
+    release_id = publish(client)
+    assert (
+        client.post(
+            BASE + "/projects/hr/activation",
+            json={
+                "project_id": "hr",
+                "release_id": release_id,
+                "configuration_revision": "cfg-1",
+                "operation_id": "activate-no-pin-start",
+                "expected_revision": 0,
+            },
+        ).status_code
+        == 200
+    )
+    started = client.post(
+        BASE + "/projects/hr/executions",
+        json={"workflow_id": "onboarding", "idempotency_key": "run-no-pin", "input": {}},
+    )
+    assert started.status_code == 202, started.text
+    assert "binding_revision_id" not in started.json()
+    plan = next(iter(runtime.plans.values()))
+    assert plan.binding.binding_revision_id is None

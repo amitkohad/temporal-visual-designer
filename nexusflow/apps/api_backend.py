@@ -633,7 +633,7 @@ class ApiBackend:
         self, authorization: StartAuthorization, placement: Environment
     ) -> AsyncStartService | AsyncRoutedStartService:
         """Proof-only starts unless a graph runtime is configured; then route by release."""
-        releases = ActivatedReleaseResolver(self.activations)
+        releases = ActivatedReleaseResolver(self.activations, self.bindings)
         proof = PlacedStartDispatcher(self.runtime, placement)
         if self.graph_starts is None:
             return AsyncStartService(self.starts, authorization, releases, proof)

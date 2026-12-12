@@ -115,9 +115,12 @@ class TemporalStartDispatcher:
             or plan.binding.runtime_version != "proof.v1"
         ):
             raise StartError("invalid_input", "Unsupported execution ID or interpreter")
-        # An absent managed-task / child-plan configuration is the original proof.v1
+        # An absent managed-task / child-plan / binding pin is the original proof.v1
         # plan. Keep permanent journal fingerprints stable across additive fields.
         serialized = asdict(plan)
+        binding = serialized.get("binding")
+        if isinstance(binding, dict) and binding.get("binding_revision_id") is None:
+            binding.pop("binding_revision_id", None)
         for step in serialized["steps"]:
             if step.get("task_approval_json") == "":
                 step.pop("task_approval_json")
