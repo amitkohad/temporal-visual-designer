@@ -26,6 +26,7 @@ from nexusflow.tests.runtime.test_local_launcher_integration import (
     _run,
     _wait_health,
 )
+from nexusflow.tests.system.helpers import grant_administrator, grant_author
 from nexusflow.tests.system.slice_support import PROFILE_COMMANDS, Slice, initialize_state
 
 EXTRA_CONNECTION = "notify-api"
@@ -50,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     state = options.state_dir or Path(tempfile.mkdtemp(prefix="nexusflow-live-")) / "state"
     organization, headers = initialize_state(state, PROFILE_COMMANDS)
+    # F09 Promote browser slice: UAT package.import/activate + connection.manage.
+    grant_author(state, organization, "uat", "uat-author")
+    grant_administrator(state, organization, "uat", "uat-admin")
     api_port, temporal_port = options.api_port, options.temporal_port
     if api_port is None or temporal_port is None:
         api_port, temporal_port = _ports()
@@ -103,6 +107,10 @@ def main(argv: list[str] | None = None) -> int:
                         "state_directory": str(state),
                         "log": str(log),
                         "fixture_digests": digests,
+                        "uat_grants": [
+                            "business_author",
+                            "organization_administrator",
+                        ],
                     }
                 ),
                 flush=True,

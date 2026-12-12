@@ -8,6 +8,7 @@ export interface Stack {
   environment_id: string;
   token: string;
   fixture_digests: Record<string, string>;
+  uat_grants?: string[];
 }
 
 export function stack(): Stack {
@@ -50,9 +51,10 @@ export async function api<T = unknown>(
   info: Stack,
   path: string,
   init: RequestInit = {},
+  environmentId = info.environment_id,
 ): Promise<{ status: number; body: T }> {
   const response = await fetch(
-    `${info.url}/api/v1/organizations/${info.organization_id}/environments/${info.environment_id}${path}`,
+    `${info.url}/api/v1/organizations/${info.organization_id}/environments/${environmentId}${path}`,
     {
       ...init,
       headers: {

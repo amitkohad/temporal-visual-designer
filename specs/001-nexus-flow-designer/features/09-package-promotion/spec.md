@@ -20,5 +20,16 @@ Shared contracts: [contracts.md](../../contracts.md). Admin manages immutable wh
 - F09-A05 (recovery, FR04/08): Given concurrent activation or failure after commit before response, when requests retry, then one expected-revision transition wins, status reconciles, and no mixed project release appears.
 - F09-A06 (negative, FR05): Given an incompatible rollback target, when rollback is attempted, then active release remains unchanged and missing dependencies are reported.
 
+### Local browser mapping (partial — does not close F09-A)
+
+Evidence: [implementation-f09-local-browser.md](../../implementation-f09-local-browser.md); [promote-f09.spec.ts](../../../../web/e2e-live/promote-f09.spec.ts).
+
+- [x] F09-A01 local-demo Chromium: secure transfer stages UAT import; activation unchanged until explicit Activate (dev-mode token / mock connector only).
+- [ ] F09-A02 (tamper / Prod denial) — not in local browser suite.
+- [ ] F09-A03 (rollback / in-flight) — not in local browser suite.
+- [ ] F09-A04 (Prod evidence) — not in local browser suite.
+- [ ] F09-A05 (post-commit retry) — not required for this local subset.
+- [ ] F09-A06 (incompatible rollback) — not in local browser suite.
+
 ## Data, interfaces, independent success
 Own ImportRecord, ValidationReport, ActivationRecord, OptionalDeploymentEvidence, ActivationStatus. Consume ProjectReleaseManifest, ArtifactStore, ActivityRegistry, binding resolver, authorization, and execution release resolver ports. Evidence is separate from package content. Independent tests use fake stores/registry/identity/runtime; all six scenarios must pass without Designer, Azure, or live Temporal. Zero secret fixtures in exports; zero automatic code execution on import; concurrent starts never resolve mixed project releases.
