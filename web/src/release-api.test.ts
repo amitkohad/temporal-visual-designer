@@ -126,6 +126,44 @@ describe("release API critical path", () => {
     expect(JSON.stringify(calls.map(([url]) => url))).not.toContain("private");
   });
 
+  it("omits binding_revision_id by default and posts it when supplied", async () => {
+    const withPin = {
+      ...activation,
+      operation_id: "act-2",
+      revision: 2,
+      binding_revision_id: "uat-bind-v1",
+    };
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(response(activation))
+      .mockResolvedValueOnce(response(withPin));
+    const client = createReleaseClient(connection, fetch);
+    expect(
+      await client.activate("hr", {
+        releaseId: "rel-1",
+        configurationRevision: "local-v1",
+        operationId: "act-1",
+        expectedRevision: 0,
+      }),
+    ).toEqual(activation);
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).not.toHaveProperty(
+      "binding_revision_id",
+    );
+    expect(
+      await client.activate("hr", {
+        releaseId: "rel-1",
+        configurationRevision: "local-v1",
+        operationId: "act-2",
+        expectedRevision: 1,
+        bindingRevisionId: "uat-bind-v1",
+      }),
+    ).toEqual(withPin);
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toMatchObject({
+      binding_revision_id: "uat-bind-v1",
+      operation_id: "act-2",
+    });
+  });
+
   it("posts optional activation evidence when supplied", async () => {
     const withEvidence = {
       ...activation,
