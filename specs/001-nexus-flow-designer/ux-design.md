@@ -1,12 +1,12 @@
 # Product experience specification
 
-Status: Designer spatial-canvas visual direction approved on 2026-10-23; complete interaction designs and implementation remain pending. Product: Nexus Flow Designer.
+Status: Designer spatial-canvas visual direction approved on 2026-10-23; live Figma inventory of frames/libraries/region IDs recorded 2026-12-12 (NF-T018c/019c/020b). Complete interaction designs, product component freeze, AT/usability verification and full implementation readiness remain pending. Product: Nexus Flow Designer.
 
 ## Figma source and design workflow
 
 Design file: https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv — Nexus Flow Designer — Product Experience.
 
-Figma MCP authentication verified on 2026-10-23. The file is an initial design workspace. Record actual frame/node IDs and review evidence in design-handoff.md; do not treat file creation or static screens as a completed interactive prototype.
+Figma MCP authentication verified on 2026-10-23 and re-verified on 2026-12-12. The file is an initial design workspace (single page `0:1`). Record actual frame/node IDs and review evidence in design-handoff.md; do not treat file creation or static screens as a completed interactive prototype, WCAG certification or usability proof.
 
 Use Figma MCP to inspect available libraries, assemble editable screens, read back design context and screenshots, and iterate before implementing UI. Prefer reusable library components and semantic tokens. No application source, local web prototype or screenshot-to-code implementation is authorized by this design phase. Figma Plugin API operations create design artifacts only.
 
@@ -58,19 +58,19 @@ Recruit five representative business users for authoring/task scenarios and prod
 
 ## Design delivery and agent ownership
 
-UX-T001: Freeze journeys, terminology, screen/state inventory and library/tokens; one design-system owner edits shared Figma foundations and the handoff index.
+UX-T001: Freeze journeys, terminology, screen/state inventory and library/tokens; one design-system owner edits shared Figma foundations and the handoff index. Progress: code ownership + live Figma inventory (NF-T018a–c) — **not frozen** (no local product components; 5:14 unbound to variables).
 
-UX-T002 [P]: Design Designer/forms frames UX-S01–03; one owner and dedicated frames.
+UX-T002 [P]: Design Designer/forms frames UX-S01–03; one owner and dedicated frames. Progress: UX-S02 `5:14` approved visual + state gaps listed (NF-T019c); UX-S01/S03 frames still missing.
 
-UX-T003 [P]: Design debugger/task frames UX-S04–05; separate frames, consume frozen components.
+UX-T003 [P]: Design debugger/task frames UX-S04–05; separate frames, consume frozen components. Progress: UX-S05 `2:193` static happy path inventoried; UX-S04 and task-state variants still missing.
 
-UX-T004 [P]: Design Admin/connection frames UX-S06–08; separate frames, consume frozen components.
+UX-T004 [P]: Design Admin/connection frames UX-S06–08; separate frames, consume frozen components. Progress: UX-S07 `2:218` static happy path inventoried; UX-S06/S08 and Admin failure states still missing.
 
 UX-T002–004 depend on UX-T001, not on one another. Never edit shared main components concurrently. Different agents use explicit frame IDs/owned pages and the same approved token revision.
 
-UX-T005: Integrate navigation and clickable prototypes, inspect screenshots/context, verify coverage and conduct usability review. Depends on UX-T002–004. Record defects and update designs.
+UX-T005: Integrate navigation and clickable prototypes, inspect screenshots/context, verify coverage and conduct usability review. Depends on UX-T002–004. Record defects and update designs. Progress: static coverage matrix NF-T019c; **no** clickable journeys or representative-user sessions yet.
 
-UX-T006: Freeze approved frame/component references and interaction annotations in design-handoff.md. Depends on UX-T005 and review of the relevant screen scope. Canvas visual-direction approval is already recorded; do not treat it as proof that remaining states or tests are complete. UI implementation tasks require this gate; backend/contract work may proceed independently after their own gates when implementation is authorized. Subsequent design changes require affected feature review, not silent token drift.
+UX-T006: Freeze approved frame/component references and interaction annotations in design-handoff.md. Depends on UX-T005 and review of the relevant screen scope. Canvas visual-direction approval is already recorded; provisional region IDs recorded (NF-T020a–b); do not treat that as proof that remaining states or tests are complete. UI implementation tasks require this gate; backend/contract work may proceed independently after their own gates when implementation is authorized. Subsequent design changes require affected feature review, not silent token drift.
 
 ## Reference-led spatial canvas revision
 
@@ -82,4 +82,4 @@ UX-014: Provide narrow collapsible activity and execution rails, searchable expa
 
 UX-A08: Given the reference purchase process, a user can follow start → approval → decision, identify Approved versus Rejected, follow the subworkflow or status-update path to the end, and inspect the selected decision without expanding a full activity list. Both branches remain distinguishable without color. During layout/reflow, connectors never obscure activity labels or change graph semantics.
 
-The current Figma frame is an editable static concept. Interactive connection handles, snapping, tooltip/focus variants, collapsed-inspector behavior and usability testing remain required before implementation. Graph/form semantic contracts remain unchanged by visual styling.
+The current Figma frame is an editable static concept with region IDs inventoried (NF-T018c/020b). Interactive connection handles, snapping, tooltip/focus variants, collapsed-inspector behavior, remaining screen/state frames and usability/AT testing remain required before UX-T006 freeze. Graph/form semantic contracts remain unchanged by visual styling. Static screenshots alone do not certify accessibility or usability.
