@@ -11,7 +11,13 @@ import re
 from collections.abc import Iterable
 from typing import Annotated, Literal, Protocol, get_args
 
-from pydantic import Field, JsonValue, model_validator
+from pydantic import (
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from nexusflow.contracts.models import (
     ActivityRef,
@@ -243,6 +249,15 @@ class GraphReleaseBinding(Contract):
     release_digest: Digest
     configuration_revision: Identifier
     runtime_version: Literal["graph.v1"]
+    binding_revision_id: Identifier | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        # Omit absent pins so graph.v1 journal digests stay stable (ADR 0083).
+        result: dict[str, object] = handler(self)
+        if self.binding_revision_id is None:
+            result.pop("binding_revision_id", None)
+        return result
 
 
 class GraphRoute(Contract):
@@ -404,6 +419,8 @@ class ReleaseBindingLike(Protocol):
     def configuration_revision(self) -> str: ...
     @property
     def runtime_version(self) -> str: ...
+    @property
+    def binding_revision_id(self) -> str | None: ...
 
 
 class GraphPlanCompiler(Protocol):

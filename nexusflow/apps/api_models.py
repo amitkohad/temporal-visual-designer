@@ -199,6 +199,14 @@ class ExecutionAccepted(Contract):
     release_id: Identifier
     configuration_revision: Identifier
     state: Literal["accepted"] = "accepted"
+    binding_revision_id: Identifier | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        result: dict[str, object] = handler(self)
+        if self.binding_revision_id is None:
+            result.pop("binding_revision_id", None)
+        return result
 
 
 class SubmitTaskForm(JsonRequest):

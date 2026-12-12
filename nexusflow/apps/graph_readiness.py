@@ -131,6 +131,7 @@ class RoutedActivationReadiness:
             release.executable_digest,
             request.configuration_revision,
             request.runtime_version,
+            request.binding_revision_id,
         )
         if scope.environment_id not in BUILTIN_PALETTE_ENVIRONMENTS:
             issues.append(

@@ -48,7 +48,7 @@ uv run mypy nexusflow/modules/package_promotion/types.py \
 
 ## Non-claims
 
-- No Temporal `ReleaseBinding` / start-plan journal field (deferred to avoid fingerprint churn).
+- Temporal `ReleaseBinding` / start-plan journal pin landed separately; see [implementation-start-plan-binding-pin.md](implementation-start-plan-binding-pin.md).
 - No Admin/Promote/Prod BindingRevision picker or forced activate UI pin.
 - No secure Dev→UAT/Prod transfer automation.
 - No connection-declaration coverage requirement or secret resolution.

@@ -110,6 +110,7 @@ class GraphWorkflow:
             plan.binding.release_digest,
             plan.binding.configuration_revision,
             plan.binding.runtime_version,
+            plan.binding.binding_revision_id,
         )
         if plan.debug:
             self.debug = GraphDebugState(plan)

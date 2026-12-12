@@ -8,6 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from nexusflow.contracts.models import ActivityRef, Identifier, Scope
 from nexusflow.modules.durable_runtime.types import ReleaseBinding
+from nexusflow.modules.package_promotion.binding_types import BindingRepositoryPort
 from nexusflow.modules.package_promotion.repository import SQLiteActivationRepository
 from nexusflow.modules.package_promotion.types import (
     ActivationError,
@@ -207,8 +208,13 @@ class ActivationService:
 class ActivatedReleaseResolver:
     """Trusted internal adapter; StartService authorizes before invoking this port."""
 
-    def __init__(self, repository: SQLiteActivationRepository) -> None:
+    def __init__(
+        self,
+        repository: SQLiteActivationRepository,
+        bindings: BindingRepositoryPort | None = None,
+    ) -> None:
         self.repository = repository
+        self.bindings = bindings
 
     def resolve(
         self, scope: Scope, project_id: str, workflow_id: str
@@ -222,6 +228,27 @@ class ActivatedReleaseResolver:
         )
         if workflow is None:
             raise ActivationError("not_found", "Workflow is not in the active release")
+        pin = record.request.binding_revision_id
+        if pin is not None:
+            if self.bindings is None:
+                raise ActivationError(
+                    "unavailable",
+                    "Binding provider is not configured for a pinned BindingRevision",
+                )
+            try:
+                self.bindings.get(scope, project_id, pin)
+            except ActivationError as error:
+                if error.code == "not_found":
+                    raise ActivationError(
+                        "not_found", "Pinned BindingRevision is unavailable"
+                    ) from None
+                raise ActivationError(
+                    "unavailable", "Destination binding storage is unavailable"
+                ) from None
+            except (OSError, RuntimeError, sqlite3.Error, ValueError, TypeError):
+                raise ActivationError(
+                    "unavailable", "Destination binding storage is unavailable"
+                ) from None
         return ReleaseBinding(
             scope.organization_id,
             scope.environment_id,
@@ -229,4 +256,5 @@ class ActivatedReleaseResolver:
             record.release.executable_digest,
             record.request.configuration_revision,
             record.request.runtime_version,
+            pin,
         ), workflow.model_dump_json()

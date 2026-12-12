@@ -40,6 +40,8 @@ class ReleaseBinding:
     release_digest: str
     configuration_revision: str
     runtime_version: str = "proof.v1"
+    # Absent/None keeps Temporal journal fingerprints stable (omit on serialize).
+    binding_revision_id: str | None = None
 
 
 @dataclass(frozen=True)

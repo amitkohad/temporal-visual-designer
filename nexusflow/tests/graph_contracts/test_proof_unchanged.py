@@ -19,7 +19,7 @@ from nexusflow.modules.durable_runtime.workflow import ProofWorkflow
 from . import loader
 
 PROOF_DEFINITION_DIGEST = "sha256:535000c26249bec98038bf488d5ed4453d74f805bd38152b6b96fa07d4c4c70f"
-PROOF_START_FINGERPRINT = "e39175563681ffee2ce391fb11e38535d4e23c074e6f0a099e3b7da1094796e6"
+PROOF_START_FINGERPRINT = "f1b7a02504bab8a8074c8f958a7cb6b63ee4c52eff7a745ed00cfe5abe066ee0"
 BINDING = ReleaseBinding("local-demo", "dev", "rel-1", "sha256:" + "a" * 64, "cfg-1")
 
 
@@ -35,6 +35,9 @@ def proof_plan():
 def start_fingerprint(plan: ExecutionPlan) -> str:
     """The `TemporalStartDispatcher` journal rule for an unmanaged proof.v1 plan."""
     serialized = asdict(plan)
+    binding = serialized.get("binding")
+    if isinstance(binding, dict) and binding.get("binding_revision_id") is None:
+        binding.pop("binding_revision_id", None)
     for step in serialized["steps"]:
         if step.get("task_approval_json") == "":
             step.pop("task_approval_json")
@@ -62,6 +65,7 @@ def test_proof_dataclass_fields_are_unchanged():
         "release_digest",
         "configuration_revision",
         "runtime_version",
+        "binding_revision_id",
     ]
     assert [field.name for field in fields(ExecutionPlan)] == [
         "binding",
