@@ -1,6 +1,6 @@
 # Product experience specification
 
-Status: Designer spatial-canvas visual direction approved on 2026-10-23; live Figma inventory plus draft local foundations and missing state frames authored 2026-12-12 (NF-T018c–d / NF-T019c–d / NF-T020b). Product component freeze, clickable prototypes, AT/usability verification and full implementation readiness remain pending. Product: Nexus Flow Designer.
+Status: Designer spatial-canvas visual direction approved on 2026-10-23; foundations, state drafts, canvas token binds, and UX-T005 journey prototypes drafted 2026-12-12 (NF-T018c–e / NF-T019c–e / NF-T020b). Owner UX-T006 freeze, representative-user usability, AT certification and full implementation readiness remain pending. Product: Nexus Flow Designer.
 
 ## Figma source and design workflow
 
@@ -58,19 +58,19 @@ Recruit five representative business users for authoring/task scenarios and prod
 
 ## Design delivery and agent ownership
 
-UX-T001: Freeze journeys, terminology, screen/state inventory and library/tokens; one design-system owner edits shared Figma foundations and the handoff index. Progress: inventory NF-T018a–c + draft Foundations page/`NF /*` sets (NF-T018d) — **not frozen** (incomplete inventory; `5:14` still unbound).
+UX-T001: Freeze journeys, terminology, screen/state inventory and library/tokens; one design-system owner edits shared Figma foundations and the handoff index. Progress: Foundations + `NF /*` sets (NF-T018d) and partial `5:14` binds (NF-T018e) — **not frozen** without owner accept.
 
-UX-T002 [P]: Design Designer/forms frames UX-S01–03; one owner and dedicated frames. Progress: UX-S02 `5:14` approved; S01/S02/S03 static drafts on page `17:39` (NF-T019d); deeper variants still open.
+UX-T002 [P]: Design Designer/forms frames UX-S01–03; one owner and dedicated frames. Progress: S01–S03 drafts including offline + form 390 (NF-T019d/e); deeper conditional-field states still open.
 
-UX-T003 [P]: Design debugger/task frames UX-S04–05; separate frames, consume frozen components. Progress: UX-S05 happy `2:193` + attachment-error draft; UX-S04 paused draft (NF-T019d); remaining debugger/task states open.
+UX-T003 [P]: Design debugger/task frames UX-S04–05; separate frames, consume frozen components. Progress: paused + disconnected + attachment-error drafts (NF-T019d/e); running/waiting/delegation still open.
 
-UX-T004 [P]: Design Admin/connection frames UX-S06–08; separate frames, consume frozen components. Progress: UX-S07 happy + denied draft; UX-S06/S08 drafts (NF-T019d); deeper Admin/connection states open.
+UX-T004 [P]: Design Admin/connection frames UX-S06–08; separate frames, consume frozen components. Progress: import/denied/unavailable drafts (NF-T019d); binding-failure/rollback confirm still open.
 
 UX-T002–004 depend on UX-T001, not on one another. Never edit shared main components concurrently. Different agents use explicit frame IDs/owned pages and the same approved token revision.
 
-UX-T005: Integrate navigation and clickable prototypes, inspect screenshots/context, verify coverage and conduct usability review. Depends on UX-T002–004. Record defects and update designs. Progress: static coverage NF-T019c–d; **no** clickable journeys or representative-user sessions yet.
+UX-T005: Integrate navigation and clickable prototypes, inspect screenshots/context, verify coverage and conduct usability review. Depends on UX-T002–004. Record defects and update designs. Progress: journey hub `19:112` + ON_CLICK paths (NF-T019e) — **draft prototypes only**; no representative-user sessions yet.
 
-UX-T006: Freeze approved frame/component references and interaction annotations in design-handoff.md. Depends on UX-T005 and review of the relevant screen scope. Canvas visual-direction approval is already recorded; provisional region + draft component IDs recorded (NF-T018d / NF-T020a–b); do not treat that as proof that remaining states or tests are complete. UI implementation tasks require this gate; backend/contract work may proceed independently after their own gates when implementation is authorized. Subsequent design changes require affected feature review, not silent token drift.
+UX-T006: Freeze approved frame/component references and interaction annotations in design-handoff.md. Depends on UX-T005 and review of the relevant screen scope. Canvas visual-direction approval is already recorded; provisional IDs/binds/prototypes recorded (NF-T018d–e / NF-T019e / NF-T020a–b); **do not claim freeze without owner accept**. UI implementation tasks require this gate; backend/contract work may proceed independently after their own gates when implementation is authorized. Subsequent design changes require affected feature review, not silent token drift.
 
 ## Reference-led spatial canvas revision
 

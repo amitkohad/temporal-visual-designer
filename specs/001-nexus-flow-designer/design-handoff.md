@@ -2,21 +2,21 @@
 
 File: [Nexus Flow Designer — Product Experience](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv).
 
-Status: reference-led Designer canvas visual direction approved by the user on 2026-10-23. Live Figma MCP inventory (2026-12-12) plus authored local foundations and missing state frames (NF-T018d / NF-T019d, same day). Product-component **freeze**, clickable prototypes, accessibility certification and usability verification remain pending. Figma MCP authentication verified on 2026-10-23; re-verified 2026-12-12. Requirements and review gates: [ux-design.md](ux-design.md).
+Status: reference-led Designer canvas visual direction approved by the user on 2026-10-23. Local foundations/state frames (NF-T018d/019d) plus canvas variable binding and clickable journey drafts (NF-T018e/019e, 2026-12-12). Product-component **user freeze** (UX-T006), representative-user usability, accessibility certification remain pending. Figma MCP authentication verified on 2026-10-23; re-verified 2026-12-12. Requirements and review gates: [ux-design.md](ux-design.md).
 
 ## Artifact tracking
 
 | Artifact | Reference | State |
 |---|---|---|
 | Product concept file | File link above; pages `0:1` Experience concepts, `16:14` Foundations, `17:39` Screen states | Created |
-| Shared components/tokens | Local **NF / Semantic** variables + component sets on Foundations (`16:14`); code tokens in [`web/src/tokens.css`](../../web/src/tokens.css) revision **2026-12-12**; catalogs NF-T018b–d | Draft authored — **not** user-frozen UX-T001 |
-| Designer UX-S02 | [Spatial frame 5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14); empty/validation drafts on Screen states | Visual direction approved 2026-10-23; state drafts NF-T019d; initial frame 2:132 superseded |
-| Mobile task UX-S05 | [Frame 2:193](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-193); attachment-error draft `17:160` | Happy path + attachment-error draft |
-| Admin activation UX-S07 | [Frame 2:218](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-218); permission-denied draft `17:194` | Happy path + denied draft |
-| Clickable journeys | No prototype comments or journey entry points found | Pending |
-| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke (NF-T017b/c); certification pending — static frames do not certify |
+| Shared components/tokens | Local **NF / Semantic** on Foundations; bound onto approved canvas `5:14` (NF-T018e); code tokens [`web/src/tokens.css`](../../web/src/tokens.css) **2026-12-12** | Draft bound — **not** user-frozen UX-T001 |
+| Designer UX-S02 | [Spatial frame 5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14); empty/validation/offline drafts | Approved visual + token bind + state drafts |
+| Mobile task UX-S05 | [Frame 2:193](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-193); attachment-error `17:160` | Happy path + error draft; hub-linked |
+| Admin activation UX-S07 | [Frame 2:218](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=2-218); permission-denied `17:194` | Happy path + denied draft; hub-linked |
+| Clickable journeys | Hub [`19:112`](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=19-112); flow starts on Screen states page (NF-T019e / UX-T005 draft) | Draft prototypes — not usability-tested |
+| Accessibility review | Contrast/focus/keyboard annotations and findings | Smoke (NF-T017b/c); certification pending — static/prototype frames do not certify |
 | Business-user usability review | Session outcomes against UX-A01–07 | Pending |
-| User-approved canvas direction | Frame 5:14, visual revision v2, 1600×1000 | Approved 2026-10-23; other screens and interaction validation pending |
+| User-approved canvas direction | Frame 5:14, visual revision v2, 1600×1000 | Approved 2026-10-23; UX-T006 freeze still needs owner accept |
 
 Every approved screen needs frame URL/node ID, component/token version, interaction/state annotations, feature/acceptance IDs, screenshot review outcome, owner and open defects. Do not claim interaction, responsiveness or accessibility merely from a static screenshot. Figma permission to edit design does not imply approval to implement it.
 
@@ -26,10 +26,10 @@ Code-side inventory of UX-001–012 screen owners and known states. This does **
 
 | Screen | Feature owner | Figma | Shipped React surface | Documented states covered in product UI today | Still missing for design freeze |
 |---|---|---|---|---|---|
-| UX-S01 Projects/templates/history/conflict | 02 + 03 | Empty `17:40`; conflict `17:56` | `Projects.tsx` | Connect, list, template create, open, save conflict banner, validation issues | Offline/unauthorized; clickable recovery prototype |
-| UX-S02 Designer canvas | 03 | Approved `5:14`; empty `17:81`; validation `17:103` | `App.tsx` sample + connected `Projects` canvas | Selection, insert, outline, properties, skip link, keyboard help, minimap/zoom | Focus/hover annotations; Inputs/Outputs tabs; connection-handle prototypes |
-| UX-S03 Form builder + preview | 03 | Desktop draft `17:124` | `FormBuilder.tsx`, `FormRenderer.tsx` | Connect, list, edit, validation (`aria-invalid`) | Mobile 390 preview; conditional-field states |
-| UX-S04 Debugger | 07 | Paused draft `17:140` | `DebuggerPanel.tsx` | Connect, session list, step/continue, overlay | Running/waiting/error/reconnect full set |
+| UX-S01 Projects/templates/history/conflict | 02 + 03 | Empty `17:40`; conflict `17:56`; hub-linked | `Projects.tsx` | Connect, list, template create, open, save conflict banner, validation issues | Unauthorized; richer history compare |
+| UX-S02 Designer canvas | 03 | Approved `5:14` (vars bound); empty `17:81`; validation `17:103`; offline `19:56` | `App.tsx` sample + connected `Projects` canvas | Selection, insert, outline, properties, skip link, keyboard help, minimap/zoom | Focus/hover annotations; Inputs/Outputs tabs; connection-handle prototypes |
+| UX-S03 Form builder + preview | 03 | Desktop `17:124`; mobile 390 `19:96` | `FormBuilder.tsx`, `FormRenderer.tsx` | Connect, list, edit, validation (`aria-invalid`) | Conditional-field states; field-order non-drag detail |
+| UX-S04 Debugger | 07 | Paused `17:140`; disconnected `19:76` | `DebuggerPanel.tsx` | Connect, session list, step/continue, overlay | Running/waiting full set; reconnect success |
 | UX-S05 Task inbox/detail | 06 | Happy `2:193`; attachment error `17:160` | `Tasks.tsx` | Connect, inbox, detail, approve/reject, form | Delegation flow; unauthorized; loading |
 | UX-S06 Admin catalog | 04 | Import draft `17:178` | `AdminCatalog.tsx` | Connect, list, deprecate/publish actions | Validation-failure + palette-availability variants |
 | UX-S07 Admin promote/activate | 09 | Happy `2:218`; denied `17:194` | `Promote.tsx`, `ProdSupport.tsx`, `ReleaseControls.tsx` | Stage/materialize/activate/rollback controls in Dev | Binding failure; rollback confirm; loading |
@@ -86,7 +86,22 @@ Figma MCP write on **2026-12-12** created page [02 · Foundations](https://www.f
 | `NF / ActivityNode` | `16:66` | Default, Selected |
 | Specimen frame | `16:69` | Instance strip for handoff review |
 
-Still missing for UX-T001 freeze: Decision/End event components, form controls, tables/task cards, variable binding on approved `5:14`, published library, user review.
+Still missing for UX-T001 freeze: Decision/End event components, form controls, tables/task cards, published library, user review. Canvas `5:14` chrome now has partial variable bindings (NF-T018e).
+
+## Canvas variable binding (NF-T018e)
+
+Figma MCP bind on **2026-12-12** applied `NF / Semantic` aliases to approved frame [5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14) chrome. Verified via `get_variable_defs` returning `ink`, `muted`, `teal`, `surface`, `white`, `success` on the frame. Does **not** close UX-T001 (incomplete coverage of every layer; not user-frozen).
+
+| Bound region examples | Variables |
+|---|---|
+| Frame / header / toolbar / properties fills | `white`, `surface` |
+| Export CTA fill + label | `teal`, `white` |
+| Brand / title / muted copy | `ink`, `muted` |
+| Saved status text | `success` |
+| Selected decision halo fill + stroke | `surface`, `teal` |
+| Validate / Dev chip / search chrome | `surface`, `teal`, `muted` |
+
+Unbound remainders: dense graph vectors/connectors, Approved/Rejected chip fills (no dedicated semantic bg tokens yet), focus rings as effects.
 
 ## Missing state frames authored (NF-T019d; static drafts)
 
@@ -106,6 +121,21 @@ Page [03 · Screen states](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?n
 | UX-S08 · Connection unavailable | `17:212` |
 
 Evidence: [implementation-figma-states-local-components.md](implementation-figma-states-local-components.md).
+
+## Deepened states + clickable journeys (NF-T019e / UX-T005 draft)
+
+Additional static frames and Interactivity API `ON_CLICK` → `NAVIGATE_TO` links on page `17:39`. Distinguishes clickable **prototype drafts** from representative-user usability review. Does **not** claim UX-A01–07 acceptance, AT sessions, or parent NF-T019 / UX-T005 closure.
+
+| Addition | Node ID |
+|---|---|
+| UX-S02 · Offline / save failure | `19:56` |
+| UX-S04 · Debugger disconnected | `19:76` |
+| UX-S03 · Form preview 390 | `19:96` |
+| UX-T005 · Journey hub (flow start) | `19:112` |
+
+Sample wired paths: hub → empty projects → empty canvas → validation; hub → conflict / debugger / denied / attachment error / connection / offline; form desktop ↔ mobile 390; secondary actions return to hub. Page `flowStartingPoints`: Journey hub, Authoring from empty, Mobile task error.
+
+Evidence: [implementation-figma-vars-prototypes.md](implementation-figma-vars-prototypes.md).
 
 ## Approved canvas region register (NF-T020b; still provisional)
 
@@ -141,7 +171,7 @@ Static-frame coverage for UX-T002–004 inventory. Distinguishes illustrated chr
 | UX-S05 mobile task | Happy `2:193`; attachment error `17:160` | Delegation flow, unauthorized, loading | Static only |
 | UX-S07 activation | Happy `2:218`; permission denied `17:194` | Binding failure, rollback confirm, loading | Static only |
 | UX-S01 / S03 / S04 / S06 / S08 | Draft frames on page `17:39` (NF-T019d) | Deeper state matrices; mobile form preview | Static drafts — UX-T002–004 incomplete |
-| Clickable journeys (UX-T005) | None found | Prototype flows for UX-A01–07 | Open |
+| Clickable journeys (UX-T005) | Hub `19:112` + ON_CLICK navigations (NF-T019e) | Representative-user sessions; full UX-A01–07 defect log | Draft prototypes only |
 | UX-A08 spatial path | Start → approval → decision → Approved/Rejected → end readable on `5:14` | Interactive portability under reflow; non-color branch proof under AT | Static illustration only |
 
 ## Static Figma vs shipped interaction coverage (NF-T019a)
@@ -151,12 +181,12 @@ Distinguishes static concepts from implemented UI. Does **not** claim UX-A01–0
 | Acceptance | Static Figma | Shipped / tested in code | Gap |
 |---|---|---|---|
 | UX-A01 template → approval language | Partial concepts | Purchase/onboarding starters + approval insert | No representative-user study |
-| UX-A02 mapping/conflict recovery | Conflict draft `17:56` | Save conflict + validation issue list in Projects | No clickable recovery prototype |
+| UX-A02 mapping/conflict recovery | Conflict `17:56` + hub link; offline `19:56` | Save conflict + validation issue list in Projects | No representative-user study |
 | UX-A03 keyboard-only authoring | Annotations pending | Skip link, outline select without drag ([keyboard-authoring-path.test.tsx](../../web/tests/keyboard-authoring-path.test.tsx) NF-T019b); insert controls; canvas keyboard help; axe smoke | No full AT verification |
-| UX-A04 Dev debugger clarity | Paused draft `17:140` | Debugger Dev session controls + banners | Running/waiting/error/reconnect still incomplete |
-| UX-A05 Prod activation without evidence | Happy `2:218` + denied `17:194` | Prod support / promote surfaces exist | Binding-failure / rollback confirm still open |
-| UX-A06 390px task/form | Happy `2:193` + attachment error `17:160` | Tasks/forms usable at narrow widths in implementation; not certified | No 390 prototype review |
-| UX-A07 shared component freeze | Local NF sets drafted (NF-T018d) | CSS semantic tokens shared across screens | Not user-frozen; incomplete inventory |
+| UX-A04 Dev debugger clarity | Paused `17:140` + disconnected `19:76` | Debugger Dev session controls + banners | Running/waiting + reconnect-success still incomplete |
+| UX-A05 Prod activation without evidence | Happy `2:218` + denied `17:194` (hub-linked) | Prod support / promote surfaces exist | Binding-failure / rollback confirm still open |
+| UX-A06 390px task/form | Task `2:193` + attachment `17:160` + form mobile `19:96` | Tasks/forms usable at narrow widths in implementation; not certified | No five-user 390 review |
+| UX-A07 shared component freeze | Local NF sets + `5:14` binds (NF-T018d/e) | CSS semantic tokens shared across screens | Not user-frozen; incomplete inventory |
 
 ## Accessibility smoke findings (NF-T017b/c; not certification)
 
@@ -176,13 +206,15 @@ Exact references implementers may use **today** under the existing 2026-11-09 bo
 |---|---|---|
 | Approved canvas visual direction | Figma frame [5:14](https://www.figma.com/design/6WxO7fCgLm0yq9UUv0o4wv?node-id=5-14), 2026-10-23 | User-approved visual only |
 | Canvas region node IDs | NF-T020b table above (live MCP 2026-12-12) | Inventoried; not user-frozen |
-| Code token revision | `web/src/tokens.css` 2026-12-12 (`#007a86` accent/teal) | Code-owned; no variables bound on frame 5:14 |
+| Code token revision | `web/src/tokens.css` 2026-12-12 (`#007a86` accent/teal) | Code-owned |
+| Canvas variable binds | NF-T018e on `5:14` (`ink`/`muted`/`teal`/`surface`/`white`/`success`) | Partial bind — not freeze |
 | Code component catalog | NF-T018b table above | Code-owned |
-| Figma library inventory | NF-T018c inventory + NF-T018d local drafts | Draft — not frozen |
+| Figma library inventory | NF-T018c–e | Draft — not frozen |
 | Local component set IDs | Button `16:37`, EnvChip `16:44`, StatusBadge `16:55`, ActivityNode `16:66` | Draft authorship |
-| Screen state drafts | Page `17:39` frame table (NF-T019d) | Static only |
+| Screen state drafts | Page `17:39` + deepened `19:*` (NF-T019d/e) | Static + clickable draft |
+| Journey hub / flow starts | `19:112` (+ empty / mobile starts) | UX-T005 draft only |
 | Screen owners | UX-S01–08 table (NF-T018a) | Owners assigned; deeper states incomplete |
-| Unresolved limitations | Incomplete component inventory; no clickable journeys; canvas port target-size neighbor overlap; no AT/usability review; variables unbound on `5:14` | Blocks NF-T020 closure |
+| Unresolved limitations | Incomplete component inventory; no representative-user usability; canvas port target-size neighbor overlap; no AT; no owner UX-T006 accept | Blocks NF-T020 closure |
 
 ## Initial review evidence and limitations
 
