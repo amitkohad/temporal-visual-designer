@@ -235,6 +235,22 @@ describe("Prod support critical path", () => {
       ),
     );
     expect(await screen.findByText(/Uploaded approval-001/)).toBeVisible();
+
+    await user.click(
+      screen.getByRole("button", { name: "Rollback to this release" }),
+    );
+    await waitFor(() =>
+      expect(release.activate).toHaveBeenCalledWith(
+        "welcome",
+        expect.objectContaining({
+          releaseId: "rel-prod-2",
+          configurationRevision: "local-v1",
+          action: "rollback",
+          runtimeVersion: "proof.v1",
+        }),
+      ),
+    );
+    expect(await screen.findByText(/Rolled back to/i)).toBeVisible();
   });
 
   it("surfaces missing Prod production_support grant clearly", async () => {

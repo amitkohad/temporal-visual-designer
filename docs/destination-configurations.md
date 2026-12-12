@@ -1,6 +1,6 @@
 # Destination configuration revisions
 
-A configured host can use `SQLiteConfigurationRepository` as its existing `ApiBackend.configurations` provider. This makes materialization and activation validate stored configuration values instead of a compatibility fixture. Preserve its database during backup/recovery. The standalone local demo still uses its existing fixed empty `local-v1` configuration.
+A configured host can use `SQLiteConfigurationRepository` as its existing `ApiBackend.configurations` provider. This makes materialization and activation validate stored configuration values instead of a compatibility fixture. Preserve its database during backup/recovery. The standalone local demo keeps empty `local-v1` readiness for Dev/UAT/Prod and also persists administrator put/get/list revisions in `.nexusflow-local/configurations.db` (`LocalDemoConfigurations`). List/put still require target-scoped `connection.manage`.
 
 An organization administrator with target-scoped `connection.manage` prepares a revision before importing a project:
 
@@ -24,4 +24,4 @@ Use `next_before_revision` for the next page. The default quota is 1,000 immutab
 
 Supply `uat-config-v1` as `configuration_revision` in [materialization](package-materialization.md) and activation requests. Readiness validates its stored object against the selected release schema. Missing/incompatible configuration or schemas requiring reference resolution cannot pass readiness. Provider failures/corruption return sanitized unavailable errors. Configuration compatibility is rechecked at activation, including rollback; existing running executions keep their original revision identity.
 
-This increment supplies persistence and local schema compatibility. Admin UI, actual connection-resource mappings, secret resolution/rotation, runtime consumption of values and production deployment providers remain separate work.
+This increment supplies persistence and local schema compatibility. The React Promote surface can list/select/optional-put destination configurations against these APIs ([evidence](../specs/001-nexus-flow-designer/implementation-react-destination-configurations.md)). Actual connection-resource mappings, secret resolution/rotation, runtime consumption of values and production deployment providers remain separate work.
