@@ -104,4 +104,3 @@ Evidence mapping (dev-mode token / mock connector only):
 - Runtime selection follows ADR 0073 section 2: `graph.v1` only for workflows with a decision,
   parallel or join node; a workflow with only the built-in HTTP activity stays `proof.v1`
   (`web/src/workflow-edit-graph.test.ts` "inserts an HTTP step ..." asserts this).
-- NF-T016d-d dedicated CI job and committed video artifact remain open.
