@@ -5,8 +5,9 @@
   background: #fff;
   --ink: #203036;
   --muted: #536a75;
-  --teal: #087f89;
-  --accent: #009cab;
+  /* Teal/accent used for text and chrome. Keep ≥4.5:1 on white and --surface. */
+  --teal: #007a86;
+  --accent: #007a86;
   --surface: #f4f7f8;
   --border: #dfe7eb;
   --success: #087858;
