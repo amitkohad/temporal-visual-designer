@@ -28,6 +28,12 @@ class SecurePackageTransferRequest(Contract):
     target_operation_id: Identifier
 
 
+class SecurePackageTransferHttpRequest(SecurePackageTransferRequest):
+    """Signed HTTP body: transfer request plus target environment."""
+
+    target_environment_id: Identifier
+
+
 class SecurePackageTransferReceipt(Contract):
     """Committed transfer outcome; always staged, never an activation."""
 

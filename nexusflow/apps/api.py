@@ -172,6 +172,11 @@ from nexusflow.modules.package_promotion.package_imports import (
     PackageImportMetadata,
     PackageImportPage,
 )
+from nexusflow.modules.package_promotion.transfer_types import (
+    SecurePackageTransferHttpRequest,
+    SecurePackageTransferReceipt,
+    SecurePackageTransferRequest,
+)
 from nexusflow.modules.package_promotion.types import (
     ActivationError,
     ActivationHistory,
@@ -976,6 +981,35 @@ def create_app(backend: ApiBackend, *, maximum_body_bytes: int = 6_000_000) -> F
                 "Cache-Control": "no-store",
                 "X-Package-Digest": package.manifest.package_digest,
             },
+        )
+
+    @app.post(prefix + "/package-transfers", status_code=201)
+    def create_package_transfer(
+        payload: SecurePackageTransferHttpRequest,
+        context: SessionDependency,
+    ) -> SecurePackageTransferReceipt:
+        target = Scope(
+            organization_id=context.scope.organization_id,
+            environment_id=payload.target_environment_id,
+        )
+        request = SecurePackageTransferRequest(
+            operation_id=payload.operation_id,
+            project_id=payload.project_id,
+            release_id=payload.release_id,
+            package_digest=payload.package_digest,
+            source_revision=payload.source_revision,
+            target_operation_id=payload.target_operation_id,
+        )
+        return backend.package_transfer_service(context.authorization, context.scope).transfer(
+            context.scope, target, request
+        )
+
+    @app.get(prefix + "/package-transfers/{operation_id}")
+    def get_package_transfer(
+        operation_id: Identifier, context: SessionDependency
+    ) -> SecurePackageTransferReceipt:
+        return backend.package_transfer_service(context.authorization, context.scope).get(
+            context.scope, operation_id
         )
 
     @app.put(

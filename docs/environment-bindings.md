@@ -39,8 +39,10 @@ ProdSupport surfaces can list/select/put BindingRevisions and pass the optional
 activate pin
 ([evidence](../specs/001-nexus-flow-designer/implementation-react-binding-revisions.md)).
 Secure-transfer contracts (operation identity, dual-scope authz, non-activation)
-are frozen in [ADR 0082](decisions/0082-secure-package-transfer.md); live
-transfer automation and production Key Vault / blob providers remain open.
+are frozen in [ADR 0082](decisions/0082-secure-package-transfer.md). Local/fake-port
+transfer (`POST /package-transfers`) stages the target without activating; see
+[evidence](../specs/001-nexus-flow-designer/implementation-secure-package-transfer.md).
+Production Key Vault / blob providers and React transfer UI remain open.
 
 See [ADR 0080](decisions/0080-package-trust-bindings.md),
 [API](api.md#environment-binding-revisions), contract freeze
