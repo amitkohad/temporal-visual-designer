@@ -21,7 +21,15 @@ from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 from nexusflow.apps.api_backend import TemporalRuntimeGateway
-from nexusflow.apps.local_bootstrap import load_settings
+from nexusflow.apps.entra_pilot import (
+    colocated_dev_placement,
+    compose_group_resolver,
+    entra_assignee_groups,
+    entra_assignee_scopes,
+    entra_scope_tenants,
+    load_entra_pilot_settings,
+)
+from nexusflow.apps.local_bootstrap import TENANT_ID, load_settings
 from nexusflow.apps.local_graph import (
     LocalGraphProfile,
     load_graph_profile,
@@ -33,6 +41,7 @@ from nexusflow.apps.local_tasks import (
     LocalTaskWorkerAuthorization,
     load_task_profile,
 )
+from nexusflow.contracts.models import Scope
 from nexusflow.modules.durable_runtime.graph_worker import graph_worker_options
 from nexusflow.modules.durable_runtime.human_completions import (
     SQLiteCompletionJournal,
@@ -41,7 +50,11 @@ from nexusflow.modules.durable_runtime.human_completions import (
 from nexusflow.modules.durable_runtime.task_creation import TaskCreationActivities
 from nexusflow.modules.durable_runtime.temporal_starts import SQLiteDispatchJournal
 from nexusflow.modules.durable_runtime.workflow import ProofWorkflow
-from nexusflow.modules.human_tasks.dispatch import CompletionDispatcher, run_completion_dispatcher
+from nexusflow.modules.human_tasks.dispatch import (
+    CompletionDispatcher,
+    run_completion_dispatcher,
+    run_completion_dispatchers,
+)
 from nexusflow.modules.human_tasks.service import TaskService
 from nexusflow.modules.identity_environments.types import Environment
 
@@ -163,10 +176,13 @@ async def local_runtime(
     """Run a persistent local server; installation lock must be held by caller.
 
     The optional synthetic task profile registers managed approval creation and
-    owns completion delivery. The optional graph profile registers the `graph.v1` workflow
-    with mock-only HTTP dispatch and the same task creation activity beside the proof worker.
-    Optional live HTTP activities own ``nexusflow.proof.dispatch`` when provided. No custom
-    Python sandbox is used.
+    owns completion delivery. When Hosted Dev Entra pilot settings are present,
+    Entra organization Dev is colocated onto this Temporal namespace/queue so
+    managed approvals can be created for both organizations. The optional graph
+    profile registers the `graph.v1` workflow with mock-only HTTP dispatch and the
+    same task creation activity beside the proof worker. Optional live HTTP
+    activities own ``nexusflow.proof.dispatch`` when provided. No custom Python
+    sandbox is used.
     """
     _validate(placement, port)
     executable = _executable(temporal_executable)
@@ -175,6 +191,7 @@ async def local_runtime(
         type(live_http_activities) is not list or len(live_http_activities) > 8
     ):
         raise ValueError("Local live HTTP activities must be an explicit list")
+    colocated: tuple[Environment, ...] = ()
     if task_profile is not None:
         settings = load_settings(directory)
         if (
@@ -192,6 +209,9 @@ async def local_runtime(
             ).fetchone()
         if actual != (placement.temporal_namespace, placement.task_queue):
             raise ValueError("Local task runtime placement differs from persisted Dev placement")
+        entra = load_entra_pilot_settings()
+        if entra is not None and entra.organization_id != placement.scope.organization_id:
+            colocated = (colocated_dev_placement(placement, entra.organization_id),)
     if graph_profile is not None:
         if task_profile is None:
             raise ValueError("The local graph runtime requires the task profile")
@@ -217,9 +237,21 @@ async def local_runtime(
         with ExitStack() as resources:
             journal = SQLiteDispatchJournal(directory / "dispatch.db")
             resources.callback(journal.close)
+            accepted = frozenset(
+                (item.scope, item.temporal_namespace, item.task_queue)
+                for item in (placement, *colocated)
+            )
 
             async def clients(requested: Environment) -> Client:
-                if requested != placement:
+                key = (requested.scope, requested.temporal_namespace, requested.task_queue)
+                if key not in accepted:
+                    raise PermissionError(
+                        "Local runtime placement does not match this installation"
+                    )
+                if (
+                    requested.temporal_namespace != placement.temporal_namespace
+                    or requested.task_queue != placement.task_queue
+                ):
                     raise PermissionError(
                         "Local runtime placement does not match this installation"
                     )
@@ -227,23 +259,56 @@ async def local_runtime(
 
             registered: list[Callable[..., Any]] = list(live_http_activities or [])
             creation = None
-            dispatcher = None
+            dispatchers: tuple[CompletionDispatcher, ...] = ()
             if task_profile is not None:
+                entra = load_entra_pilot_settings()
+                extra_scopes: tuple[Scope, ...] = tuple(item.scope for item in colocated)
+                assignee_extra = entra_assignee_scopes(entra) if entra is not None else {}
+                group_resolver = (
+                    compose_group_resolver(local_tenant_id=TENANT_ID, entra=entra)
+                    if entra is not None
+                    else None
+                )
+                allowed_groups = (
+                    entra_assignee_groups(entra)
+                    if entra is not None and group_resolver is not None
+                    else {}
+                )
+                scope_tenants = (
+                    entra_scope_tenants(entra)
+                    if entra is not None and group_resolver is not None
+                    else {}
+                )
                 tasks = TaskService(
                     directory / task_profile.tasks_database,
-                    LocalTaskWorkerAuthorization(placement.scope),
-                    LocalTaskAssignments(placement.scope),
+                    LocalTaskWorkerAuthorization(placement.scope, additional_scopes=extra_scopes),
+                    LocalTaskAssignments(
+                        placement.scope,
+                        additional_scopes=assignee_extra or None,
+                        allowed_groups=allowed_groups or None,
+                        scope_tenants=scope_tenants or None,
+                        group_resolver=group_resolver,
+                    ),
                 )
                 resources.callback(tasks.close)
                 completions = SQLiteCompletionJournal(directory / task_profile.completion_database)
                 resources.callback(completions.close)
-                creation = TaskCreationActivities(tasks, completions, client, placement.scope)
+                creation = TaskCreationActivities(
+                    tasks,
+                    completions,
+                    client,
+                    placement.scope,
+                    additional_scopes=extra_scopes,
+                )
                 if graph_profile is None:
                     registered.append(creation.create)
-                dispatcher = CompletionDispatcher(
-                    tasks,
-                    placement.scope,
-                    TemporalCompletionSink(client, completions, placement.scope),
+                dispatchers = tuple(
+                    CompletionDispatcher(
+                        tasks,
+                        item.scope,
+                        TemporalCompletionSink(client, completions, item.scope),
+                    )
+                    for item in (placement, *colocated)
                 )
             workflows: list[type] = [ProofWorkflow]
             if graph_profile is not None:
@@ -266,8 +331,11 @@ async def local_runtime(
             if registered:
                 worker_options["activities"] = registered
             async with Worker(client, **worker_options):
-                if dispatcher is None:
+                if not dispatchers:
                     yield TemporalRuntimeGateway(clients, journal)
+                elif len(dispatchers) == 1:
+                    async with run_completion_dispatcher(dispatchers[0]):
+                        yield TemporalRuntimeGateway(clients, journal)
                 else:
-                    async with run_completion_dispatcher(dispatcher):
+                    async with run_completion_dispatchers(dispatchers):
                         yield TemporalRuntimeGateway(clients, journal)

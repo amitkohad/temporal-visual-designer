@@ -34,6 +34,6 @@ and synthetic tokens only.
   overage/revocation with operator credentials (F01-T005c2b/c).
 - Hosted Dev Graph/group assignees shipped separately as F01-T005c2d
   ([implementation-entra-group-assignees.md](implementation-entra-group-assignees.md)).
-- Temporal dual-placement / managed-approval creation on the Entra organization
-  (worker remains `local-demo` Dev only; F01-T005c2e).
+- Hosted Dev Temporal dual-placement shipped separately as F01-T005c2e
+  ([implementation-entra-dual-placement.md](implementation-entra-dual-placement.md)).
 - Environment switcher / grant feedback UI (F01-T003 / F01-T005d).

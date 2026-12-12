@@ -236,13 +236,17 @@ class LocalTaskFields:
 
 
 class LocalTaskWorkerAuthorization:
-    def __init__(self, scope: Scope) -> None:
-        if scope.environment_id != "dev":
+    def __init__(
+        self, scope: Scope, *, additional_scopes: tuple[Scope, ...] | frozenset[Scope] = ()
+    ) -> None:
+        scopes = frozenset({scope, *additional_scopes})
+        if any(item.environment_id != "dev" for item in scopes):
             raise ValueError("Local task worker supports only Dev")
         self.scope = scope
+        self.scopes = scopes
 
     def authorize(self, scope: Scope, permission: str, resource_id: str) -> str:
-        if scope != self.scope or permission != "task.create":
+        if scope not in self.scopes or permission != "task.create":
             raise PermissionError("Local task worker access denied")
         TypeAdapter(Identifier).validate_python(resource_id, strict=True)
         return "local-task-worker"

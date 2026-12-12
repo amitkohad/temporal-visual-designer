@@ -21,11 +21,21 @@ from nexusflow.modules.human_tasks.types import CreateTask, TaskView
 
 class TaskCreationActivities:
     def __init__(
-        self, tasks: TaskService, journal: SQLiteCompletionJournal, client: Client, scope: Scope
+        self,
+        tasks: TaskService,
+        journal: SQLiteCompletionJournal,
+        client: Client,
+        scope: Scope,
+        *,
+        additional_scopes: tuple[Scope, ...] = (),
     ) -> None:
         if tasks.database == journal.database:
             raise ValueError("Task and completion journal databases must be separate")
+        scopes = frozenset({scope, *additional_scopes})
+        if any(item.environment_id != "dev" for item in scopes):
+            raise ValueError("Task creation supports only Dev scopes")
         self.tasks, self.journal, self.client, self.scope = tasks, journal, client, scope
+        self.scopes = scopes
         self.route = json.dumps(
             [client.service_client.config.target_host, client.namespace], separators=(",", ":")
         )
@@ -34,9 +44,11 @@ class TaskCreationActivities:
     async def create(self, call: TaskCreationCall) -> str:
         info = activity.info()
         binding = call.binding
+        call_scope = Scope(
+            organization_id=binding.organization_id, environment_id=binding.environment_id
+        )
         if (
-            (binding.organization_id, binding.environment_id)
-            != (self.scope.organization_id, self.scope.environment_id)
+            call_scope not in self.scopes
             or info.workflow_id != call.execution_id
             or info.workflow_run_id != call.temporal_run_id
             or info.workflow_namespace != self.client.namespace
@@ -76,7 +88,7 @@ class TaskCreationActivities:
         def bind(task: TaskView) -> None:
             self.journal.register(
                 CompletionTarget(
-                    scope=self.scope,
+                    scope=call_scope,
                     task_id=task.task_id,
                     run_id=call.execution_id,
                     node_invocation_id=call.node_invocation_id,
@@ -88,6 +100,6 @@ class TaskCreationActivities:
                 route=self.route,
             )
             if prepared is not None:
-                bind_task_form(self.tasks, self.scope, task.task_id, *prepared)
+                bind_task_form(self.tasks, call_scope, task.task_id, *prepared)
 
-        return self.tasks.create_bound(self.scope, request, bind).task_id
+        return self.tasks.create_bound(call_scope, request, bind).task_id

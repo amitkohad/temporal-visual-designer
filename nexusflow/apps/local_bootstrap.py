@@ -23,6 +23,7 @@ from nexusflow.apps.api_backend import (
     TemporalRuntimeGateway,
 )
 from nexusflow.apps.entra_pilot import (
+    ColocatedDevPlacementRepository,
     apply_entra_pilot_bootstrap,
     apply_entra_task_participant_grants,
     browser_auth_from_settings,
@@ -42,7 +43,12 @@ from nexusflow.modules.durable_runtime.starts import AsyncStartDispatcher, SQLit
 from nexusflow.modules.durable_runtime.types import Snapshot
 from nexusflow.modules.identity_environments.repository import SQLiteIdentityRepository
 from nexusflow.modules.identity_environments.service import AdmissionLimiter, IdentityService
-from nexusflow.modules.identity_environments.types import DirectoryBinding, Environment, Grant
+from nexusflow.modules.identity_environments.types import (
+    DirectoryBinding,
+    Environment,
+    Grant,
+    IdentityRepository,
+)
 from nexusflow.modules.package_promotion.configuration_types import (
     ConfigurationMetadata,
     ConfigurationPage,
@@ -415,15 +421,29 @@ def _backend(
         entra_assignees: dict[Scope, frozenset[str]] = {}
         entra_groups: dict[Scope, frozenset[str]] = {}
         entra_tenants: dict[Scope, str] = {}
+        identity_port: IdentityRepository = identity
         if entra is not None:
             apply_entra_pilot_bootstrap(identity, entra)
             browser_auth = browser_auth_from_settings(entra)
             groups = compose_group_resolver(local_tenant_id=TENANT_ID, entra=entra)
             if entra.organization_id != settings.organization_id:
                 extra_orgs = (entra.organization_id,)
+                local_dev = next(
+                    item
+                    for item in identity.environments(settings.organization_id)
+                    if item.scope.environment_id == "dev"
+                )
+                # Hosted Dev dual-placement: API placement for Entra Dev shares the
+                # local-demo Temporal namespace/queue without rewriting unique DB rows.
+                identity_port = ColocatedDevPlacementRepository(
+                    identity,
+                    organization_id=entra.organization_id,
+                    namespace=local_dev.temporal_namespace,
+                    queue=local_dev.task_queue,
+                )
             if profile is not None:
                 # Hosted Dev only: allow configured Entra author OIDs as assignees.
-                # Group expansion requires the Graph resolver; dual-placement stays open.
+                # Group expansion requires the Graph resolver.
                 apply_entra_task_participant_grants(identity, entra)
                 entra_assignees = entra_assignee_scopes(entra)
                 if groups is not None:
@@ -451,7 +471,7 @@ def _backend(
             )
         yield ApiBackend(
             IdentityService(
-                identity,
+                identity_port,
                 keys,
                 groups=groups,
                 limiter=AdmissionLimiter(maximum=LOCAL_ADMISSION_PER_MINUTE),

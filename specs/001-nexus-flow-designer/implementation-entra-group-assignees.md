@@ -30,5 +30,6 @@ passed. No live Microsoft Graph credentials were used.
 - F01-T005c2b Live tenant consent / real JWKS fetch (blocked without operator /
   dashboard secrets).
 - F01-T005c2c Live Graph overage paging / revocation smoke (same secret blocker).
-- F01-T005c2e Temporal dual-placement / managed-approval creation on the Entra org.
+- F01-T005c2e Hosted Dev Temporal dual-placement shipped separately
+  ([implementation-entra-dual-placement.md](implementation-entra-dual-placement.md)).
 - Full directory group→member listing beyond the Hosted Dev author OID candidate pool.
