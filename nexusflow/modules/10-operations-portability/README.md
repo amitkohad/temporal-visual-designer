@@ -11,3 +11,6 @@ Fake-port routing / admission / lifecycle backend ownership:
 
 Synthetic provider conformance adapters:
 [`adapters/`](adapters/).
+
+Suites index and sizing worksheet:
+[`tests/`](tests/).
